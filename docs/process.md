@@ -84,7 +84,7 @@ Exit status `0` means that all gates pass. The script stops at the first failure
 
 ## Release checks
 
-These checks are slower. Run them before a milestone is finished or a release is made, on Linux x86_64, from the repository root:
+These checks are slower. Run them before a milestone is finished or a release is made, on Linux x86_64, from the repository root. An ARM64 kernel with a **39-bit** address space, such as that of Raspberry Pi OS on a Raspberry Pi 4B, cannot run AddressSanitizer, so the sanitizer and fuzz runs fail there:
 
 ```bash
 sh scripts/release-check.sh

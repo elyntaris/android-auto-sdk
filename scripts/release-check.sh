@@ -9,7 +9,10 @@
 #               list, semantic versioning against the latest release tag.
 # Dependencies: those of ci.sh, a nightly toolchain, cargo-fuzz,
 #               cargo-semver-checks.
-# Constraints:  Linux x86_64 only.
+# Constraints:  Linux. The sanitizer and fuzz runs use the host triple and need
+#               AddressSanitizer on the host; x86_64 has it. ARM64 with a 39-bit
+#               address space, such as Raspberry Pi OS on a Raspberry Pi 4B,
+#               cannot run it, so the check fails there.
 # Usage:        sh scripts/release-check.sh
 # Returns:      0 when all gates pass.
 
@@ -27,8 +30,15 @@ bash scripts/ci.sh
 
 # P-10: an explicit --target keeps the sanitizer out of build scripts and
 # procedural macros. Doc tests are compiled by rustdoc, which needs the flag too.
+# The triple is read from the nightly compiler that runs the tests, so that the
+# sanitizer build targets the host.
+host_triple="$(rustc +nightly -vV | sed -n 's/^host: //p')"
+if [ -z "${host_triple}" ]; then
+  echo "release-check: could not read the host triple from rustc +nightly" >&2
+  exit 1
+fi
 RUSTFLAGS="-Zsanitizer=address" RUSTDOCFLAGS="-Zsanitizer=address" \
-  cargo +nightly test --workspace --locked --target x86_64-unknown-linux-gnu
+  cargo +nightly test --workspace --locked --target "${host_triple}"
 
 for target in engine_receive wire_decode; do
   cargo +nightly fuzz run "${target}" -- "-max_total_time=${FUZZ_SECONDS}"
