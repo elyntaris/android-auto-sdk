@@ -1,6 +1,6 @@
 # Development setup
 
-This guide prepares a computer to build and test the Android Auto Receiver SDK. It is for developers. Use the Docker image, or install the tools on the host. It also lists the software for running the example application over Wi-Fi.
+This guide prepares a computer to build and test the Android Auto Receiver SDK. It is for developers. Use the Docker image, or install the tools on the host. It also lists what a computer or embedded board needs to run the example application.
 
 ## Table of Contents
 
@@ -8,13 +8,14 @@ This guide prepares a computer to build and test the Android Auto Receiver SDK. 
 - [Assumptions](#assumptions)
 - [Use the Docker image](#use-the-docker-image)
 - [Install on the host](#install-on-the-host)
+- [What a computer or board needs](#what-a-computer-or-board-needs)
 - [Software to run over Wi-Fi](#software-to-run-over-wi-fi)
 - [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
 ## Prerequisites
 
-- An x86_64 computer with network access.
+- To build and test as this guide does: an x86_64 computer with network access. To build and run the application on another computer or board, see [What a computer or board needs](#what-a-computer-or-board-needs).
 - For the image: [Docker](https://docs.docker.com/engine/install/), an account that may run `docker`, and Git.
 - For a host installation: **Ubuntu 26.04** and an account that can use `sudo`.
 
@@ -133,6 +134,35 @@ The image does not hold the tools of the [release checks](process.md#release-che
 
    The command ends with exit status `0`. On failure, fix the first reported error and run it again.
 
+## What a computer or board needs
+
+The SDK is for PCs and embedded boards that run Linux. The Raspberry Pi 4B is the reference board, not a limit. A part that you do not use adds no dependency. The package names in this guide are those of Ubuntu; other systems can name them differently.
+
+Every build needs Rust **1.94** and a C compiler, which the TLS (Transport Layer Security) library `ring` uses.
+
+BlueZ is the Linux Bluetooth service. D-Bus is the message system that programs use to talk to it. X11 and Wayland are the two common display systems of Linux.
+
+| Part | Cargo feature | Needed to build | Needed to run |
+|---|---|---|---|
+| Session over TCP (Transmission Control Protocol) | None | Nothing more | Linux and its C library |
+| USB | None | Nothing more; no `libusb` | The right to open the phone's USB device, see [USB setup](usb-setup.md) |
+| Window, video, sound, microphone, touch and keys | `gstreamer` | `pkg-config`, and the development files of GStreamer **1.22** or later | GStreamer **1.22** or later with the plugins in [Install on the host](#install-on-the-host), a video sink, a graphical session, a sound device for sound and a microphone for voice requests |
+| Wi-Fi | `wireless` | Nothing more | BlueZ on the system D-Bus, a Bluetooth adapter and a Wi-Fi network for the phone |
+| Hands-free calls | None | Nothing | BlueZ, a Bluetooth adapter, a hands-free service, a paired phone, speakers and a microphone |
+
+Without the `gstreamer` feature, the phone is offered nothing to show or play.
+
+- **Video sink.** The default, `xvimagesink`, needs an X11 display; on a Wayland desktop that is XWayland, its X11 layer. `--sink` or `--video` names another. Touch and keys work only if the sink reports them, see [Show the video](running.md#show-the-video).
+- **Wi-Fi network.** The SDK creates none. [Wireless setup](wireless-setup.md) uses NetworkManager, which is one way to make it.
+- **Calls.** PipeWire provided the hands-free service in the tested setup.
+
+These setups were tried:
+
+| Computer | Tried |
+|---|---|
+| x86_64 PC, Linux Mint 22.3 | USB, window, Wi-Fi and calls |
+| Raspberry Pi 4B, Debian (ARM64) | USB, window, hardware video decoding and sound |
+
 ## Software to run over Wi-Fi
 
 Install these on the computer that runs the example application, beside the packages of [Install on the host](#install-on-the-host). A run over USB needs only `usbutils`, to find the phone's ID, and, for hands-free calls, `bluez` and the PipeWire packages.
@@ -158,6 +188,7 @@ Then follow [Wireless setup](wireless-setup.md).
 ## Need to Confirm
 
 1. Whether these packages are enough on a computer that has none of them. They were present on the tested Linux Mint computer, and a clean installation was not tried. Install them on a fresh system and follow [Wireless setup](wireless-setup.md).
+2. Whether the SDK runs on other boards, distributions and processors. It was built for x86_64 and ARM64 with the GNU C library. Another C library, such as musl, a display without X11, and Wi-Fi or calls on an embedded board were not tried. Build and run on the target before you rely on it.
 
 ## Related documents
 
