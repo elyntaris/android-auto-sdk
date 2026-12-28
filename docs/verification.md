@@ -269,6 +269,14 @@ TC-940 record. A Samsung S26 Ultra and the computer and adapter of the [TC-934](
 | Sound | The developer reported no breaks |
 | Delay | **100** pings during the session: average **2 ms**, maximum **5 ms** |
 
+TC-939 record with the second phone. The same run setup as [TC-940](#tc-940), then the access point moved to 2.4 GHz, channel 6, with the application left running:
+
+| Item | Value |
+|---|---|
+| Reconnection | The session ended with `Closed(Timeout)` and a new one started by itself, with music |
+| Sound | The developer reported a few breaks, fewer than with the first phone |
+| Delay | **150** pings during the session: average **39 ms**, maximum **232 ms**, **14** over 100 ms, none over 300 ms |
+
 TC-932 and TC-933 record. The developer ran `aa-example run`, built with the `gstreamer` feature from commit `cda3eb5` with the default video and audio pipelines, on 2026-12-28 on Linux Mint 22.3 (x86_64) with GStreamer 1.24.2, against a Samsung phone (USB ID `04e8:6860`, protocol `6.2`). The phone model and the Android and Android Auto versions were not recorded. The results are the developer's report and the application's output.
 
 | Item | Value |

@@ -53,7 +53,7 @@ The application does not check the certificate of the phone, so anyone on the Wi
    (umask 077; tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 > ~/.config/aa-wifi-password)
    ```
 
-3. Create the access point on the 5 GHz band. Replace `<adapter>`. For a phone or adapter without 5 GHz, use `band bg channel 6`; the sound then broke up in one setup. While `nmcli` runs, other users of the computer can see the password in the process list.
+3. Create the access point on the 5 GHz band. Replace `<adapter>`. For a phone or adapter without 5 GHz, use `band bg channel 6`; the sound then broke up with both phones tried. While `nmcli` runs, other users of the computer can see the password in the process list.
 
    ```bash
    nmcli device wifi hotspot ifname <adapter> con-name aa-head-unit ssid aa-head-unit \
@@ -146,7 +146,7 @@ The application ends with exit status `1` for these.
 - **The phone says it is connecting, but nothing happens.** Check that the application is running. See also [Need to Confirm](#need-to-confirm), item 5.
 - **The application prints nothing about a phone.** Remove the pairing on both sides and pair again while the application runs.
 - **`network sent to the phone`, then only `cannot connect`.** The phone did not reach the port. Check the firewall rule, and that the phone can use the band of the access point.
-- **The sound breaks up.** Use 5 GHz if the phone has it. On 2.4 GHz, the Wi-Fi delay was long while Bluetooth was connected on the same adapter; see [Need to Confirm](#need-to-confirm), item 1.
+- **The sound breaks up.** Use 5 GHz if the phone has it. On 2.4 GHz it broke up with both phones tried, and with one of them the Wi-Fi delay was long while Bluetooth was connected on the same adapter; see [Need to Confirm](#need-to-confirm), item 1.
 
 ## Need to Confirm
 
