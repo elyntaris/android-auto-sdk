@@ -115,7 +115,7 @@ The application prints these lines before a session starts:
 | `cannot call the phone` | The `--phone` call failed |
 | `wireless start-up: ...` | The exchange failed; the reason follows |
 
-If you end Android Auto on the phone, the application calls and answers no phone until that phone's Bluetooth disconnects and connects again, or you restart the application.
+If you end Android Auto on the phone, the application calls and answers no phone until that phone's Bluetooth disconnects and connects again, or you restart the application. With `--device`, plugging the phone in over USB and unplugging it ends this too.
 
 ## Undo the setup
 

@@ -475,6 +475,27 @@ impl Profile {
         Ok(())
     }
 
+    /// Asks `BlueZ` to drop every Bluetooth connection with the paired
+    /// `phone`, audio included. Blocks until `BlueZ` answers.
+    ///
+    /// # Errors
+    ///
+    /// [`BluetoothError::Refused`] if `phone` is not paired or `BlueZ` refuses,
+    /// [`BluetoothError::Unavailable`] if the Bluetooth service cannot be
+    /// asked.
+    ///
+    /// Satisfies: F-13, DS-12
+    pub fn disconnect_phone(&self, phone: Address) -> Result<(), BluetoothError> {
+        let (path, _) = self
+            .device(phone)?
+            .ok_or_else(|| // Without the address: callers print this.
+            BluetoothError::Refused("the phone is not a paired device".into()))?;
+        Proxy::new(&self.bus, BLUEZ, path, DEVICE)
+            .and_then(|device| device.call_method("Disconnect", &()))
+            .map_err(|e| bus_error(&e))?;
+        Ok(())
+    }
+
     /// Returns whether the paired `phone` has a Bluetooth connection to this
     /// computer; `false` also if it is not paired.
     ///
