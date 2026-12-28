@@ -88,12 +88,13 @@ Use one of the last three. The options below follow it, in any order, each at mo
 | `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wireless` | |
 | `--phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
 | `--device vvvv:pppp` | With `--wireless`: also take the phone over USB | Wi-Fi only |
+| `--resolution <size>` | Size of the video: `800x480`, `1280x720` or `1920x1080` | `800x480` |
 | `--sink <element>` | Video sink behind the software decoder | `xvimagesink` |
 | `--video <pipeline>` | Video decoder and sink; not with `--sink` | Software decoder and the sink |
 | `--audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
 | `--audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
 
-The last four options need the `gstreamer` feature. [Show the video](#show-the-video) says more about the last four; [Wireless setup](wireless-setup.md) explains the Wi-Fi options. No argument changes the size of the video, **800 by 480 pixels**.
+The last five options need the `gstreamer` feature. [Show the video](#show-the-video) says more about the last five; [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
 
 ## Run against the fake phone
 
@@ -207,7 +208,7 @@ Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session ended during a 
 
 ## Show the video
 
-The window is built only when asked for, with the `gstreamer` feature. It shows the phone's screen at **800 by 480 pixels**, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. One real phone has been shown in the window and has taken touch ([TC-905 and TC-906](verification.md#manual-test-cases)).
+The window is built only when asked for, with the `gstreamer` feature. It shows the phone's screen at **800 by 480 pixels**, or at the size that `--resolution` names, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. One real phone has been shown in the window and has taken touch ([TC-905 and TC-906](verification.md#manual-test-cases)).
 
 Run the application with your files and the ID of the phone:
 
@@ -354,6 +355,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 9. Whether the pipelines of `--video`, `--audio-out` and `--audio-in` work with other devices. A hardware `--video` pipeline has run on a Raspberry Pi 4B ([TC-911](verification.md#tc-911), [TC-912](verification.md#tc-912)). Video started with a phone on x86_64 when `--video` used `glimagesink` and the audio options named `pulsesink` and `pulsesrc`; no sound or recording was checked. Try each with its device.
 10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
 11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
+12. Whether a phone sends video at `1280x720` and `1920x1080`, and whether its buttons and text are a usable size there. The pixel density given to the phone stays the same for every size. Neither size was tried with a phone. Run with each.
 
 ## Related documents
 
