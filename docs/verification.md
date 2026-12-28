@@ -290,7 +290,7 @@ TC-945 record, with a second run at `1920x1080`. A Samsung S26 Ultra over USB an
 | Item | 1280x720 | 1920x1080 |
 |---|---|---|
 | Window measured | 1280x720 | 1920x1048; the size of the video itself was not measured, so this run passes no test case |
-| Picture | Good | Good, with slight artifacts; their cause is not known. The large interface was not convenient |
+| Picture | Good | A bit blurred, with slight artifacts. The developer suspects the scaling into the smaller window; not checked. The interface looked fine |
 | Session | Video and media audio started | Video and media audio started; the session ran until the run was ended |
 | Processor | Not measured | About **17%** of one core, one reading after 30 s |
 
