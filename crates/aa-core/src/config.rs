@@ -129,6 +129,22 @@ impl Service {
         }
     }
 
+    /// Returns the phone status service with number `id`: the phone tells its
+    /// calls, reported as [`Event::CallsChanged`]. The sound of a call does not
+    /// pass here.
+    ///
+    /// [`Event::CallsChanged`]: crate::Event::CallsChanged
+    ///
+    /// Satisfies: F-17, F-06
+    #[must_use]
+    pub fn phone_status(id: u8) -> Self {
+        Self {
+            id,
+            kind: ServiceKind::PhoneStatus,
+            vehicle_sensors: &[],
+        }
+    }
+
     /// Returns this input service with `keys`, the buttons and the knob of the
     /// head unit, which the engine then offers to the phone. Send them with
     /// [`Engine::send_key`](crate::Engine::send_key) and
@@ -287,6 +303,8 @@ pub enum ServiceKind {
     MediaStatus,
     /// The phone tells the next turn and distances of its route.
     Navigation,
+    /// The phone tells its calls.
+    PhoneStatus,
 }
 
 /// What an audio output plays.

@@ -1,4 +1,5 @@
-//! The media status and navigation services, which only tell the head unit.
+//! The media status, navigation and phone status services: what the phone
+//! tells about its player, route and calls.
 //!
 //! Responsibilities: their descriptors and turning their messages into events.
 //!
@@ -16,16 +17,22 @@
 //! `oaa/navigation/NavigationStateMessage.proto`,
 //! `NavigationNotificationMessage.proto`, `NavigationTurnEventMessage.proto`
 //! and `oaa/control/ChannelDescriptorData.proto`. A phone sent these messages
-//! with these field numbers.
+//! with these field numbers. The calls follow `oaa/phone/
+//! PhoneStatusMessage.proto` and `PhoneCallStateEnum.proto`. A phone sent an
+//! incoming call and then none (TC-950); the other states are unverified.
 
 use prost::Message as _;
 
 use super::{Engine, Event};
 use crate::messages::{
     MediaStatusDescriptor, NavigationDescriptor, NavigationDistanceMessage, NavigationNotification,
-    NavigationPosition, NavigationState, PlaybackMetadata, PlaybackStatus, ServiceEntry,
+    NavigationPosition, NavigationState, PhoneCall, PhoneStatus, PhoneStatusDescriptor,
+    PlaybackMetadata, PlaybackStatus, ServiceEntry,
 };
-use crate::{Distance, DistanceUnit, Guidance, Playback, PlaybackState, ServiceKind, Track, Turn};
+use crate::{
+    Call, CallState, Distance, DistanceUnit, Guidance, Playback, PlaybackState, ServiceKind, Track,
+    Turn,
+};
 
 /// The player's state, on the media status channel.
 const PLAYBACK_STATUS: u16 = 0x8001;
@@ -37,6 +44,8 @@ const NAVIGATION_STATE: u16 = 0x8003;
 const NAVIGATION_NOTIFICATION: u16 = 0x8006;
 /// The distances, on the navigation channel.
 const NAVIGATION_POSITION: u16 = 0x8007;
+/// The calls, on the phone status channel.
+const CALL_STATUS: u16 = 0x8001;
 /// Navigation states that mean a route is followed: active and rerouting.
 const NAVIGATION_RUNS: [i32; 2] = [1, 3];
 /// Least time between navigation messages that the head unit asks for, in ms.
@@ -45,15 +54,18 @@ const NAVIGATION_INTERVAL_MS: i32 = 500;
 /// when offered kind 1 without picture sizes.
 const NAVIGATION_WITHOUT_PICTURES: i32 = 2;
 
-/// Fills the descriptor of a media status or navigation service into `entry`.
+/// Fills the descriptor of a service of this file into `entry`.
 pub(super) fn describe(kind: ServiceKind, entry: &mut ServiceEntry) {
-    if kind == ServiceKind::MediaStatus {
-        entry.media_status = Some(MediaStatusDescriptor {});
-    } else {
-        entry.navigation = Some(NavigationDescriptor {
-            minimum_interval_ms: NAVIGATION_INTERVAL_MS,
-            kind: NAVIGATION_WITHOUT_PICTURES,
-        });
+    match kind {
+        ServiceKind::MediaStatus => entry.media_status = Some(MediaStatusDescriptor {}),
+        ServiceKind::Navigation => {
+            entry.navigation = Some(NavigationDescriptor {
+                minimum_interval_ms: NAVIGATION_INTERVAL_MS,
+                kind: NAVIGATION_WITHOUT_PICTURES,
+            });
+        }
+        ServiceKind::PhoneStatus => entry.phone_status = Some(PhoneStatusDescriptor {}),
+        _ => {}
     }
 }
 
@@ -70,6 +82,19 @@ impl Engine {
         match event {
             Some(event) => self.report(event),
             None => self.ignore(channel, id, body.len()),
+        }
+    }
+
+    /// Reports what a message of the phone status service says.
+    ///
+    /// Satisfies: F-17, Q-01
+    pub(super) fn on_phone_status(&mut self, channel: u8, id: u16, body: &[u8]) {
+        match PhoneStatus::decode(body) {
+            Ok(status) if id == CALL_STATUS => {
+                let calls = status.calls.into_iter().map(call).collect();
+                self.report(Event::CallsChanged { calls });
+            }
+            _ => self.ignore(channel, id, body.len()),
         }
     }
 
@@ -95,6 +120,25 @@ impl Engine {
             Some(None) => {}
             None => self.ignore(channel, id, body.len()),
         }
+    }
+}
+
+/// Returns the call that `message` holds.
+fn call(message: PhoneCall) -> Call {
+    let state = match message.state {
+        Some(1) => CallState::Active,
+        Some(2) => CallState::OnHold,
+        Some(3) => CallState::Inactive,
+        Some(4) => CallState::Incoming,
+        Some(5) => CallState::Conferenced,
+        Some(6) => CallState::Muted,
+        _ => CallState::Unknown,
+    };
+    Call {
+        state,
+        seconds: message.seconds.unwrap_or(0),
+        number: message.number.unwrap_or_default(),
+        name: message.name.unwrap_or_default(),
     }
 }
 

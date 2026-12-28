@@ -5,8 +5,8 @@
 //! ending what a service was doing when its channel closes.
 //!
 //! Does not own: opening channels, encryption or the session (see the engine),
-//! input and sensors (see `controls`), audio (see `audio`), media status and
-//! navigation (see `info`), or decoding the media.
+//! input and sensors (see `controls`), audio (see `audio`), media status,
+//! navigation and phone status (see `info`), or decoding the media.
 //!
 //! Dependencies: the engine, its `controls`, `audio` and `info` submodules, the
 //! message bodies and the service settings.
@@ -108,7 +108,7 @@ pub(super) fn entry(service: Service) -> ServiceEntry {
         }
         ServiceKind::Audio(stream) => entry.media_sink = Some(audio::audio_sink(stream)),
         ServiceKind::Microphone => entry.media_source = Some(audio::microphone()),
-        ServiceKind::MediaStatus | ServiceKind::Navigation => {
+        ServiceKind::MediaStatus | ServiceKind::Navigation | ServiceKind::PhoneStatus => {
             info::describe(service.kind, &mut entry);
         }
         ServiceKind::Opaque => {}
@@ -189,6 +189,10 @@ impl Engine {
                 self.on_navigation(channel, id, &body);
                 Ok(())
             }
+            Some(ServiceKind::PhoneStatus) => {
+                self.on_phone_status(channel, id, &body);
+                Ok(())
+            }
             Some(ServiceKind::Opaque) | None => {
                 self.report(Event::Message { channel, id, body });
                 Ok(())
@@ -220,7 +224,8 @@ impl Engine {
                 self.services.controls.unsubscribe(channel);
             }
             // Nothing runs on them.
-            Some(ServiceKind::MediaStatus | ServiceKind::Navigation) => {}
+            Some(ServiceKind::MediaStatus | ServiceKind::Navigation | ServiceKind::PhoneStatus) => {
+            }
             Some(ServiceKind::Opaque) | None => return false,
         }
         true

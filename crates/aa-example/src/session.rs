@@ -77,6 +77,8 @@ const MICROPHONE_CHANNEL: u8 = 7;
 const MEDIA_STATUS_CHANNEL: u8 = 8;
 /// Number of the navigation service and its channel.
 const NAVIGATION_CHANNEL: u8 = 9;
+/// Number of the phone status service and its channel.
+const PHONE_STATUS_CHANNEL: u8 = 10;
 /// Default size of the video and of the touchscreen: the smallest the phone
 /// offers, so that software decoding keeps up.
 const RESOLUTION: Resolution = Resolution::R800x480;
@@ -582,7 +584,8 @@ impl Host for App {
                 | Event::TrackChanged(_)
                 | Event::NavigationChanged { .. }
                 | Event::TurnChanged(_)
-                | Event::GuidanceChanged(_)),
+                | Event::GuidanceChanged(_)
+                | Event::CallsChanged { .. }),
             ) => {
                 if let Some(line) = self.news.line(event) {
                     say!("{line}");
@@ -590,6 +593,8 @@ impl Host for App {
             }
             // `Event` prints no message bytes.
             Report::Event(event) => {
+                // Prints nothing here: a new session forgets what was said.
+                let _ = self.news.line(event);
                 say!("{event:?}");
                 if matches!(event, Event::ServicesAdvertised)
                     && self.usb_session
@@ -679,6 +684,7 @@ fn window_services(resolution: Resolution) -> Vec<Service> {
         Service::microphone(MICROPHONE_CHANNEL),
         Service::media_status(MEDIA_STATUS_CHANNEL),
         Service::navigation(NAVIGATION_CHANNEL),
+        Service::phone_status(PHONE_STATUS_CHANNEL),
     ]
 }
 
@@ -1484,5 +1490,20 @@ mod tests {
         let tamed = crate::news::tamed(&format!("a\u{1b}b\u{202e}c\u{2066}{}", "x".repeat(500)));
         assert!(tamed.starts_with("abcx"), "{tamed}");
         assert_eq!(tamed.chars().count(), 200);
+    }
+
+    /// A long name does not push a second call off the line, and a new session
+    /// prints the same news again.
+    ///
+    /// Test case: TC-377
+    /// Verifies: F-17
+    #[test]
+    fn calls_and_new_sessions_are_not_hidden() {
+        let mut news = News::default();
+        let started = Event::NavigationChanged { active: true };
+        assert!(news.line(&started).is_some());
+        assert_eq!(news.line(&Event::ServicesAdvertised), None);
+        assert!(news.line(&started).is_some());
+        assert_eq!(crate::news::short(&"x".repeat(300)).chars().count(), 40);
     }
 }

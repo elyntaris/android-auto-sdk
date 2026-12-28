@@ -1,5 +1,5 @@
 //! The protobuf bodies of the control, video, audio, input, sensor, media
-//! status and navigation messages.
+//! status, navigation and phone status messages.
 //!
 //! Responsibilities: the fields of each body that the session reads or writes.
 //!
@@ -10,7 +10,8 @@
 //! Constraints: written by hand, so that no build needs `protoc`. Bodies come
 //! from the phone and are untrusted.
 //!
-//! The sources of the media status and navigation bodies are in `engine/info`.
+//! The sources of the media status, navigation and phone status bodies are in
+//! `engine/info`.
 //!
 //! Protocol sources of the others, unverified with a real phone: LIVI at `85a9bd2`
 //! (`control.proto`, `service_discovery.proto`, `media.proto`, `video.proto`,
@@ -83,6 +84,38 @@ pub(crate) struct ServiceEntry {
     /// Set for the media status service.
     #[prost(message, optional, tag = "9")]
     pub(crate) media_status: Option<MediaStatusDescriptor>,
+    /// Set for the phone status service.
+    #[prost(message, optional, tag = "10")]
+    pub(crate) phone_status: Option<PhoneStatusDescriptor>,
+}
+
+/// Descriptor of the phone status service, which has no settings.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct PhoneStatusDescriptor {}
+
+/// The calls of the phone.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct PhoneStatus {
+    /// Every call that there is.
+    #[prost(message, repeated, tag = "1")]
+    pub(crate) calls: Vec<PhoneCall>,
+}
+
+/// One call.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct PhoneCall {
+    /// 1 active, 2 on hold, 3 inactive, 4 incoming, 5 conferenced, 6 muted.
+    #[prost(int32, optional, tag = "1")]
+    pub(crate) state: Option<i32>,
+    /// Time since it was answered, in seconds.
+    #[prost(uint32, optional, tag = "2")]
+    pub(crate) seconds: Option<u32>,
+    /// Number of the other side.
+    #[prost(string, optional, tag = "3")]
+    pub(crate) number: Option<String>,
+    /// Name of the other side.
+    #[prost(string, optional, tag = "4")]
+    pub(crate) name: Option<String>,
 }
 
 /// Descriptor of the navigation service.

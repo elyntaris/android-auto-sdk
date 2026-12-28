@@ -247,6 +247,7 @@ flowchart LR
     Core --- Mic["Microphone"]
     Core --- Status["Media status"]
     Core --- Nav["Navigation"]
+    Core --- Calls["Phone status"]
 ```
 
 - The core must offer only the services that the caller registered.
@@ -328,6 +329,7 @@ Call audio does not travel over the session. It goes between the phone and the h
 14. Whether a phone may answer an audio focus loss with a release. The SDK assumes so, and a release therefore does not end what the caller took; no source or run shows it. If a phone never does this, nothing changes. Check the messages of a phone after `pause` and `stop`.
 15. Whether a phone understands that a sensor has no value (message `0x8004` with an error that may pass). Another source gives it; no run has checked it. A phone that ignores it would keep using an old value, such as a lost position. Check with a phone and a head unit that has a vehicle sensor.
 16. Whether the numbers for the states of the player and of the route, for the distance units and for the manoeuvres mean what another source says. A phone sent the media status and navigation messages with those fields, but not every value was seen. A wrong meaning would make an application draw the wrong arrow or unit. Check against what the phone shows during a route.
+17. Whether the states of a call other than incoming and none mean what another source says. A phone reported an incoming call and then none ([TC-950](verification.md#tc-950)). A wrong meaning would make an application show a wrong state. Check the messages during an answered, a held and a muted call.
 
 ## Related documents
 
