@@ -14,6 +14,7 @@ How the current code implements the [architecture](architecture.md): source file
 - [Frame protocol](#frame-protocol)
 - [Session protocol](#session-protocol)
 - [Service protocol](#service-protocol)
+- [Wireless start-up](#wireless-start-up)
 - [Runner](#runner)
 - [Example application](#example-application)
 - [GStreamer adapter](#gstreamer-adapter)
@@ -164,6 +165,7 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`engine/controls.rs`](../crates/aa-core/src/engine/controls.rs) | Touch and sensors |
 | | [`config.rs`](../crates/aa-core/src/config.rs), [`limits.rs`](../crates/aa-core/src/limits.rs) | Head unit description and buffer limits |
 | | [`vehicle.rs`](../crates/aa-core/src/vehicle.rs) | Vehicle sensor kinds and values |
+| | [`wireless.rs`](../crates/aa-core/src/wireless.rs) | Wireless start-up exchange over Bluetooth |
 | | [`liveness.rs`](../crates/aa-core/src/liveness.rs) | Deadlines and pings |
 | | [`tls.rs`](../crates/aa-core/src/tls.rs), [`error.rs`](../crates/aa-core/src/error.rs) | TLS interface and errors |
 | `aa-platform` | [`lib.rs`](../crates/aa-platform/src/lib.rs) | Platform traits and their error types |
@@ -560,6 +562,34 @@ sequenceDiagram
 - Nothing may be recorded unless the phone has the microphone open. A session that ends must stop the recording.
 
 See [Need to Confirm](architecture.md#need-to-confirm), items 9 and 10.
+
+## Wireless start-up
+
+Source: LIVI at `5fe982f4`. The connection status message, a negative status, the wait for a missing version response and the pings are unverified: see [Need to Confirm](architecture.md#need-to-confirm), item 13.
+
+`Bootstrap` in [`wireless.rs`](../crates/aa-core/src/wireless.rs) runs one exchange with one phone over a Bluetooth link. It does no I/O. A frame is the body length and the message ID, both 16-bit big-endian, and a protobuf body.
+
+```mermaid
+sequenceDiagram
+    participant H as Head unit
+    participant P as Phone
+    H->>P: Version request (4)
+    P->>H: Version response (5)
+    H->>P: Start request (1): address, port
+    P->>H: Info request (2)
+    H->>P: Info response (3): network, password
+    P->>H: Start response (7), connection status (6)
+    P->>H: Ping (8)
+    H->>P: Ping answer (9)
+```
+
+The head unit sends the start request after the version response, or after **10 s** without one.
+
+- The exchange **must** fail if the info request does not arrive within **30 s**, or the TCP connection within **30 s** of the info response. `tcp_connected` ends the second wait.
+- A negative status in message 6 or 7 **must** end the exchange.
+- A body over **4096 bytes** **must** end the exchange. At most **64** frames wait to be sent.
+- Unknown message IDs **must** be ignored.
+- `WirelessSetup` **must** never print the password.
 
 ## Runner
 

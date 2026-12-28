@@ -5,7 +5,8 @@
 //! TLS handshake through [`Tls`], authentication complete, service discovery
 //! of a [`HeadUnit`], its channels, ping and goodbye) within [`Limits`], runs
 //! the video, touch, sensor, audio and microphone services (audio and
-//! microphone sound pass through the caller), and does framing and reassembly in [`wire`].
+//! microphone sound pass through the caller), does framing and reassembly in
+//! [`wire`], and runs the wireless start-up over Bluetooth ([`Bootstrap`]).
 //!
 //! Does not own: I/O, transports, decoding, rendering or hardware policy.
 //!
@@ -24,6 +25,7 @@ mod messages;
 mod tls;
 mod transmit;
 mod vehicle;
+mod wireless;
 
 pub mod wire;
 
@@ -36,3 +38,4 @@ pub use error::CoreError;
 pub use limits::Limits;
 pub use tls::{Tls, TlsError};
 pub use vehicle::{Gear, Location, SensorKind, SensorValue};
+pub use wireless::{Bootstrap, BootstrapError, BootstrapEvent, WirelessSetup};

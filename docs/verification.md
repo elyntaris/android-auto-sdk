@@ -60,6 +60,8 @@ The F-04 and F-05 status covers the order of the session start against hand-writ
 
 The F-06 status covers that the discovery response lists only registered services, and the descriptors of the video, touch, sensor, audio and microphone services. The F-12 status covers the microphone messages against hand-written bytes, the application against a stand-in microphone and the fake phone, and recording from a `GStreamer` test source; a real phone has answered voice requests ([TC-910](#tc-910)). The F-11 status covers the audio and focus messages against hand-written bytes, the lowering of media against stand-ins, and samples reaching a `GStreamer` sink without a sound device; a real phone's music has been heard ([TC-908](#tc-908)); music has been lowered under navigation prompts ([TC-909](#tc-909)); system sounds have not been checked with a phone. The F-08 status covers the video channel messages against hand-written bytes and a stand-in for TLS; its automated tests do not cover a hardware decoder. A real phone's screen was shown on a desktop ([TC-905](#tc-905)) and on a Raspberry Pi 4B ([TC-907](#tc-907)), there also once by hand with `v4l2h264dec` ([TC-911](#tc-911)). The F-09 and F-10 status covers the input and sensor messages the same way; a real phone has taken touch ([TC-906](#tc-906) and [TC-907](#tc-907)); a phone has asked for night mode and driving status ([TC-921](#tc-921)); whether it acts on the values is not recorded. In automated tests, the audio and focus messages use hand-written bytes only. Video data and a touch also cross a whole session with real TLS against `aa-fake-phone` (TC-191). The `GStreamer` adapter decodes a test clip and returns a press sent from its sink, without a window; touch on a real window has been tried by hand with an unrecorded input device ([TC-906](#tc-906)) and with a touchscreen ([TC-907](#tc-907)). The F-14 status covers the key descriptor and reports against hand-written bytes, the window keys through the `GStreamer` adapter, the application against a stand-in window, and the fake phone; with a real phone, see [TC-927](#tc-927) and [TC-932](#tc-932). The F-15 status covers the sensor descriptor, subscriptions and values against hand-written bytes; see [TC-930](#tc-930) for a real phone. The example application offers no vehicle sensor. The F-07 status covers the setup timeout, ping and goodbye against passed-in times. The runner of `aa-runtime` covers disconnection, recovery and reconnection against a scripted link and, over TCP, against the fake phone. With a real phone, reconnection after a lost link ([TC-902](#tc-902)) and after a physical USB unplug and replug ([TC-901](#tc-901)) both work, without a restart of the host application.
 
+The F-13 status covers the start-up exchange against hand-written bytes, and one run of a throwaway program with a phone ([TC-934](#tc-934)). No phone has projected over Wi-Fi with the SDK.
+
 The F-18 status covers, with a real phone, that the SDK does not authenticate a session the phone's Android Auto app refuses, and still ends it cleanly ([TC-902](#tc-902) and [TC-903](#tc-903)).
 
 The Q-04 status covers only that credential errors of `aa-tls` hold no key text and that a printed event of the core holds no message bytes. It does not cover any logging of audio, video or personal data beyond that.
@@ -118,6 +120,7 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-931"></a>TC-931 | With a real phone, let the application end a running session by itself. The phone projects again. | F-07 | pass |
 | <a id="tc-932"></a>TC-932 | With a real phone playing music, press `Space`, `n`, `p` and `Esc` in the window. The music pauses and resumes, and `n`, `p` and `Esc` each have an effect. | F-14 | pass |
 | <a id="tc-933"></a>TC-933 | With a real phone in a running session, close the window. The application ends and the phone leaves Android Auto. | F-07 | pass |
+| <a id="tc-934"></a>TC-934 | With a paired phone and a Wi-Fi access point, a throwaway program offers the start-up exchange of DS-12 over Bluetooth and listens over TCP. The phone takes the network and connects. | F-13 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -234,6 +237,15 @@ TC-925 record. The same phone and computer as [TC-915](#tc-915), starting the ap
 | With a reset at the start and input dropped | **2.3 to 4.2 s** in six of six starts, with no error printed |
 | Phone leaving the bus after a reset | In earlier tries, a link opened at once after the reset was lost **0.3 to 0.45 s** after the start |
 
+TC-934 record. The developer's Samsung phone (Bluetooth name ends in `A20`) on Linux Mint 22.3 (x86_64), with a USB adapter as access point and Bluetooth, on 2026-12-28. The program was a throwaway script, not the SDK. The Bluetooth link required authentication.
+
+| Item | Value |
+|---|---|
+| Exchange | The phone opened the channel after pairing, answered the version request, asked for the network after the start request and answered with status `0` |
+| Access point on 5 GHz, channel 36 | The phone did not join, with access point type `0` or `1`, and closed the Bluetooth link about **36 s** after each exchange |
+| Access point on 2.4 GHz, channel 6 | With type `1`, the phone joined and connected over TCP **17 s** after the exchange. No session ran |
+| Not seen | A connection status message |
+
 TC-932 and TC-933 record. The developer ran `aa-example run`, built with the `gstreamer` feature from commit `cda3eb5` with the default video and audio pipelines, on 2026-12-28 on Linux Mint 22.3 (x86_64) with GStreamer 1.24.2, against a Samsung phone (USB ID `04e8:6860`, protocol `6.2`). The phone model and the Android and Android Auto versions were not recorded. The results are the developer's report and the application's output.
 
 | Item | Value |
@@ -299,7 +311,7 @@ A milestone is listed here after each of its requirements meets these conditions
 
 Finished milestones: M1, M2, M3, M4, M5
 
-Partly verified: I-05, P-01, Q-04
+Partly verified: I-05, P-01, Q-04, F-13
 
 ## Need to Confirm
 

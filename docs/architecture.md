@@ -16,6 +16,7 @@ The design of the Android Auto receiver SDK, for developers and integrators. Eac
 - [DS-09 Session](#ds-09-session)
 - [DS-10 Services](#ds-10-services)
 - [DS-11 Video window](#ds-11-video-window)
+- [DS-12 Wireless start-up](#ds-12-wireless-start-up)
 - [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
@@ -269,6 +270,24 @@ Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 
 [GStreamer adapter](design.md#gstreamer-adapter) has the pipelines and limits, and [Example application](design.md#example-application) the error handling.
 
+## DS-12 Wireless start-up
+
+Covers: F-13
+
+For a wireless session, the phone learns over Bluetooth which Wi-Fi network to join and which address and port to connect to. The session then runs over TCP (Transmission Control Protocol) as over USB (Universal Serial Bus). The head unit must be the TCP server.
+
+| Approach | Trade-off |
+|---|---|
+| The integrator provides the network (chosen) | Network policy stays out of the SDK. One setup step before a run. |
+| The SDK creates the access point | One step less. Tied to one network manager and needs more permissions. |
+| An external program does the Bluetooth part | No Bluetooth code. Does not meet F-13. |
+
+- The exchange over Bluetooth must do no I/O and must be part of `aa-core`.
+- The Bluetooth link must require authentication, so that only a paired phone gets the password.
+- The password must never be printed.
+
+[Wireless start-up](design.md#wireless-start-up) has the messages and limits.
+
 ## Need to Confirm
 
 1. Whether later Android Auto releases keep accepting the credentials of the developer. One phone accepted them ([TC-904](verification.md#tc-904)). A refusal would make sessions impossible. Check after phone updates.
@@ -283,6 +302,7 @@ Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 10. The [service messages](design.md#service-protocol) come from other projects. One phone sent video without acknowledgements, took touch ([TC-906](verification.md#tc-906)) and asked for the sensors ([TC-921](verification.md#tc-921)). It also subscribed to speed, gear and parking brake ([TC-930](verification.md#tc-930)). Whether it acts on the values is not recorded, and no phone has read location, odometer or fuel. A wrong message could stop media or input. Check with other phones.
 11. Whether other phones send exactly one picture in each video message, as the [GStreamer adapter](design.md#gstreamer-adapter) assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
 12. Whether a phone closes a channel as the [session protocol](design.md#session-protocol) assumes: with message `9` and the control flag, on the channel that closes. No run with a phone has shown a close. If a phone does it another way, opening that channel again would end the session. Check with a phone.
+13. Whether a phone projects over Wi-Fi with the SDK. One phone joined the network and connected to a test program ([TC-934](verification.md#tc-934)), but no session ran. If it does not, F-13 is not met. Run the application with a phone. The connection status message, a negative status, the wait for a missing version response and the pings come from LIVI and were not seen with a phone: if one is wrong, the wireless start-up could fail.
 
 ## Related documents
 
