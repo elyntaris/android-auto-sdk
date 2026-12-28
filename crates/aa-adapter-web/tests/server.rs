@@ -9,6 +9,7 @@
 //!
 //! Constraints: loopback only. A test that waits longer than 10 s fails.
 
+use std::io::{Read as _, Write as _};
 use std::net::{Ipv4Addr, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::thread;
@@ -407,4 +408,52 @@ fn an_ended_route_is_forgotten() {
     assert!(text(&mut client).contains(r#""active":false"#));
     server.publish(&Event::ServicesAdvertised);
     assert!(text(&mut client).contains("connected"));
+}
+
+/// A replaced client is told so, to not take the connection back.
+///
+/// Test case: TC-410
+/// Verifies: F-19
+#[test]
+fn a_replaced_client_is_told() {
+    let server = server();
+    let mut first = admitted(&server);
+    let _second = admitted(&server);
+    let end = loop {
+        match first.read() {
+            Ok(Message::Close(frame)) => break frame,
+            Ok(_) => {}
+            Err(error) => panic!("{error}"),
+        }
+    };
+    assert_eq!(end.map(|frame| u16::from(frame.code)), Some(4000));
+}
+
+/// Returns the answer to a plain request for `path`.
+fn get(server: &WebScreen, path: &str) -> String {
+    let mut stream = TcpStream::connect(server.address()).expect("connect");
+    stream.set_read_timeout(Some(PATIENCE)).expect("timeout");
+    write!(stream, "GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n").expect("send");
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).expect("answer");
+    answer
+}
+
+/// The component and the demo page are served, and nothing else.
+///
+/// Test case: TC-411
+/// Verifies: F-19
+#[test]
+fn the_component_is_served() {
+    let server = server();
+    let page = get(&server, "/");
+    assert!(page.starts_with("HTTP/1.1 200 OK\r\n"), "{page}");
+    assert!(page.contains("Content-Type: text/html; charset=utf-8"));
+    assert!(page.contains("./android-auto.js"));
+    let script = get(&server, "/android-auto.js");
+    assert!(script.contains("Content-Type: text/javascript; charset=utf-8"));
+    // Another application's page loads it from another origin.
+    assert!(script.contains("Access-Control-Allow-Origin: *"));
+    assert!(script.contains("export function connectAndroidAuto"));
+    assert!(get(&server, "/token").starts_with("HTTP/1.1 404"));
 }

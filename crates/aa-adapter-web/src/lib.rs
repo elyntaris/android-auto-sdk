@@ -2,7 +2,7 @@
 //! unit and control it.
 //!
 //! Responsibilities: the messages between the head unit and that application,
-//! and the server on loopback that carries them.
+//! the server on loopback that carries them, and the web component in `web/`.
 //!
 //! Does not own: the protocol of the phone (see `aa-core`), or sound.
 //!

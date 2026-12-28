@@ -1,14 +1,14 @@
 //! The server of the client that shows the head unit.
 //!
 //! Responsibilities: admitting one client at a time on loopback, sending it
-//! pictures and news, taking its requests, and letting go of what it held when
-//! it goes.
+//! pictures and news, taking its requests, letting go of what it held when it
+//! goes, and serving the web component and its demo page.
 //!
 //! Does not own: the wording of the messages (see `protocol`), what the video
 //! focus and the audio focus do, or sound.
 //!
-//! Dependencies: `aa-core`, `aa-platform`, `tungstenite` and the standard
-//! library.
+//! Dependencies: `aa-core`, `aa-platform`, `tungstenite`, the files
+//! in `web/` and the standard library.
 //!
 //! Constraints: blocking I/O on its own threads; the calls of [`WebScreen`] do
 //! not block on the client. Every queue is bounded. No line is logged.
@@ -54,6 +54,12 @@ const MAX_WAITING_INPUT: usize = 256;
 const MAX_PENDING: usize = 16;
 /// Most messages sent to the client before its requests are read again.
 const SENDS_A_TURN: usize = 4;
+/// Close frame of a client that another replaces: code 4000, without a reason.
+const REPLACED_FRAME: [u8; 4] = [0x88, 2, 0x0f, 0xa0];
+/// The demo page.
+const DEMO_PAGE: &str = include_str!("../web/demo.html");
+/// The web component.
+const COMPONENT: &str = include_str!("../web/android-auto.js");
 /// Pause after a connection could not be accepted.
 const ACCEPT_RETRY_DELAY: Duration = Duration::from_secs(1);
 /// Bytes of randomness in a token.
@@ -565,14 +571,35 @@ fn upgrades(stream: &TcpStream, deadline: Instant, wanted: impl Fn() -> bool) ->
     }
 }
 
-/// Answers a request for anything but a WebSocket.
-fn refuse(mut stream: TcpStream) {
+/// Answers a request for anything but a WebSocket: the demo page, the web
+/// component or nothing.
+fn answer(mut stream: TcpStream) {
     let mut buf = [0; MAX_REQUEST_BYTES];
     // Taken first, or closing would reset the connection before the answer.
-    if stream.read(&mut buf).is_ok() {
-        let _ = stream
-            .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-    }
+    let Ok(len) = stream.read(&mut buf) else {
+        return;
+    };
+    let line = buf[..len]
+        .split(|byte| *byte == b'\r')
+        .next()
+        .unwrap_or_default();
+    let (status, kind, body) = match line {
+        b"GET / HTTP/1.1" => ("200 OK", "text/html", DEMO_PAGE),
+        b"GET /android-auto.js HTTP/1.1" => ("200 OK", "text/javascript", COMPONENT),
+        _ => ("404 Not Found", "text/plain", ""),
+    };
+    // Any origin may load them: they hold no secret.
+    let head = format!(
+        "HTTP/1.1 {status}\r\nContent-Type: {kind}; charset=utf-8\r\n\
+         Content-Length: {}\r\nAccess-Control-Allow-Origin: *\r\n\
+         Cache-Control: no-cache\r\nX-Content-Type-Options: nosniff\r\n\
+         Connection: close\r\n\r\n",
+        body.len()
+    );
+    // A client that is gone cannot be told.
+    let _ = stream
+        .write_all(head.as_bytes())
+        .and_then(|()| stream.write_all(body.as_bytes()));
 }
 
 /// Serves connection `number` until it ends.
@@ -603,7 +630,7 @@ fn greet(stream: TcpStream, number: u64, server: &Server) -> Option<WebSocket<Ti
         pending.iter().any(|(other, _)| *other == number)
     };
     if !upgrades(&stream, deadline, wanted)? {
-        refuse(stream);
+        answer(stream);
         return None;
     }
     let config = WebSocketConfig::default()
@@ -640,6 +667,13 @@ fn same(a: &str, b: &str) -> bool {
 fn admit(server: &Server, stream: TcpStream) -> (u64, Receiver<Message>) {
     let (queue, waiting) = sync_channel(MAX_WAITING_MESSAGES);
     let mut shared = lock(&server.shared);
+    if let Some(mut old) = shared.client.as_ref().map(|client| &client.stream) {
+        // Not waited for, as the lock is held; it is shut down next anyway.
+        let _ = old.set_nonblocking(true);
+        // So that it does not come back and replace this one. A frame that its
+        // thread is writing may spoil this; then it does, once.
+        let _ = old.write_all(&REPLACED_FRAME);
+    }
     shared.drop_client();
     shared.admitted += 1;
     shared.generation += 1;

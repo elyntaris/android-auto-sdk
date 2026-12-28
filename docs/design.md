@@ -184,6 +184,10 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | `aa-adapter-tcp` | [`lib.rs`](../crates/aa-adapter-tcp/src/lib.rs) | Byte stream over a socket |
 | `aa-adapter-bluez` | [`profile.rs`](../crates/aa-adapter-bluez/src/profile.rs) | Android Auto profile in the Linux Bluetooth service (BlueZ) |
 | | [`link.rs`](../crates/aa-adapter-bluez/src/link.rs) | Byte stream over the Bluetooth socket |
+| `aa-adapter-web` | [`protocol.rs`](../crates/aa-adapter-web/src/protocol.rs) | Messages between the head unit and the other application |
+| | [`server.rs`](../crates/aa-adapter-web/src/server.rs) | Loopback server that admits one client |
+| | [`android-auto.js`](../crates/aa-adapter-web/web/android-auto.js) | Web component: video, touch, keys and news |
+| | [`demo.html`](../crates/aa-adapter-web/web/demo.html) | Demo page of the component |
 | `aa-adapter-gstreamer` | [`display.rs`](../crates/aa-adapter-gstreamer/src/display.rs) | Video window and its events |
 | | [`tracker.rs`](../crates/aa-adapter-gstreamer/src/tracker.rs) | Pointer events to touch samples |
 | | [`keys.rs`](../crates/aa-adapter-gstreamer/src/keys.rs) | Window keys to head unit keys |
