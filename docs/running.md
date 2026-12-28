@@ -11,6 +11,7 @@ Without a window, the session authenticates the head unit, offers the phone no s
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
 - [Get and build the code](#get-and-build-the-code)
+- [Arguments of the application](#arguments-of-the-application)
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
 - [Run over Wi-Fi](#run-over-wi-fi)
@@ -59,6 +60,41 @@ This downloads the source code and compiles the two programs used in this guide:
 
    The compiled programs are at `target/debug/aa-example` and `target/debug/aa-fake-phone`. The commands in this guide run them with `cargo run`, which rebuilds only what changed since the last build, so a separate build step is not needed again.
 
+## Arguments of the application
+
+`aa-example` has two commands:
+
+| Command | What it does |
+|---|---|
+| `probe --device vvvv:pppp` | Switches the phone to accessory mode and opens it |
+| `run` | Holds projection sessions until you press Enter |
+
+`run` takes the certificate, the key and one link first, in this order:
+
+| Argument | Meaning |
+|---|---|
+| `--cert <file>` | Certificate chain of the head unit, PEM |
+| `--key <file>` | Its private key, PEM |
+| `--device vvvv:pppp` | Link over USB: the ID of the phone |
+| `--tcp <ip>:<port>` | Link over TCP: the address to connect to |
+| `--wireless <ip>:<port>` | Link over Wi-Fi: the address to listen on. Needs the `wireless` feature |
+
+Use one of the last three. The options below follow it, in any order, each at most once:
+
+| Option | Meaning | Without it |
+|---|---|---|
+| `--wifi-ssid <name>` | Name of the network. Required with `--wireless` | |
+| `--wifi-password-file <file>` | File with the password. Required with `--wireless` | |
+| `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wireless` | |
+| `--phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
+| `--device vvvv:pppp` | With `--wireless`: also take the phone over USB | Wi-Fi only |
+| `--sink <element>` | Video sink behind the software decoder | `xvimagesink` |
+| `--video <pipeline>` | Video decoder and sink; not with `--sink` | Software decoder and the sink |
+| `--audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
+| `--audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
+
+The last four options need the `gstreamer` feature. [Show the video](#show-the-video) says more about the last four; [Wireless setup](wireless-setup.md) explains the Wi-Fi options. No argument changes the size of the video, **800 by 480 pixels**.
+
 ## Run against the fake phone
 
 This shows a whole session without a phone. It does not show that a real phone behaves the same way.
@@ -67,13 +103,23 @@ This shows a whole session without a phone. It does not show that a real phone b
 
    ```bash
    mkdir -p /tmp/aa-try
-   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=test head unit" -keyout /tmp/aa-try/key.pem -out /tmp/aa-try/cert.pem
+   openssl req \
+       -x509 \
+       -newkey rsa:2048 \
+       -nodes \
+       -days 1 \
+       -subj "/CN=test head unit" \
+       -keyout /tmp/aa-try/key.pem \
+       -out /tmp/aa-try/cert.pem
    ```
 
 2. Start the fake phone. It accepts only this certificate:
 
    ```bash
-   cargo run -p aa-fake-phone -- --accept /tmp/aa-try/cert.pem --listen 127.0.0.1:5277
+   cargo run -p aa-fake-phone \
+       -- \
+           --accept /tmp/aa-try/cert.pem \
+           --listen 127.0.0.1:5277
    ```
 
    It prints `listening on 127.0.0.1:5277` and serves one connection after another until you stop it with Ctrl-C.
@@ -81,7 +127,11 @@ This shows a whole session without a phone. It does not show that a real phone b
 3. In a second terminal, run the application:
 
    ```bash
-   cargo run -p aa-example -- run --cert /tmp/aa-try/cert.pem --key /tmp/aa-try/key.pem --tcp 127.0.0.1:5277
+   cargo run -p aa-example \
+       -- run \
+           --cert /tmp/aa-try/cert.pem \
+           --key /tmp/aa-try/key.pem \
+           --tcp 127.0.0.1:5277
    ```
 
 4. Check that it prints:
@@ -116,7 +166,11 @@ To see how the application recovers, add `--script` to the command of step 2:
 2. Run the application with your files and the ID:
 
    ```bash
-   cargo run -p aa-example -- run --cert <certificate file> --key <key file> --device vvvv:pppp
+   cargo run -p aa-example \
+       -- run \
+           --cert <certificate file> \
+           --key <key file> \
+           --device vvvv:pppp
    ```
 
 3. Keep the phone unlocked. A working session prints the lines of step 4 of [Run against the fake phone](#run-against-the-fake-phone).
@@ -158,7 +212,12 @@ The window is built only when asked for, with the `gstreamer` feature. It shows 
 Run the application with your files and the ID of the phone:
 
 ```bash
-cargo run -p aa-example --features gstreamer -- run --cert <certificate file> --key <key file> --device vvvv:pppp
+cargo run -p aa-example \
+    --features gstreamer \
+    -- run \
+        --cert <certificate file> \
+        --key <key file> \
+        --device vvvv:pppp
 ```
 
 The window opens with the first picture. Close the window or press Enter to stop. With `glimagesink`, a window closed while no video arrives is not noticed; press Enter.
@@ -211,10 +270,15 @@ Three options take a [GStreamer pipeline description](https://gstreamer.freedesk
 `--video` cannot be used with `--sink`. For example:
 
 ```bash
-cargo run -p aa-example --features gstreamer -- run --cert <certificate file> --key <key file> --device vvvv:pppp \
-    --video "avdec_h264 ! videoconvert ! glimagesink" \
-    --audio-out "audioconvert ! pulsesink" \
-    --audio-in "pulsesrc"
+cargo run -p aa-example \
+    --features gstreamer \
+    -- run \
+        --cert <certificate file> \
+        --key <key file> \
+        --device vvvv:pppp \
+        --video "avdec_h264 ! videoconvert ! glimagesink" \
+        --audio-out "audioconvert ! pulsesink" \
+        --audio-in "pulsesrc"
 ```
 
 On a Raspberry Pi 4B this description decodes in hardware, and has run with a phone ([TC-911](verification.md#tc-911)):

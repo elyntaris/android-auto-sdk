@@ -1,6 +1,6 @@
 # Development setup
 
-This guide prepares a computer to build and test the Android Auto Receiver SDK. It is for developers. Use the Docker image, or install the tools on the host.
+This guide prepares a computer to build and test the Android Auto Receiver SDK. It is for developers. Use the Docker image, or install the tools on the host. It also lists the software for running the example application over Wi-Fi.
 
 ## Table of Contents
 
@@ -8,6 +8,8 @@ This guide prepares a computer to build and test the Android Auto Receiver SDK. 
 - [Assumptions](#assumptions)
 - [Use the Docker image](#use-the-docker-image)
 - [Install on the host](#install-on-the-host)
+- [Software to run over Wi-Fi](#software-to-run-over-wi-fi)
+- [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
 ## Prerequisites
@@ -18,6 +20,7 @@ This guide prepares a computer to build and test the Android Auto Receiver SDK. 
 
 ## Assumptions
 
+- The wireless software was used on Linux Mint 22.3. On Ubuntu 26.04 its installation was only simulated (`apt-get install -s`).
 - The image was built from `debian:13` and used with Docker 29.10.2 on a Debian-based distribution.
 - The host installation steps ran in an `ubuntu:26.04` container (**Ubuntu 26.04.1**) as `root`, without `sudo`, on a copy of the repository instead of a clone from GitHub. The versions were `rustup` 1.27.1, Rust **1.94.1**, `cargo-deny` 0.22.3, `aarch64-linux-gnu-gcc` 15.2.0 and GStreamer 1.28.2. Git in that container needed `safe.directory` for the copied repository, because another user owned it. The video window was not opened there.
 
@@ -35,13 +38,20 @@ The image, based on Debian 13, holds the tools. The source code stays on your co
 2. Build the image. The first build downloads the toolchain and compiles `cargo-deny`, so it takes several minutes.
 
    ```bash
-   docker build -f setup/Dockerfile -t aa-sdk-dev .
+   docker build \
+       -f setup/Dockerfile \
+       -t aa-sdk-dev \
+       .
    ```
 
 3. Run all quality gates (automated checks that must all pass):
 
    ```bash
-   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work aa-sdk-dev
+   docker run \
+       --rm \
+       --user "$(id -u):$(id -g)" \
+       -v "$PWD":/work \
+       aa-sdk-dev
    ```
 
    The command ends with exit status `0`. It writes build output to `target/docker/`. Keep `--user`: Git in the container refuses a directory that another user owns. Each run needs network access, because it downloads the dependencies again.
@@ -64,6 +74,30 @@ The image does not hold the tools of the [release checks](process.md#release-che
    sudo apt install pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
      gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-x gstreamer1.0-alsa
    ```
+
+   The first `apt install` line is for the source code and the Rust build:
+
+   | Package | Used for |
+   |---|---|
+   | `git` | Gets the source code |
+   | `build-essential` | The C compiler, linker and `make` of the host |
+   | `gcc-aarch64-linux-gnu` | The ARM64 cross compiler |
+   | `libc6-dev-arm64-cross` | The ARM64 C library files that the cross compiler builds against |
+   | `rustup` | Installs and selects the Rust toolchain |
+
+   The second `apt install` line is for GStreamer:
+
+   | Package | Used for |
+   |---|---|
+   | `pkg-config` | Finds the C libraries during the build |
+   | `libgstreamer1.0-dev` | GStreamer core development files, for the build |
+   | `libgstreamer-plugins-base1.0-dev` | Development files of the base libraries, such as video and audio, for the build |
+   | `gstreamer1.0-plugins-base` | Takes data from the application and back (`appsrc`, `appsink`), and converts video and sound |
+   | `gstreamer1.0-plugins-good` | Default speaker and microphone (`autoaudiosink`, `autoaudiosrc`), and PulseAudio |
+   | `gstreamer1.0-plugins-bad` | Reads the H.264 video stream (`h264parse`) |
+   | `gstreamer1.0-libav` | Decodes the video in software (`avdec_h264`) |
+   | `gstreamer1.0-x` | X11 video windows, including the default sink (`xvimagesink`) |
+   | `gstreamer1.0-alsa` | Sound devices through ALSA (Advanced Linux Sound Architecture) |
 
 2. Clone the repository and enter it. Run the next commands in this directory.
 
@@ -99,8 +133,35 @@ The image does not hold the tools of the [release checks](process.md#release-che
 
    The command ends with exit status `0`. On failure, fix the first reported error and run it again.
 
+## Software to run over Wi-Fi
+
+Install these on the computer that runs the example application, beside the packages of [Install on the host](#install-on-the-host). A run over USB needs only `usbutils`, to find the phone's ID, and, for hands-free calls, `bluez` and the PipeWire packages.
+
+```bash
+sudo apt install network-manager dnsmasq-base wpasupplicant bluez \
+  pipewire pipewire-pulse wireplumber libspa-0.2-bluetooth usbutils iproute2
+```
+
+| Package | Used for |
+|---|---|
+| `network-manager` | The access point (`nmcli`) |
+| `dnsmasq-base` | Gives the phone its address on the access point |
+| `wpasupplicant` | Protects the access point with a password |
+| `bluez` | Bluetooth (`bluetoothctl`) |
+| `pipewire`, `pipewire-pulse`, `wireplumber` | Sound, and the service that carries Bluetooth audio |
+| `libspa-0.2-bluetooth` | The Bluetooth part of PipeWire, including hands-free calls |
+| `usbutils` | Lists USB devices and their IDs (`lsusb`) |
+| `iproute2` | Shows which ports are in use (`ss`) |
+
+Then follow [Wireless setup](wireless-setup.md).
+
+## Need to Confirm
+
+1. Whether these packages are enough on a computer that has none of them. They were present on the tested Linux Mint computer, and a clean installation was not tried. Install them on a fresh system and follow [Wireless setup](wireless-setup.md).
+
 ## Related documents
 
 - [Project overview](../README.md)
 - [Verification](verification.md)
 - [USB setup](usb-setup.md): USB access rights for a phone
+- [Wireless setup](wireless-setup.md): the access point and pairing
