@@ -822,7 +822,7 @@ flowchart LR
     Window["App::report"] -->|"lost, goodbye"| Thread
 ```
 
-The thread answers each phone that opens the link, and calls the phone named with `--phone` every **15 s** while no link and no session exist.
+The thread answers each phone that opens the link, and calls the phone named with `--phone` while no link and no session exist, **15 s** after the last call returned or the last exchange ended.
 
 - A lost or ended session **must** close the Bluetooth link.
 - A link that the phone opens again during a session **must** stay open: no second TCP connection follows.

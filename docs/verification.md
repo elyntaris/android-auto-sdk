@@ -258,6 +258,7 @@ TC-935 to TC-939 record. The developer ran `aa-example run`, built with the `gst
 | Start | Android Auto started when the phone was paired. An earlier try, in which the phone said it was connecting, showed nothing; why is not known |
 | Sound | Sometimes broke up. **150** pings to the phone, none lost: average **236 ms**, maximum **1314 ms**, **39** over 300 ms. Later, without a session, **100** pings averaged **8 ms** with Bluetooth connected and **7 ms** without, maximum **88 ms** |
 | Internet | The phone reported that the network had no internet, and used mobile data |
+| Bluetooth during a session | **100** pings with Bluetooth connected: average **157 ms**, maximum **800 ms**, **49** over 100 ms. With the phone's Bluetooth disconnected from the computer, the session running and the same data rate: average **8 ms**, maximum **94 ms**, none over 100 ms. Connecting Bluetooth again ended the session and a new one followed; during that measurement the average was **256 ms**, maximum **2314 ms**, **60** over 100 ms. One trial |
 
 TC-932 and TC-933 record. The developer ran `aa-example run`, built with the `gstreamer` feature from commit `cda3eb5` with the default video and audio pipelines, on 2026-12-28 on Linux Mint 22.3 (x86_64) with GStreamer 1.24.2, against a Samsung phone (USB ID `04e8:6860`, protocol `6.2`). The phone model and the Android and Android Auto versions were not recorded. The results are the developer's report and the application's output.
 

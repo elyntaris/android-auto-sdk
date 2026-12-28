@@ -27,6 +27,7 @@ use std::time::Duration;
 use aa_platform::Transport;
 use zbus::blocking::fdo::{DBusProxy, ObjectManagerProxy};
 use zbus::blocking::{Connection, Proxy, connection};
+use zbus::fdo::ManagedObjects;
 use zbus::zvariant::{self, ObjectPath, OwnedValue, Value};
 
 use crate::link::transport;
@@ -54,6 +55,8 @@ const BLUEZ: &str = "org.bluez";
 const PROFILE_PATH: &str = "/io/aa_receiver/profile";
 /// Interface of a remote device object.
 const DEVICE: &str = "org.bluez.Device1";
+/// Interface of a Bluetooth adapter object.
+const ADAPTER: &str = "org.bluez.Adapter1";
 /// Bytes of a Bluetooth address.
 const ADDRESS_BYTES: usize = 6;
 /// Phone connections that wait for [`Profile::accept`]; one that arrives when
@@ -315,13 +318,56 @@ pub struct Profile {
     owner: String,
 }
 
+/// Returns an error unless one of the adapters, told by whether each is
+/// powered, can be used.
+///
+/// # Errors
+///
+/// [`BluetoothError::Unavailable`] if there is no powered adapter.
+///
+/// Satisfies: F-13, DS-12
+fn require_power(powered: impl IntoIterator<Item = bool>) -> Result<(), BluetoothError> {
+    if powered.into_iter().any(|on| on) {
+        Ok(())
+    } else {
+        Err(BluetoothError::Unavailable(
+            "no Bluetooth adapter is powered on".into(),
+        ))
+    }
+}
+
+/// Returns every object of `BlueZ` with its interfaces and properties.
+///
+/// # Errors
+///
+/// Why the Bluetooth service cannot be asked.
+///
+/// Satisfies: F-13, DS-12
+fn managed_objects(bus: &Connection) -> Result<ManagedObjects, BluetoothError> {
+    ObjectManagerProxy::builder(bus)
+        .destination(BLUEZ)
+        .and_then(|builder| builder.path("/"))
+        .and_then(zbus::blocking::proxy::Builder::build)
+        .map_err(|e| bus_error(&e))?
+        .get_managed_objects()
+        .map_err(|e| BluetoothError::Unavailable(e.to_string()))
+}
+
+/// Returns whether the property `value` is there and true.
+///
+/// Satisfies: F-13, DS-12
+fn flag(value: Option<&OwnedValue>) -> bool {
+    value.is_some_and(|v| matches!(**v, Value::Bool(true)))
+}
+
 /// Offers the Android Auto profile on every Bluetooth adapter. Pairing and
 /// discoverability are set up outside.
 ///
 /// # Errors
 ///
 /// [`BluetoothError::ProfileInUse`] if another program offers it, or why the
-/// Bluetooth service cannot be used.
+/// Bluetooth service cannot be used, also when no adapter is powered on. An
+/// adapter switched off later is not noticed.
 ///
 /// Satisfies: F-13, DS-12
 pub fn register() -> Result<Profile, BluetoothError> {
@@ -339,6 +385,13 @@ pub fn register() -> Result<Profile, BluetoothError> {
         ("RequireAuthentication", Value::from(true)),
         ("RequireAuthorization", Value::from(false)),
     ]);
+    let adapters = managed_objects(&bus)?;
+    require_power(
+        adapters
+            .values()
+            .filter_map(|interfaces| interfaces.get(ADAPTER))
+            .map(|adapter| flag(adapter.get("Powered"))),
+    )?;
     let path = ObjectPath::from_static_str_unchecked(PROFILE_PATH);
     Proxy::new(&bus, BLUEZ, "/org/bluez", "org.bluez.ProfileManager1")
         .and_then(|manager| manager.call_method("RegisterProfile", &(path, UUID, options)))
@@ -447,15 +500,7 @@ impl Profile {
         &self,
         phone: Address,
     ) -> Result<Option<(ObjectPath<'static>, bool)>, BluetoothError> {
-        let objects = ObjectManagerProxy::builder(&self.bus)
-            .destination(BLUEZ)
-            .and_then(|builder| builder.path("/"))
-            .and_then(zbus::blocking::proxy::Builder::build)
-            .map_err(|e| bus_error(&e))?
-            .get_managed_objects()
-            .map_err(|e| BluetoothError::Unavailable(e.to_string()))?;
-        let flag =
-            |value: Option<&OwnedValue>| value.is_some_and(|v| matches!(**v, Value::Bool(true)));
+        let objects = managed_objects(&self.bus)?;
         let candidates = objects
             .into_iter()
             .filter(|(path, _)| address_of(path.as_str()) == Some(phone))
@@ -573,5 +618,18 @@ mod tests {
         handler.drop_profile();
         let result = newest(&connections, Duration::ZERO);
         assert_eq!(result.map(|_| ()), Err(RecvTimeoutError::Disconnected));
+    }
+
+    /// `BlueZ` takes the registration with no usable adapter, so it is checked.
+    ///
+    /// Test case: TC-343
+    /// Verifies: F-13
+    #[test]
+    fn no_powered_adapter_is_unavailable() {
+        for none in [&[][..], &[false, false]] {
+            let result = require_power(none.iter().copied());
+            assert!(matches!(result, Err(BluetoothError::Unavailable(_))));
+        }
+        assert_eq!(require_power([false, true]), Ok(()));
     }
 }

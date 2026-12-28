@@ -15,10 +15,8 @@
 //!
 //! Protocol source: LIVI at `5fe982f4` (`native/crates/`:
 //! `livi-aa/src/wpp.rs`, `livi-helper/src/aa.rs` and
-//! `livi-aa-proto/proto/wireless_setup.proto`). This code has not run with a
-//! phone. A throwaway probe with one phone saw it
-//! answer the version and start requests, ask for the network, join it and
-//! connect. Unverified: the connection status message, a negative status, the
+//! `livi-aa-proto/proto/wireless_setup.proto`). One phone joined the network
+//! and projected after this exchange. Unverified: the connection status message, a negative status, the
 //! wait for a missing version response and whether the phone needs pings
 //! answered. Based on LIVI by Lasse Heitgres (<https://github.com/f-io/LIVI>).
 

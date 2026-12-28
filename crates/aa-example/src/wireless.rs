@@ -24,8 +24,8 @@ use aa_platform::{Transport, TransportError};
 
 use crate::session::{Signal, Wireless, WirelessLink, read};
 
-/// Time between two calls to an idle phone. Choice of this project: long
-/// enough for a phone to answer one before the next.
+/// Pause before the next call to an idle phone, after a call returned or an
+/// exchange ended. Choice of this project: long enough for a phone to answer.
 ///
 /// Satisfies: F-13, DS-12
 const CALL_INTERVAL: Duration = Duration::from_secs(15);
@@ -105,7 +105,7 @@ struct Policy {
     hold: Option<Hold>,
     /// Whether a TCP session runs.
     session: bool,
-    /// When the phone was last called.
+    /// When the pause before the next call started.
     last_call: Option<Instant>,
 }
 
@@ -144,6 +144,14 @@ impl Policy {
             (Some(Hold::Gone), true) => None,
             (hold, _) => hold,
         };
+    }
+
+    /// A call returned or an exchange ended at `now`: the pause before the
+    /// next call starts.
+    ///
+    /// Satisfies: F-13, DS-12
+    fn pause(&mut self, now: Instant) {
+        self.last_call = Some(now);
     }
 
     /// Returns whether to call the phone at `now`, and counts it as called.
@@ -220,7 +228,7 @@ impl<R: Radio> Worker<R> {
     ///
     /// Satisfies: F-13, DS-12
     fn step(&mut self, now: Instant) -> Result<(), BluetoothError> {
-        self.take_signals();
+        self.take_signals(now);
         if self.policy.hold.is_some()
             && let Some(phone) = self.answered
         {
@@ -240,10 +248,14 @@ impl<R: Radio> Worker<R> {
             self.serve(now);
         } else if let Some(phone) = self.phone
             && self.policy.should_call(now, false)
-            && self.radio.call(phone).is_err()
         {
-            // Without the reason, which can quote the phone's address.
-            complain!("cannot call the phone");
+            let called = self.radio.call(phone);
+            // A call can block for longer than the pause.
+            self.policy.pause(Instant::now());
+            if called.is_err() {
+                // Without the reason, which can quote the phone's address.
+                complain!("cannot call the phone");
+            }
         }
         Ok(())
     }
@@ -252,7 +264,7 @@ impl<R: Radio> Worker<R> {
     /// session takes the Bluetooth link with it.
     ///
     /// Satisfies: F-13, DS-12
-    fn take_signals(&mut self) {
+    fn take_signals(&mut self, now: Instant) {
         while let Ok(signal) = self.signals.try_recv() {
             match signal {
                 Signal::Connected => {
@@ -263,11 +275,11 @@ impl<R: Radio> Worker<R> {
                 }
                 Signal::Lost => {
                     self.policy.session_lost();
-                    self.exchange = None;
+                    self.end_exchange(now);
                 }
                 Signal::Goodbye(reason) => {
                     self.policy.phone_said_goodbye(reason);
-                    self.exchange = None;
+                    self.end_exchange(now);
                 }
             }
         }
@@ -301,7 +313,16 @@ impl<R: Radio> Worker<R> {
         };
         if let Err(reason) = pump(bootstrap, link, now) {
             complain!("wireless start-up: {reason}");
-            self.exchange = None;
+            self.end_exchange(now);
+        }
+    }
+
+    /// Drops the exchange and its link, if there is one.
+    ///
+    /// Satisfies: F-13, DS-12
+    fn end_exchange(&mut self, now: Instant) {
+        if self.exchange.take().is_some() {
+            self.policy.pause(now);
         }
     }
 }
@@ -437,6 +458,8 @@ mod tests {
         connected: bool,
         /// Phones that were asked about, in order.
         asked: Vec<Address>,
+        /// How long a call blocks.
+        call_takes: Duration,
         /// Address of the next link, instead of [`PHONE`].
         other: Option<Address>,
     }
@@ -455,9 +478,14 @@ mod tests {
             Ok(state.links.pop_front().map(|link| (phone, link)))
         }
 
-        /// Counts the call.
+        /// Counts the call, and blocks as long as the test set.
         fn call(&mut self, _: Address) -> Result<(), BluetoothError> {
-            self.0.lock().expect("state").calls += 1;
+            let takes = {
+                let mut state = self.0.lock().expect("state");
+                state.calls += 1;
+                state.call_takes
+            };
+            thread::sleep(takes);
             Ok(())
         }
 
@@ -689,5 +717,43 @@ mod tests {
         worker.step(now).expect("radio works");
         worker.step(now).expect("radio works");
         assert_eq!(radio.0.lock().expect("state").asked.last(), Some(&answered));
+    }
+
+    /// A call to an absent phone blocks for long, so the pause starts when it
+    /// returns.
+    ///
+    /// Test case: TC-341
+    /// Verifies: F-13
+    #[test]
+    fn the_pause_starts_when_a_call_returns() {
+        let radio = FakeRadio::default();
+        radio.0.lock().expect("state").call_takes = Duration::from_millis(50);
+        let (mut worker, _signals) = worker(&radio, Some(PHONE));
+        let now = Instant::now();
+        for after in [Duration::ZERO, CALL_INTERVAL] {
+            worker.step(now + after).expect("radio works");
+        }
+        assert_eq!(radio.0.lock().expect("state").calls, 1);
+    }
+
+    /// The phone is not called right after an exchange that failed.
+    ///
+    /// Test case: TC-342
+    /// Verifies: F-13
+    #[test]
+    fn no_call_right_after_an_exchange_ends() {
+        let radio = FakeRadio::default();
+        let (mut worker, _signals) = worker(&radio, Some(PHONE));
+        let (link, phone) = link();
+        drop(phone);
+        radio.0.lock().expect("state").links.push_back(link);
+        let now = Instant::now();
+        worker.step(now).expect("radio works");
+        worker
+            .step(now + Duration::from_secs(1))
+            .expect("radio works");
+        assert_eq!(radio.0.lock().expect("state").calls, 0);
+        worker.step(now + CALL_INTERVAL).expect("radio works");
+        assert_eq!(radio.0.lock().expect("state").calls, 1);
     }
 }

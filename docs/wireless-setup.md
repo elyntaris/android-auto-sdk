@@ -103,7 +103,7 @@ Keep Bluetooth and Wi-Fi of the phone on. In the tested setup, Android Auto star
 | `--wifi-ssid` | Name of the network, at most 32 bytes |
 | `--wifi-password-file` | File with the password, 8 to 63 bytes |
 | `--wifi-bssid` | Hardware address of the access point |
-| `--phone` | Optional. The application calls this paired phone every **15 s** while no Bluetooth link and no session exist |
+| `--phone` | Optional. The application calls this paired phone while no Bluetooth link and no session exist, **15 s** after the last call returned or the last exchange ended |
 
 The application prints these lines before a session starts:
 
@@ -143,17 +143,18 @@ The application ends with exit status `1` for these.
 ## Troubleshooting
 
 - **The phone says that the Wi-Fi network has no internet.** Seen in the tested setup: the phone used its mobile data, and Android Auto ran over this network.
-- **The phone says it is connecting, but nothing happens.** Check that the application is running. See also [Need to Confirm](#need-to-confirm), item 4.
+- **The phone says it is connecting, but nothing happens.** Check that the application is running. See also [Need to Confirm](#need-to-confirm), item 5.
 - **The application prints nothing about a phone.** Remove the pairing on both sides and pair again while the application runs.
 - **`network sent to the phone`, then only `cannot connect`.** The phone did not reach the port. Check the firewall rule and that the access point is on 2.4 GHz.
-- **The sound breaks up.** Seen in the tested setup, with long delays on the Wi-Fi link. The cause is not known; see [Need to Confirm](#need-to-confirm).
+- **The sound breaks up.** Seen in the tested setup, where the Wi-Fi delay was long while Bluetooth was connected on the same adapter; see [Need to Confirm](#need-to-confirm), item 1.
 
 ## Need to Confirm
 
-1. Why the sound sometimes breaks over Wi-Fi ([TC-939](verification.md#tc-939)). One USB adapter carried the access point and Bluetooth, both on 2.4 GHz, and the delay to the phone reached **1.3 s** during a session, but stayed under **0.1 s** without one. Try with Bluetooth disconnected during a session, and with separate adapters.
+1. Whether separate adapters for Bluetooth and the access point stop the sound breaks ([TC-939](verification.md#tc-939)). With one USB adapter for both, on 2.4 GHz, the delay to the phone was long with Bluetooth connected and short without, in one trial; that this is what breaks the sound was not checked. Try a second Bluetooth adapter.
 2. Whether an access point on 5 GHz works. In one run the phone did not join it ([TC-934](verification.md#tc-934)). Try another adapter and phone.
 3. Whether the setup works with another distribution, adapter or phone. Only one of each was tried.
-4. Why a phone once said it was connecting and nothing followed. Keep the application's output if it happens again.
+4. Whether the application ends with a Bluetooth message when every adapter is switched off at its start. Try with `power off` in `bluetoothctl`. An adapter switched off during a run is not noticed.
+5. Why a phone once said it was connecting and nothing followed. Keep the application's output if it happens again.
 
 ## Related documents
 
