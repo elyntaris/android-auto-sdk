@@ -2,7 +2,7 @@
 # Responsibilities: package data, dependencies and lint inheritance of the
 #              adapter that lets another application show the head unit.
 # Does not own: the video, touch and key interfaces, which aa-platform defines.
-# Dependencies: aa-core, aa-platform and serde_json.
+# Dependencies: aa-core, aa-platform, serde_json and tungstenite.
 # Consumer:    cargo.
 # Constraints: std::net only; no async runtime.
 # Schema:      https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -19,6 +19,8 @@ aa-core = { path = "../aa-core" }
 aa-platform = { path = "../aa-platform" }
 # Words and reads the messages of the client. License: MIT OR Apache-2.0.
 serde_json = "1"
+# WebSocket of the client; the handshake only, no TLS. License: MIT OR Apache-2.0.
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 
 [lints]
 workspace = true

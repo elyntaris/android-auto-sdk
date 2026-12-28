@@ -1,14 +1,17 @@
 //! `aa-adapter-web`: lets another application on the same machine show the head
 //! unit and control it.
 //!
-//! Responsibilities: the messages between the head unit and that application.
+//! Responsibilities: the messages between the head unit and that application,
+//! and the server on loopback that carries them.
 //!
 //! Does not own: the protocol of the phone (see `aa-core`), or sound.
 //!
-//! Dependencies: `aa-core`, `aa-platform` and `serde_json`.
+//! Dependencies: `aa-core`, `aa-platform`, `serde_json` and `tungstenite`.
 //!
-//! Constraints: what the client sends is untrusted; no `unsafe`.
+//! Constraints: what the client sends is untrusted; Unix only; no `unsafe`.
 
 mod protocol;
+mod server;
 
 pub use protocol::{PROTOCOL_VERSION, Request, news, parse, picture};
+pub use server::{WebError, WebScreen, write_token};

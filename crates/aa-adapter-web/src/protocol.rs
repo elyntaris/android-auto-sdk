@@ -20,6 +20,8 @@ use serde_json::{Value, json};
 
 /// Version of these messages, which the client names in its first one.
 pub const PROTOCOL_VERSION: u32 = 1;
+/// First byte of a message with a key picture.
+pub(crate) const KEY_PICTURE: u8 = 1;
 /// Most fingers in one touch. Project default: two hands.
 const MAX_POINTERS: usize = 10;
 /// H.264 NAL unit types (ITU-T H.264 table 7-1): a key picture, and the two
@@ -294,5 +296,6 @@ pub fn picture(data: &[u8], config: &[u8]) -> Option<Vec<u8>> {
     }
     let key = kinds().any(|kind| kind == NAL_KEY_PICTURE);
     let config: &[u8] = if key { config } else { &[] };
-    Some([&[u8::from(key)][..], config, data].concat())
+    let marker = if key { KEY_PICTURE } else { 0 };
+    Some([&[marker][..], config, data].concat())
 }
