@@ -37,7 +37,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "aa-adapter-web"
+name = "aa-adapter-websocket"
 version = "0.2.0"
 dependencies = [
  "aa-core",
@@ -61,7 +61,7 @@ dependencies = [
  "aa-adapter-gstreamer",
  "aa-adapter-tcp",
  "aa-adapter-usb",
- "aa-adapter-web",
+ "aa-adapter-websocket",
  "aa-core",
  "aa-fake-phone",
  "aa-platform",

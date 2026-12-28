@@ -116,7 +116,7 @@ The page shows the video, two buttons to show and hide it, the state and the new
 
 ## Use the web component
 
-[`android-auto.js`](../crates/aa-adapter-web/web/android-auto.js) is one JavaScript module without dependencies. Copy it into your application, so that your page also loads while the service is down and can then show `no-service`. The service serves it at `/android-auto.js` too. Give the element a size; the picture keeps its shape inside it.
+[`android-auto.js`](../crates/aa-adapter-websocket/web/android-auto.js) is one JavaScript module without dependencies. Copy it into your application, so that your page also loads while the service is down and can then show `no-service`. The service serves it at `/android-auto.js` too. Give the element a size; the picture keeps its shape inside it.
 
 ```html
 <div id="screen" style="width: 100%; height: 480px"></div>
@@ -230,7 +230,7 @@ Rules for requests:
 - To get the screen back from `head-unit-screen`, send `show` with `false` and then with `true`. `true` alone does nothing while the video is shown.
 - A focus that you took is returned when you disconnect.
 
-The protocol code is [`protocol.rs`](../crates/aa-adapter-web/src/protocol.rs).
+The protocol code is [`protocol.rs`](../crates/aa-adapter-websocket/src/protocol.rs).
 
 ## Need to Confirm
 

@@ -1,4 +1,4 @@
-//! `aa-adapter-web`: lets another application on the same machine show the head
+//! `aa-adapter-websocket`: lets another application on the same machine show the head
 //! unit and control it.
 //!
 //! Responsibilities: the messages between the head unit and that application,

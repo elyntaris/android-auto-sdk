@@ -8,10 +8,10 @@
 //!
 //! Does not own: the session and reconnection (see `aa-runtime`), TLS, the
 //! transports, the window (see `aa-adapter-gstreamer`) or the server of the UI
-//! service (see `aa-adapter-web`).
+//! service (see `aa-adapter-websocket`).
 //!
 //! Dependencies: `aa-runtime`, `aa-core`, `aa-tls`, `aa-platform`,
-//! `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-web`, `signal-hook`, and
+//! `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-websocket`, `signal-hook`, and
 //! `aa-adapter-gstreamer` with the `gstreamer` feature. The `cable` and `pages`
 //! modules and, with the `wireless` feature, the `wireless` module.
 //!

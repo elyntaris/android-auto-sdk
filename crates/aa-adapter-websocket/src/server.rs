@@ -101,8 +101,8 @@ impl std::error::Error for WebError {}
 /// # Examples
 ///
 /// ```no_run
-/// let token = aa_adapter_web::write_token("/run/user/1000/aa-token".as_ref())?;
-/// # Ok::<(), aa_adapter_web::WebError>(())
+/// let token = aa_adapter_websocket::write_token("/run/user/1000/aa-token".as_ref())?;
+/// # Ok::<(), aa_adapter_websocket::WebError>(())
 /// ```
 ///
 /// Satisfies: F-19, Q-04
@@ -287,12 +287,12 @@ fn lock(shared: &Mutex<Shared>) -> MutexGuard<'_, Shared> {
 /// # Examples
 ///
 /// ```no_run
-/// use aa_adapter_web::{WebScreen, write_token};
+/// use aa_adapter_websocket::{WebScreen, write_token};
 ///
 /// let token = write_token("/run/user/1000/aa-token".as_ref())?;
 /// let mut screen = WebScreen::bind(8765, &token, (800, 480))?;
 /// let (generation, wanted) = screen.video_wanted();
-/// # Ok::<(), aa_adapter_web::WebError>(())
+/// # Ok::<(), aa_adapter_websocket::WebError>(())
 /// ```
 ///
 /// Satisfies: F-19, F-08, F-09, F-14, DS-14

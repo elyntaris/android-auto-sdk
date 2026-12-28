@@ -4,7 +4,7 @@
  * Responsibilities: connects to the service, draws the phone's video in an
  * element, sends its touches and keys, passes the news on, and reconnects.
  *
- * Does not own: the service (see `aa-adapter-web`), or how the application
+ * Does not own: the service (see `aa-adapter-websocket`), or how the application
  * reads the token file.
  *
  * Dependencies: WebSocket and WebCodecs of the browser.

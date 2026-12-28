@@ -35,7 +35,7 @@ const NAL_PARAMETER_SETS: [u8; 2] = [7, 8];
 /// # Examples
 ///
 /// ```
-/// use aa_adapter_web::{Request, parse};
+/// use aa_adapter_websocket::{Request, parse};
 ///
 /// let request = parse(r#"{"type":"show","video":false}"#, (800, 480));
 /// assert_eq!(request, Some(Request::Show(false)));
@@ -79,7 +79,7 @@ impl fmt::Debug for Request {
 /// # Examples
 ///
 /// ```
-/// assert_eq!(aa_adapter_web::parse("{}", (800, 480)), None);
+/// assert_eq!(aa_adapter_websocket::parse("{}", (800, 480)), None);
 /// ```
 ///
 /// Satisfies: F-19, Q-01
@@ -172,7 +172,7 @@ fn key(name: &str) -> Option<Key> {
 /// ```
 /// use aa_core::Event;
 ///
-/// let (kind, json) = aa_adapter_web::news(&Event::ServicesAdvertised).expect("news");
+/// let (kind, json) = aa_adapter_websocket::news(&Event::ServicesAdvertised).expect("news");
 /// assert_eq!((kind, json.as_str()), ("state", r#"{"state":"connected","type":"state"}"#));
 /// ```
 ///
@@ -279,7 +279,7 @@ fn call(call: &Call) -> Value {
 /// # Examples
 ///
 /// ```
-/// use aa_adapter_web::picture;
+/// use aa_adapter_websocket::picture;
 ///
 /// // A sequence parameter set is a configuration.
 /// assert_eq!(picture(&[0, 0, 1, 0x67], &[]), None);

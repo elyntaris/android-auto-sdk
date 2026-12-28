@@ -3,9 +3,9 @@
 //! Responsibilities: opening it, and giving the phone the video only while the
 //! client wants it.
 //!
-//! Does not own: the connection of the client (see `aa-adapter-web`).
+//! Does not own: the connection of the client (see `aa-adapter-websocket`).
 //!
-//! Dependencies: `aa-adapter-web`, `aa-core`, and `Screen` of the `session`
+//! Dependencies: `aa-adapter-websocket`, `aa-core`, and `Screen` of the `session`
 //! module.
 //!
 //! Constraints: the focus logic is pure; the caller supplies the time.
@@ -13,7 +13,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aa_adapter_web::{WebScreen, write_token};
+use aa_adapter_websocket::{WebScreen, write_token};
 use aa_core::{Event, Interruption};
 
 use crate::session::Screen;

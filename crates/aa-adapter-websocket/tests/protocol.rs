@@ -4,7 +4,7 @@
 //!
 //! Does not own: the stand-ins of the engine, shared with `aa-core`.
 //!
-//! Dependencies: `aa-adapter-web`, `aa-core`, `aa-platform`.
+//! Dependencies: `aa-adapter-websocket`, `aa-core`, `aa-platform`.
 //!
 //! Constraints: no I/O. All names here are invented.
 
@@ -12,7 +12,7 @@
 #[path = "../../aa-core/tests/common/mod.rs"]
 mod common;
 
-use aa_adapter_web::{Request, news, parse, picture};
+use aa_adapter_websocket::{Request, news, parse, picture};
 use aa_core::{CloseReason, Event, Interruption, Key, Limits, Service, TouchAction, TouchPointer};
 use aa_platform::{KeySample, TouchSample};
 use common::{events, frame, now, running};

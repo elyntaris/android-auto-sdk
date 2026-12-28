@@ -86,7 +86,7 @@ flowchart TD
         Tcp[aa-adapter-tcp]
         Bluez[aa-adapter-bluez]
         Gst[aa-adapter-gstreamer]
-        Web[aa-adapter-web]
+        Web[aa-adapter-websocket]
     end
     subgraph sdk["Portable SDK"]
         Runtime[aa-runtime]
@@ -333,7 +333,7 @@ The connection must accept only clients on the same machine that present a secre
 ```mermaid
 flowchart LR
     Phone[Phone] --- Head[Head unit process]
-    Head --- Adapter[aa-adapter-web]
+    Head --- Adapter[aa-adapter-websocket]
     Adapter ---|loopback| Client[Other application]
 ```
 

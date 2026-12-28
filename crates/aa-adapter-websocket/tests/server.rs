@@ -4,7 +4,7 @@
 //!
 //! Does not own: the wording of the messages (see `protocol.rs`).
 //!
-//! Dependencies: `aa-adapter-web`, `aa-core`, `aa-platform`, `tungstenite`,
+//! Dependencies: `aa-adapter-websocket`, `aa-core`, `aa-platform`, `tungstenite`,
 //! and the stand-ins in `aa-core/tests/common`.
 //!
 //! Constraints: loopback only. A test that waits longer than 10 s fails.
@@ -15,7 +15,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use aa_adapter_web::{WebScreen, write_token};
+use aa_adapter_websocket::{WebScreen, write_token};
 use aa_core::{CloseReason, Event, Interruption, Limits, Service, TouchAction};
 use aa_platform::{KeySource, TouchSource, VideoOutput};
 use common::{events, frame, now, running};
