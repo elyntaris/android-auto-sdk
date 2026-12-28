@@ -38,13 +38,20 @@ The image, based on Debian 13, holds the tools. The source code stays on your co
 2. Build the image. The first build downloads the toolchain and compiles `cargo-deny`, so it takes several minutes.
 
    ```bash
-   docker build -f setup/Dockerfile -t aa-sdk-dev .
+   docker build \
+       -f setup/Dockerfile \
+       -t aa-sdk-dev \
+       .
    ```
 
 3. Run all quality gates (automated checks that must all pass):
 
    ```bash
-   docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/work aa-sdk-dev
+   docker run \
+       --rm \
+       --user "$(id -u):$(id -g)" \
+       -v "$PWD":/work \
+       aa-sdk-dev
    ```
 
    The command ends with exit status `0`. It writes build output to `target/docker/`. Keep `--user`: Git in the container refuses a directory that another user owns. Each run needs network access, because it downloads the dependencies again.

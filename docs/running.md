@@ -67,13 +67,23 @@ This shows a whole session without a phone. It does not show that a real phone b
 
    ```bash
    mkdir -p /tmp/aa-try
-   openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=test head unit" -keyout /tmp/aa-try/key.pem -out /tmp/aa-try/cert.pem
+   openssl req \
+       -x509 \
+       -newkey rsa:2048 \
+       -nodes \
+       -days 1 \
+       -subj "/CN=test head unit" \
+       -keyout /tmp/aa-try/key.pem \
+       -out /tmp/aa-try/cert.pem
    ```
 
 2. Start the fake phone. It accepts only this certificate:
 
    ```bash
-   cargo run -p aa-fake-phone -- --accept /tmp/aa-try/cert.pem --listen 127.0.0.1:5277
+   cargo run -p aa-fake-phone \
+       -- \
+           --accept /tmp/aa-try/cert.pem \
+           --listen 127.0.0.1:5277
    ```
 
    It prints `listening on 127.0.0.1:5277` and serves one connection after another until you stop it with Ctrl-C.
@@ -81,7 +91,11 @@ This shows a whole session without a phone. It does not show that a real phone b
 3. In a second terminal, run the application:
 
    ```bash
-   cargo run -p aa-example -- run --cert /tmp/aa-try/cert.pem --key /tmp/aa-try/key.pem --tcp 127.0.0.1:5277
+   cargo run -p aa-example \
+       -- run \
+           --cert /tmp/aa-try/cert.pem \
+           --key /tmp/aa-try/key.pem \
+           --tcp 127.0.0.1:5277
    ```
 
 4. Check that it prints:
@@ -116,7 +130,11 @@ To see how the application recovers, add `--script` to the command of step 2:
 2. Run the application with your files and the ID:
 
    ```bash
-   cargo run -p aa-example -- run --cert <certificate file> --key <key file> --device vvvv:pppp
+   cargo run -p aa-example \
+       -- run \
+           --cert <certificate file> \
+           --key <key file> \
+           --device vvvv:pppp
    ```
 
 3. Keep the phone unlocked. A working session prints the lines of step 4 of [Run against the fake phone](#run-against-the-fake-phone).
@@ -158,7 +176,12 @@ The window is built only when asked for, with the `gstreamer` feature. It shows 
 Run the application with your files and the ID of the phone:
 
 ```bash
-cargo run -p aa-example --features gstreamer -- run --cert <certificate file> --key <key file> --device vvvv:pppp
+cargo run -p aa-example \
+    --features gstreamer \
+    -- run \
+        --cert <certificate file> \
+        --key <key file> \
+        --device vvvv:pppp
 ```
 
 The window opens with the first picture. Close the window or press Enter to stop. With `glimagesink`, a window closed while no video arrives is not noticed; press Enter.
@@ -211,10 +234,15 @@ Three options take a [GStreamer pipeline description](https://gstreamer.freedesk
 `--video` cannot be used with `--sink`. For example:
 
 ```bash
-cargo run -p aa-example --features gstreamer -- run --cert <certificate file> --key <key file> --device vvvv:pppp \
-    --video "avdec_h264 ! videoconvert ! glimagesink" \
-    --audio-out "audioconvert ! pulsesink" \
-    --audio-in "pulsesrc"
+cargo run -p aa-example \
+    --features gstreamer \
+    -- run \
+        --cert <certificate file> \
+        --key <key file> \
+        --device vvvv:pppp \
+        --video "avdec_h264 ! videoconvert ! glimagesink" \
+        --audio-out "audioconvert ! pulsesink" \
+        --audio-in "pulsesrc"
 ```
 
 On a Raspberry Pi 4B this description decodes in hardware, and has run with a phone ([TC-911](verification.md#tc-911)):

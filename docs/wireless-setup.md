@@ -55,8 +55,13 @@ The application does not check the certificate of the phone, so anyone on the Wi
 3. Create the access point on the 5 GHz band. Replace `<adapter>`. For a phone or adapter without 5 GHz, use `band bg channel 6`; the sound then broke up with both phones tried. While `nmcli` runs, other users of the computer can see the password in the process list.
 
    ```bash
-   nmcli device wifi hotspot ifname <adapter> con-name aa-head-unit ssid aa-head-unit \
-       band a channel 36 password "$(cat ~/.config/aa-wifi-password)"
+   nmcli device wifi hotspot \
+       ifname <adapter> \
+       con-name aa-head-unit \
+       ssid aa-head-unit \
+       band a \
+       channel 36 \
+       password "$(cat ~/.config/aa-wifi-password)"
    ```
 
 4. Read the hardware address of the access point. The application needs it as `--wifi-bssid`:
@@ -151,11 +156,16 @@ Build and run with the `gstreamer` and `wireless` features. Take the values from
 | `<phone address>` | [Pair the phone](#pair-the-phone), step 6 |
 
 ```bash
-cargo run -p aa-example --features gstreamer,wireless -- run \
-    --cert <certificate file> --key <key file> \
-    --wireless 10.42.0.1:5288 --wifi-ssid aa-head-unit \
-    --wifi-password-file ~/.config/aa-wifi-password \
-    --wifi-bssid <access point address> --phone <phone address>
+cargo run -p aa-example \
+    --features gstreamer,wireless \
+    -- run \
+        --cert <certificate file> \
+        --key <key file> \
+        --wireless 10.42.0.1:5288 \
+        --wifi-ssid aa-head-unit \
+        --wifi-password-file ~/.config/aa-wifi-password \
+        --wifi-bssid <access point address> \
+        --phone <phone address>
 ```
 
 Keep Bluetooth and Wi-Fi of the phone on. In the tested setup, Android Auto started when the phone was paired while the application ran.
