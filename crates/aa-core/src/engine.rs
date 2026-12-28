@@ -75,7 +75,7 @@ const NAVIGATION_FOCUS_REQUEST: u16 = 13;
 const AUDIO_FOCUS_REQUEST: u16 = 18;
 /// The phone started or ended a voice session. Source: open-android-auto
 /// `oaa/control/VoiceSessionRequestMessage.proto` at `61eab61`, which also
-/// gives the values 1 and 2. Unverified.
+/// gives the values 1 and 2; a phone agreed (TC-946).
 const VOICE_SESSION_REQUEST: u16 = 17;
 /// [`VoiceSessionRequest`] that starts a session, and the one that ends it.
 const VOICE_SESSION_START: i32 = 1;

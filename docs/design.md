@@ -553,7 +553,7 @@ sequenceDiagram
 
 Audio focus requests are `1` gain, `2` and `3` gain for a while (`3` over lowered sound) and `4` release. The answers are `1` held, `2` held for a while and `3` not held.
 
-The phone reports a voice session with message `17` on the control channel, `1` for its start and `2` for its end, see [Need to Confirm](architecture.md#need-to-confirm), item 14. It needs no answer, and the engine tells the caller. Another value or a body that does not decode is reported as not handled.
+The phone reports a voice session with message `17` on the control channel, `1` for its start and `2` for its end ([TC-946](verification.md#tc-946)). It needs no answer, and the engine tells the caller. Another value or a body that does not decode is reported as not handled.
 
 ```mermaid
 sequenceDiagram
