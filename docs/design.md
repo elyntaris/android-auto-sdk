@@ -14,6 +14,7 @@ How the current code implements the [architecture](architecture.md): source file
 - [Frame protocol](#frame-protocol)
 - [Session protocol](#session-protocol)
 - [Service protocol](#service-protocol)
+- [Wireless start-up](#wireless-start-up)
 - [Runner](#runner)
 - [Example application](#example-application)
 - [GStreamer adapter](#gstreamer-adapter)
@@ -94,6 +95,10 @@ classDiagram
         class Reader
         class Writer
     }
+    namespace aa_adapter_bluez {
+        class BluezReader["Reader"]
+        class BluezWriter["Writer"]
+    }
     namespace aa_adapter_gstreamer {
         class GstDisplay
         class GstAudioOutput
@@ -123,6 +128,8 @@ classDiagram
     TransportReader <|.. ChunkReader : USB
     TransportWriter <|.. NusbOut : USB
     TransportReader <|.. Reader : TCP
+    TransportReader <|.. BluezReader : Bluetooth
+    TransportWriter <|.. BluezWriter : Bluetooth
     TransportWriter <|.. Writer : TCP
 ```
 
@@ -164,6 +171,7 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`engine/controls.rs`](../crates/aa-core/src/engine/controls.rs) | Touch and sensors |
 | | [`config.rs`](../crates/aa-core/src/config.rs), [`limits.rs`](../crates/aa-core/src/limits.rs) | Head unit description and buffer limits |
 | | [`vehicle.rs`](../crates/aa-core/src/vehicle.rs) | Vehicle sensor kinds and values |
+| | [`wireless.rs`](../crates/aa-core/src/wireless.rs) | Wireless start-up exchange over Bluetooth |
 | | [`liveness.rs`](../crates/aa-core/src/liveness.rs) | Deadlines and pings |
 | | [`tls.rs`](../crates/aa-core/src/tls.rs), [`error.rs`](../crates/aa-core/src/error.rs) | TLS interface and errors |
 | `aa-platform` | [`lib.rs`](../crates/aa-platform/src/lib.rs) | Platform traits and their error types |
@@ -173,6 +181,8 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`aoa.rs`](../crates/aa-adapter-usb/src/aoa.rs) | Android Open Accessory (AOA) requests |
 | | [`bulk.rs`](../crates/aa-adapter-usb/src/bulk.rs) | Byte stream over bulk endpoints |
 | `aa-adapter-tcp` | [`lib.rs`](../crates/aa-adapter-tcp/src/lib.rs) | Byte stream over a socket |
+| `aa-adapter-bluez` | [`profile.rs`](../crates/aa-adapter-bluez/src/profile.rs) | Android Auto profile in the Linux Bluetooth service (BlueZ) |
+| | [`link.rs`](../crates/aa-adapter-bluez/src/link.rs) | Byte stream over the Bluetooth socket |
 | `aa-adapter-gstreamer` | [`display.rs`](../crates/aa-adapter-gstreamer/src/display.rs) | Video window and its events |
 | | [`tracker.rs`](../crates/aa-adapter-gstreamer/src/tracker.rs) | Pointer events to touch samples |
 | | [`keys.rs`](../crates/aa-adapter-gstreamer/src/keys.rs) | Window keys to head unit keys |
@@ -181,6 +191,7 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | `aa-example` | [`main.rs`](../crates/aa-example/src/main.rs) | Command line |
 | | [`session.rs`](../crates/aa-example/src/session.rs) | The host of the runner |
 | | [`sound.rs`](../crates/aa-example/src/sound.rs) | Three speaker streams; lowers media while the phone speaks |
+| | [`wireless.rs`](../crates/aa-example/src/wireless.rs) | Bluetooth side of a wireless run |
 | `aa-fake-phone` | [`lib.rs`](../crates/aa-fake-phone/src/lib.rs), [`projection.rs`](../crates/aa-fake-phone/src/projection.rs) | Scripted phone for tests |
 | | [`verifier.rs`](../crates/aa-fake-phone/src/verifier.rs), [`main.rs`](../crates/aa-fake-phone/src/main.rs) | Checks the head unit certificate; command line |
 
@@ -191,7 +202,7 @@ An integrator connects the SDK to a platform by implementing these interfaces.
 | Interface | Must be implemented | Sample implementation |
 |---|---|---|
 | `Host` | To use the runner | `App` (`aa-example`) |
-| `TransportReader`, `TransportWriter` | Always | `ChunkReader`, `NusbOut` (`aa-adapter-usb`); `Reader`, `Writer` (`aa-adapter-tcp`) |
+| `TransportReader`, `TransportWriter` | Always | `ChunkReader`, `NusbOut` (`aa-adapter-usb`); `Reader`, `Writer` (`aa-adapter-tcp`); the same names in `aa-adapter-bluez` for the Bluetooth link |
 | `Tls` | Always; `aa-tls` provides it | `Connection`, made by `TlsClient` (`aa-tls`) |
 | `VideoOutput` | For video | `GstDisplay` (`aa-adapter-gstreamer`) |
 | `TouchSource` | For touch | `GstDisplay` (`aa-adapter-gstreamer`) |
@@ -561,6 +572,39 @@ sequenceDiagram
 
 See [Need to Confirm](architecture.md#need-to-confirm), items 9 and 10.
 
+## Wireless start-up
+
+The source is recorded in the code. The connection status message, a negative status, the wait for a missing version response and the pings are unverified: see [Need to Confirm](architecture.md#need-to-confirm), item 13.
+
+`Bootstrap` in [`wireless.rs`](../crates/aa-core/src/wireless.rs) runs one exchange with one phone over a Bluetooth link. It does no I/O; `aa-adapter-bluez` gives it the link. A frame is the body length and the message ID, both 16-bit big-endian, and a protobuf body.
+
+```mermaid
+sequenceDiagram
+    participant H as Head unit
+    participant P as Phone
+    H->>P: Version request (4)
+    P->>H: Version response (5)
+    H->>P: Start request (1): address, port
+    P->>H: Info request (2)
+    H->>P: Info response (3): network, password
+    P->>H: Start response (7), connection status (6)
+    P->>H: Ping (8)
+    H->>P: Ping answer (9)
+```
+
+`aa_adapter_bluez::register` offers the profile with the service UUID (universally unique identifier) `4de17a00-52cb-11e6-bdf4-0800200c9a66` on RFCOMM (serial link over Bluetooth) channel **8**. `Profile::accept` returns each phone with its link, `connect_phone` asks BlueZ to connect the hands-free gateway profile of a paired phone (see [Need to Confirm](architecture.md#need-to-confirm), item 13), and `is_connected` tells whether the phone is there. Only one program at a time **can** offer the profile. At most two connections wait, and `accept` takes the newest. After a restart of BlueZ, `accept` reports that the registration is lost.
+
+- The profile **must** require authentication, so that only a paired phone reaches the link.
+- Pairing and discoverability **must** be set up outside the SDK.
+
+The head unit sends the start request after the version response, or after **10 s** without one.
+
+- The exchange **must** fail if the info request does not arrive within **30 s**, or the TCP connection within **30 s** of the info response. `tcp_connected` ends the second wait.
+- A negative status in message 6 or 7 **must** end the exchange.
+- A body over **4096 bytes** **must** end the exchange. At most **64** frames wait to be sent.
+- Unknown message IDs **must** be ignored.
+- `WirelessSetup` **must** never print the password.
+
 ## Runner
 
 `run` is generic over a `Host`, which supplies transports and engines and takes reports.
@@ -768,6 +812,24 @@ Error handling:
 - Another error of the video, or a backlog of video, must end only the session, so that the next one starts a new stream.
 - Sessions that keep failing this way must end the program, with the reason.
 
+In a wireless run, built with the `wireless` feature, `run_command` also listens on the given address, offers the Bluetooth profile and starts a thread for it. `connect` then waits for the phone over TCP.
+
+```mermaid
+flowchart LR
+    Thread["Bluetooth thread"] -->|"Bootstrap frames"| Phone
+    Phone -->|TCP| Connect["App::connect"]
+    Connect -->|"connected, lost, goodbye"| Thread
+    Window["App::report"] -->|"lost, goodbye"| Thread
+```
+
+The thread answers each phone that opens the link, and calls the phone named with `--phone` while no link and no session exist, **15 s** after the last call returned or the last exchange ended.
+
+- A lost or ended session **must** close the Bluetooth link.
+- A link that the phone opens again during a session **must** stay open: no second TCP connection follows.
+- After a goodbye with reason **1** (the user's choice), the phone **must** be neither called nor answered until it has disconnected and connected again, or the program is restarted.
+- The password **must** come from a file and hold **8 to 63 bytes**; neither it nor the phone's address **must** be printed.
+- If Bluetooth fails during a run, the program **must** end and say why.
+
 ## GStreamer adapter
 
 Each output or input owns one GStreamer pipeline. `part` builds the replaceable part from its text description.
@@ -922,7 +984,7 @@ Rules:
 
 ## TCP adapter and TLS
 
-`aa_adapter_tcp::connect` returns a `Transport` whose reader and writer share one socket, which sends each write at once. The fake phone is reached this way.
+`aa_adapter_tcp::connect` returns a `Transport` whose reader and writer share one socket, which sends each write at once. The fake phone is reached this way. `aa_adapter_tcp::listen` returns a `Listener`, whose `accept` gives a `Transport` of the same kind: a wireless session is one the phone connects to. It accepts any peer that reaches the address.
 
 `TlsClient` loads the certificate and key once. Each `connect` returns a fresh TLS state for one engine.
 

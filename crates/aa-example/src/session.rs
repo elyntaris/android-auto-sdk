@@ -1,4 +1,4 @@
-//! The `run` command: projection sessions with a phone, over USB or TCP.
+//! The `run` command: projection sessions with a phone, over USB, TCP or Wi-Fi.
 //!
 //! Responsibilities: loading the credentials, connecting, showing the video,
 //! playing the audio, sending recorded sound, touches and keys, printing what happens and stopping on a line of input or a
@@ -9,7 +9,7 @@
 //!
 //! Dependencies: `aa-runtime`, `aa-core`, `aa-tls`, `aa-platform`,
 //! `aa-adapter-tcp`, `aa-adapter-usb`, and `aa-adapter-gstreamer` with the
-//! `gstreamer` feature.
+//! `gstreamer` feature. With the `wireless` feature, the `wireless` module.
 //!
 //! Constraints: prints no key text, message bytes or phone identity. Without a
 //! window the phone is offered no service.
@@ -20,19 +20,22 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use aa_adapter_gstreamer::WINDOW_KEYS;
+use aa_adapter_tcp::Listener;
 use aa_adapter_usb::{AccessoryIdentity, NusbBus, UsbId, open_accessory, recover_accessory};
 use aa_core::{
-    AudioStream, Engine, Event, FrameRate, HeadUnit, Limits, Resolution, Service, TlsError,
-    VideoConfig,
+    AudioStream, CloseReason, Engine, Event, FrameRate, HeadUnit, Limits, Resolution, Service,
+    TlsError, VideoConfig,
 };
 #[cfg(feature = "gstreamer")]
 use aa_platform::{AudioError, AudioOutput};
 use aa_platform::{
-    AudioInput, KeySample, KeySource, TouchSource, Transport, VideoError, VideoOutput,
+    AudioInput, KeySample, KeySource, TouchSource, Transport, TransportError, VideoError,
+    VideoOutput,
 };
 use aa_runtime::{Attempt, Host, Options, Report, run};
 use aa_tls::TlsClient;
@@ -91,6 +94,52 @@ pub(crate) enum Link {
     Usb(UsbId),
     /// The address that the phone, or a stand-in for it, listens on.
     Tcp(SocketAddr),
+    /// The address to listen on for a phone that was told of it over
+    /// Bluetooth.
+    Wireless(SocketAddr),
+}
+
+/// What a wireless run was told about the network and the phone.
+///
+/// Satisfies: F-13, DS-12
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(feature = "wireless"), allow(dead_code))] // Read only by `wireless`.
+pub(crate) struct Wireless {
+    /// Name of the Wi-Fi network.
+    pub ssid: String,
+    /// File with its password.
+    pub password_file: PathBuf,
+    /// Address of its access point.
+    pub bssid: String,
+    /// Bluetooth address of the phone to call, if any.
+    pub phone: Option<String>,
+}
+
+/// What the session tells the Bluetooth thread.
+///
+/// Satisfies: F-13, DS-12
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(feature = "wireless"), allow(dead_code))] // Read only by `wireless`.
+pub(crate) enum Signal {
+    /// A phone connected over TCP.
+    Connected,
+    /// The session ended without the phone's doing.
+    Lost,
+    /// The phone said goodbye, for this reason.
+    Goodbye(i32),
+}
+
+/// What a wireless run connects through.
+///
+/// Satisfies: F-13, DS-12
+pub(crate) struct WirelessLink {
+    /// Where the phone connects to.
+    pub listener: Listener,
+    /// To the Bluetooth thread.
+    pub signals: Sender<Signal>,
+    /// Why the Bluetooth thread gave up.
+    #[cfg_attr(not(feature = "wireless"), allow(dead_code))] // Read only there.
+    pub failure: Receiver<String>,
 }
 
 /// What `run` was asked to do.
@@ -104,6 +153,8 @@ pub(crate) struct Settings {
     pub link: Link,
     /// What shows, plays and records.
     pub pipelines: Pipelines,
+    /// The network, for [`Link::Wireless`]; boxed because it is large and rare.
+    pub wireless: Option<Box<Wireless>>,
 }
 
 /// What the command line says about showing, playing and recording. Each is
@@ -126,6 +177,8 @@ struct App {
     tls: TlsClient,
     /// Where the phone is.
     link: Link,
+    /// The listener and the Bluetooth thread of a wireless run.
+    wireless: Option<WirelessLink>,
     /// The window, if the application was built to have one.
     screen: Option<Box<dyn Screen>>,
     /// The speakers, if the application was built to have them and they work.
@@ -150,6 +203,7 @@ impl App {
         Self {
             tls,
             link,
+            wireless: None,
             screen,
             sound: None,
             microphone: None,
@@ -267,6 +321,35 @@ impl App {
         self.stop.store(true, Ordering::Relaxed);
     }
 
+    /// Tells the Bluetooth thread of a wireless run.
+    ///
+    /// Satisfies: F-13, DS-12
+    fn tell(&self, signal: Signal) {
+        if let Some(wireless) = &self.wireless {
+            // The thread is gone only when the program is ending.
+            let _ = wireless.signals.send(signal);
+        }
+    }
+
+    /// Waits for the phone to connect to the listener.
+    ///
+    /// # Errors
+    ///
+    /// That none did, or why the listener failed, as text.
+    ///
+    /// Satisfies: F-13, DS-12
+    fn accept(&self) -> Result<Transport, String> {
+        let wireless = self.wireless.as_ref().ok_or("no wireless listener")?;
+        match wireless.listener.accept(TCP_TIMEOUT) {
+            Ok(link) => {
+                self.tell(Signal::Connected);
+                Ok(link)
+            }
+            Err(TransportError::Timeout) => Err("the phone has not connected".to_owned()),
+            Err(error) => Err(error.to_string()),
+        }
+    }
+
     /// Acts on a failure that the window reports by itself.
     fn check_window(&mut self) {
         let checked = self.screen.as_mut().map(|screen| screen.check());
@@ -279,7 +362,7 @@ impl App {
 impl Host for App {
     type Error = String;
 
-    /// Connects over TCP, or switches the phone to accessory mode and opens
+    /// Connects over TCP, waits for a wireless phone, or switches the phone to accessory mode and opens
     /// it, resetting it first at the start and after a session that failed or that
     /// the application ended. A reset that fails is printed,
     /// and the phone is opened all the same.
@@ -292,6 +375,7 @@ impl Host for App {
             Link::Tcp(address) => {
                 aa_adapter_tcp::connect(address, TCP_TIMEOUT).map_err(|e| e.to_string())
             }
+            Link::Wireless(_) => self.accept(),
             Link::Usb(phone) => {
                 if attempt == Attempt::Recover
                     && let Err(error) = recover_accessory(&NusbBus, USB_TIMEOUT)
@@ -391,6 +475,12 @@ impl Host for App {
             // `Event` prints no message bytes.
             Report::Event(event) => {
                 say!("{event:?}");
+                if let Event::Closed(reason) = event {
+                    self.tell(match reason {
+                        CloseReason::PhoneGoodbye { reason } => Signal::Goodbye(*reason),
+                        _ => Signal::Lost,
+                    });
+                }
                 self.show(event);
                 self.play(event);
                 self.record(event);
@@ -398,6 +488,7 @@ impl Host for App {
             Report::ConnectFailed(reason) => complain!("cannot connect: {reason}"),
             Report::LinkLost(error) => {
                 self.stop_recording();
+                self.tell(Signal::Lost);
                 complain!("link lost: {error}");
             }
             Report::Waiting(pause) => say!("connecting again in {pause:?}"),
@@ -413,9 +504,11 @@ impl Host for App {
 ///
 /// A message for the user if a credential file cannot be read or used or the
 /// window cannot open, before any connection, or if the runner gives up or the
-/// window ends.
+/// window ends. For a wireless run also: no network is given, the password file,
+/// an address, the listener or Bluetooth cannot be used, Bluetooth fails during
+/// the run, or the build has no `wireless` feature.
 ///
-/// Satisfies: F-05, F-07
+/// Satisfies: F-05, F-07, F-13, DS-12
 pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
     let certificate = read(&settings.certificate)?;
     let key = read(&settings.key)?;
@@ -427,9 +520,16 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
         app.microphone = open_microphone(settings.pipelines.audio_in.as_deref());
     }
     let stop = Arc::clone(&app.stop);
+    if let Link::Wireless(address) = settings.link {
+        let options = settings.wireless.as_ref().ok_or("no network given")?;
+        app.wireless = Some(open_wireless(address, options, Arc::clone(&stop))?);
+    }
     stop_on_input(Arc::clone(&stop));
     say!("press Enter to stop");
     run(&mut app, Options::default(), &stop).map_err(|error| error.to_string())?;
+    if let Some(Ok(failure)) = app.wireless.as_ref().map(|w| w.failure.try_recv()) {
+        return Err(failure);
+    }
     app.failure.map_or(Ok(()), Err)
 }
 
@@ -513,12 +613,31 @@ fn open_sound(_pipeline: Option<&str>) -> Option<Sound> {
     None
 }
 
+#[cfg(feature = "wireless")]
+use crate::wireless::start as open_wireless;
+
+/// Returns no listener: this build has no Bluetooth.
+///
+/// # Errors
+///
+/// Always, with a message for the user.
+///
+/// Satisfies: F-13, DS-12
+#[cfg(not(feature = "wireless"))]
+fn open_wireless(
+    _address: SocketAddr,
+    _options: &Wireless,
+    _stop: Arc<AtomicBool>,
+) -> Result<WirelessLink, String> {
+    Err("this build has no wireless; build with --features wireless".to_owned())
+}
+
 /// Returns the content of `path`.
 ///
 /// # Errors
 ///
 /// A message that names the file and why it cannot be read.
-fn read(path: &Path) -> Result<Vec<u8>, String> {
+pub(crate) fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))
 }
 
@@ -958,5 +1077,47 @@ mod tests {
         assert_eq!(window.borrow().resets, 1);
         app.engine(Instant::now()).expect("engine");
         assert_eq!(window.borrow().resets, 2);
+    }
+
+    /// The Bluetooth thread is told how each session starts and ends.
+    ///
+    /// Test case: TC-340
+    /// Verifies: F-13
+    #[test]
+    fn a_wireless_session_is_reported_to_the_bluetooth_thread() {
+        let certified = generate_simple_self_signed(vec!["test".into()]).expect("certificate");
+        let tls = TlsClient::new(
+            certified.cert.pem().as_bytes(),
+            certified.signing_key.serialize_pem().as_bytes(),
+        )
+        .expect("credentials");
+        let listener = aa_adapter_tcp::listen(([127, 0, 0, 1], 0).into()).expect("listens");
+        let address = listener.local_addr().expect("bound");
+        let (signals, received) = std::sync::mpsc::channel();
+        let (_failed, failure) = std::sync::mpsc::channel();
+        let mut app = App::new(tls, Link::Wireless(address), None);
+        app.wireless = Some(WirelessLink {
+            listener,
+            signals,
+            failure,
+        });
+        let _phone = std::net::TcpStream::connect(address).expect("connects");
+        app.connect(Attempt::Recover).expect("accepts");
+        for reason in [
+            CloseReason::PhoneGoodbye { reason: 1 },
+            CloseReason::Timeout,
+        ] {
+            app.report(Report::Event(&Event::Closed(reason)));
+        }
+        app.report(Report::LinkLost(&TransportError::Closed));
+        assert_eq!(
+            received.try_iter().collect::<Vec<_>>(),
+            [
+                Signal::Connected,
+                Signal::Goodbye(1),
+                Signal::Lost,
+                Signal::Lost
+            ]
+        );
     }
 }

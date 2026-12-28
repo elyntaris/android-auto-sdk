@@ -1,10 +1,10 @@
 # Purpose:     Manifest of the example application.
 # Responsibilities: package data, dependencies and lint inheritance of the
 #              example.
-# Does not own: USB or TCP access, which the adapters implement, or the session,
+# Does not own: USB, TCP or Bluetooth access, which the adapters implement, or the session,
 #              which aa-runtime runs.
 # Dependencies: the SDK crates; aa-fake-phone and rcgen for tests; GStreamer
-#              with the `gstreamer` feature.
+#              with the `gstreamer` feature; aa-adapter-bluez with `wireless`.
 # Consumer:    cargo.
 # Constraints: an application, not a library; nothing depends on it.
 # Schema:      https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -19,8 +19,11 @@ rust-version.workspace = true
 [features]
 # Shows the video in a window and takes touches on it. Needs GStreamer.
 gstreamer = ["aa-adapter-gstreamer/gstreamer"]
+# Projection over Wi-Fi, started over Bluetooth; needs Linux with BlueZ.
+wireless = ["dep:aa-adapter-bluez"]
 
 [dependencies]
+aa-adapter-bluez = { path = "../aa-adapter-bluez", optional = true }
 aa-adapter-gstreamer = { path = "../aa-adapter-gstreamer" }
 aa-adapter-tcp = { path = "../aa-adapter-tcp" }
 aa-adapter-usb = { path = "../aa-adapter-usb" }

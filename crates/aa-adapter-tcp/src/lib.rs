@@ -1,9 +1,9 @@
 //! `aa-adapter-tcp`: the transport interface of `aa-platform` over TCP.
 //!
-//! Responsibilities: connecting as a TCP client, timeouts and the mapping of
-//! I/O errors to [`TransportError`].
+//! Responsibilities: connecting as a TCP client, accepting a connection,
+//! timeouts and the mapping of I/O errors to [`TransportError`].
 //!
-//! Does not own: listening, name resolution, reconnection or protocol parsing.
+//! Does not own: name resolution, reconnection or protocol parsing.
 //!
 //! Dependencies: `aa-platform` and `std::net`.
 //!
@@ -12,10 +12,17 @@
 #![forbid(unsafe_code)]
 
 use std::io::{self, ErrorKind, Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use aa_platform::{Transport, TransportError, TransportReader, TransportWriter};
+
+/// Pause between two looks for a waiting connection; short against the time a
+/// phone takes to connect.
+///
+/// Satisfies: F-13, DS-12
+const ACCEPT_POLL: Duration = Duration::from_millis(50);
 
 /// Connects to `addr` and returns the link, whose halves share one socket.
 /// The socket closes when both halves are dropped.
@@ -57,7 +64,82 @@ pub fn connect(addr: SocketAddr, timeout: Duration) -> Result<Transport, Transpo
     if timeout.is_zero() {
         return Err(TransportError::Timeout);
     }
-    let stream = open(addr, timeout)?;
+    link(open(addr, timeout)?)
+}
+
+/// A socket that waits for connections, made by [`listen`].
+///
+/// Satisfies: F-13, DS-12
+#[derive(Debug)]
+pub struct Listener(TcpListener);
+
+/// Listens on `addr`; port 0 takes a free one. Does not block.
+///
+/// # Errors
+///
+/// [`TransportError::PermissionDenied`] if the platform forbids it, or
+/// [`TransportError::Io`] for any other failure, such as an address that no
+/// interface has or a port in use.
+///
+/// Satisfies: F-13, DS-12
+pub fn listen(addr: SocketAddr) -> Result<Listener, TransportError> {
+    let listener = TcpListener::bind(addr).map_err(map_error)?;
+    // std has no accept with a timeout, so `accept` polls.
+    listener.set_nonblocking(true).map_err(map_error)?;
+    Ok(Listener(listener))
+}
+
+impl Listener {
+    /// Returns the address listened on, with the port that was taken.
+    ///
+    /// # Errors
+    ///
+    /// [`TransportError::Io`] if the platform cannot tell it.
+    ///
+    /// Satisfies: F-13, DS-12
+    pub fn local_addr(&self) -> Result<SocketAddr, TransportError> {
+        self.0.local_addr().map_err(map_error)
+    }
+
+    /// Returns the next connection, as [`connect`] returns one. Blocks until
+    /// one arrives or `timeout` passes; there is no other cancellation. Any
+    /// peer that reaches the address is accepted. A zero `timeout` takes a
+    /// connection that already waits.
+    ///
+    /// # Errors
+    ///
+    /// [`TransportError::Timeout`] if none arrived in time,
+    /// [`TransportError::Closed`] if the peer gave the connection up, or as
+    /// [`listen`]. The listener stays usable.
+    ///
+    /// Satisfies: F-13, DS-12
+    pub fn accept(&self, timeout: Duration) -> Result<Transport, TransportError> {
+        let start = Instant::now();
+        loop {
+            match self.0.accept() {
+                Ok((stream, _)) => {
+                    stream.set_nonblocking(false).map_err(map_error)?;
+                    stream.set_nodelay(true).map_err(map_error)?;
+                    return link(stream);
+                }
+                Err(error) if error.kind() == ErrorKind::WouldBlock => {
+                    thread::sleep(remaining(start, timeout)?.min(ACCEPT_POLL));
+                }
+                Err(error) if error.kind() == ErrorKind::Interrupted => {}
+                Err(error) => return Err(map_error(error)),
+            }
+        }
+    }
+}
+
+/// Returns the link over `stream`, which its halves share.
+///
+/// # Errors
+///
+/// [`TransportError::Io`] if the platform cannot duplicate the handle.
+///
+/// Satisfies: F-02, DS-03
+fn link(stream: TcpStream) -> Result<Transport, TransportError> {
     // Both handles refer to one socket. The read and write timeouts are
     // separate socket options, so the halves do not disturb each other.
     let writer = stream.try_clone().map_err(map_error)?;

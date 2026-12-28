@@ -16,6 +16,7 @@ The design of the Android Auto receiver SDK, for developers and integrators. Eac
 - [DS-09 Session](#ds-09-session)
 - [DS-10 Services](#ds-10-services)
 - [DS-11 Video window](#ds-11-video-window)
+- [DS-12 Wireless start-up](#ds-12-wireless-start-up)
 - [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
@@ -80,6 +81,7 @@ flowchart TD
     subgraph adapters["Adapters: OS and board code"]
         Usb[aa-adapter-usb]
         Tcp[aa-adapter-tcp]
+        Bluez[aa-adapter-bluez]
         Gst[aa-adapter-gstreamer]
     end
     subgraph sdk["Portable SDK"]
@@ -94,11 +96,13 @@ flowchart TD
 
     App --> Usb
     App --> Tcp
+    App --> Bluez
     App --> Gst
     App --> Runtime
     App --> Tls
     Usb --> Platform
     Tcp --> Platform
+    Bluez --> Platform
     Gst --> Platform
     Runtime --> Platform
     Tls --> Core
@@ -123,7 +127,7 @@ Rules:
 
 - The core must depend on no OS, transport, multimedia or GUI crate.
 - OS and board code must live only in adapter crates and applications. PC and Raspberry Pi builds differ only there and in configuration.
-- Adapters implement the interfaces: transport, video, audio, input, storage and logging. An interface is added in the milestone that first needs it. Vehicle sensor, Bluetooth and wireless interfaces arrive in M6 unless a session needs them earlier.
+- Adapters implement the interfaces: transport, video, audio, input, storage and logging. An interface is added in the milestone that first needs it. A Bluetooth link is a transport like any other.
 - The targets are Ubuntu x86_64, and 64-bit Raspberry Pi OS with desktop (Wayland) on a Raspberry Pi 4B with an HDMI display and USB touch.
 
 ## DS-02 No-I/O core
@@ -155,15 +159,14 @@ USB bulk and TCP must use one transport interface that handles partial transfers
 flowchart LR
     Runner[aa-runtime] --> Transport["Transport interface"]
     Transport --> Usb["USB bulk"]
-    Transport --> Tcp["TCP client"]
+    Transport --> Tcp["TCP"]
     Usb --> Phone[Phone]
     Tcp --> Dev["Head unit server on the phone"]
     Tcp --> Fake[aa-fake-phone]
 ```
 
-- Over TCP, the SDK must be the client.
+- Over TCP, the SDK must be the client, except in a wireless session, where it must be the server (see [DS-12](#ds-12-wireless-start-up)).
 - The fake phone and session replay must allow tests without a phone.
-- A wireless interface arrives in M6 unless a session needs it earlier.
 
 ## DS-04 AOA setup
 
@@ -269,6 +272,24 @@ Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 
 [GStreamer adapter](design.md#gstreamer-adapter) has the pipelines and limits, and [Example application](design.md#example-application) the error handling.
 
+## DS-12 Wireless start-up
+
+Covers: F-13
+
+For a wireless session, the phone learns over Bluetooth which Wi-Fi network to join and which address and port to connect to. The session then runs over TCP (Transmission Control Protocol) as over USB (Universal Serial Bus). The head unit must be the TCP server.
+
+| Approach | Trade-off |
+|---|---|
+| The integrator provides the network (chosen) | Network policy stays out of the SDK. One setup step before a run. |
+| The SDK creates the access point | One step less. Tied to one network manager and needs more permissions. |
+| An external program does the Bluetooth part | No Bluetooth code. Does not meet F-13. |
+
+- The exchange over Bluetooth must do no I/O and must be part of `aa-core`.
+- The Bluetooth link must require authentication, so that only a paired phone gets the password.
+- The password must never be printed.
+
+[Wireless start-up](design.md#wireless-start-up) has the messages and limits.
+
 ## Need to Confirm
 
 1. Whether later Android Auto releases keep accepting the credentials of the developer. One phone accepted them ([TC-904](verification.md#tc-904)). A refusal would make sessions impossible. Check after phone updates.
@@ -283,6 +304,7 @@ Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 10. The [service messages](design.md#service-protocol) come from other projects. One phone sent video without acknowledgements, took touch ([TC-906](verification.md#tc-906)) and asked for the sensors ([TC-921](verification.md#tc-921)). It also subscribed to speed, gear and parking brake ([TC-930](verification.md#tc-930)). Whether it acts on the values is not recorded, and no phone has read location, odometer or fuel. A wrong message could stop media or input. Check with other phones.
 11. Whether other phones send exactly one picture in each video message, as the [GStreamer adapter](design.md#gstreamer-adapter) assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
 12. Whether a phone closes a channel as the [session protocol](design.md#session-protocol) assumes: with message `9` and the control flag, on the channel that closes. No run with a phone has shown a close. If a phone does it another way, opening that channel again would end the session. Check with a phone.
+13. Why the sound sometimes breaks over Wi-Fi on 2.4 GHz ([TC-939](verification.md#tc-939)); it did not on 5 GHz ([TC-940](verification.md#tc-940)). Whether the adapter or the band is the cause is not known. F-13 is not met while the sound breaks. Test as in [Wireless setup](wireless-setup.md#need-to-confirm). Also the connection status message, a negative status, the wait for a missing version response and the pings, which come from the source named in the code and were not seen with a phone, and whether connecting the hands-free gateway of a paired phone makes it start the exchange: if one is wrong, the wireless start-up could fail. Keep the application's output of a wireless run.
 
 ## Related documents
 

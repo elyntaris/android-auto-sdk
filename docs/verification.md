@@ -60,6 +60,8 @@ The F-04 and F-05 status covers the order of the session start against hand-writ
 
 The F-06 status covers that the discovery response lists only registered services, and the descriptors of the video, touch, sensor, audio and microphone services. The F-12 status covers the microphone messages against hand-written bytes, the application against a stand-in microphone and the fake phone, and recording from a `GStreamer` test source; a real phone has answered voice requests ([TC-910](#tc-910)). The F-11 status covers the audio and focus messages against hand-written bytes, the lowering of media against stand-ins, and samples reaching a `GStreamer` sink without a sound device; a real phone's music has been heard ([TC-908](#tc-908)); music has been lowered under navigation prompts ([TC-909](#tc-909)); system sounds have not been checked with a phone. The F-08 status covers the video channel messages against hand-written bytes and a stand-in for TLS; its automated tests do not cover a hardware decoder. A real phone's screen was shown on a desktop ([TC-905](#tc-905)) and on a Raspberry Pi 4B ([TC-907](#tc-907)), there also once by hand with `v4l2h264dec` ([TC-911](#tc-911)). The F-09 and F-10 status covers the input and sensor messages the same way; a real phone has taken touch ([TC-906](#tc-906) and [TC-907](#tc-907)); a phone has asked for night mode and driving status ([TC-921](#tc-921)); whether it acts on the values is not recorded. In automated tests, the audio and focus messages use hand-written bytes only. Video data and a touch also cross a whole session with real TLS against `aa-fake-phone` (TC-191). The `GStreamer` adapter decodes a test clip and returns a press sent from its sink, without a window; touch on a real window has been tried by hand with an unrecorded input device ([TC-906](#tc-906)) and with a touchscreen ([TC-907](#tc-907)). The F-14 status covers the key descriptor and reports against hand-written bytes, the window keys through the `GStreamer` adapter, the application against a stand-in window, and the fake phone; with a real phone, see [TC-927](#tc-927) and [TC-932](#tc-932). The F-15 status covers the sensor descriptor, subscriptions and values against hand-written bytes; see [TC-930](#tc-930) for a real phone. The example application offers no vehicle sensor. The F-07 status covers the setup timeout, ping and goodbye against passed-in times. The runner of `aa-runtime` covers disconnection, recovery and reconnection against a scripted link and, over TCP, against the fake phone. With a real phone, reconnection after a lost link ([TC-902](#tc-902)) and after a physical USB unplug and replug ([TC-901](#tc-901)) both work, without a restart of the host application.
 
+The F-13 status covers the start-up exchange against hand-written bytes, and one run of a throwaway program with a phone ([TC-934](#tc-934)). Tests also cover the example application's command line, call and hold policy and session reports, against a stand-in radio and a local TCP connection. With a real phone, projection over Wi-Fi showed picture and took touch ([TC-935](#tc-935)) and reconnected ([TC-936](#tc-936), [TC-937](#tc-937), [TC-938](#tc-938)); the sound sometimes broke up with the access point on 2.4 GHz ([TC-939](#tc-939)) and did not on 5 GHz with another phone ([TC-940](#tc-940)).
+
 The F-18 status covers, with a real phone, that the SDK does not authenticate a session the phone's Android Auto app refuses, and still ends it cleanly ([TC-902](#tc-902) and [TC-903](#tc-903)).
 
 The Q-04 status covers only that credential errors of `aa-tls` hold no key text and that a printed event of the core holds no message bytes. It does not cover any logging of audio, video or personal data beyond that.
@@ -75,7 +77,7 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | ID | Evidence | Result |
 |---|---|---|
 | I-01 | Review: the SDK is a Rust API only, with no C or C++ API, and its crates have version 0.2.0. `scripts/release-check.sh` compares the API with the latest release tag. | pass |
-| I-02 | Review of the public items of `aa-core`, `aa-platform`, `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-gstreamer` and `aa-runtime`: ownership, thread safety, blocking and cancellation are stated or follow from the type. `aa-core` reports owned events that the caller polls. The callbacks are the methods of the `Host` trait of `aa-runtime`, which `run` calls on its own thread. | pass |
+| I-02 | Review of the public items of `aa-core`, `aa-platform`, `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-gstreamer`, `aa-adapter-bluez` and `aa-runtime`: ownership, thread safety, blocking and cancellation are stated or follow from the type. `aa-core` reports owned events that the caller polls. The callbacks are the methods of the `Host` trait of `aa-runtime`, which `run` calls on its own thread. | pass |
 | I-03 | `scripts/release-check.sh` built the workspace for x86_64 and cross-compiled it for `aarch64-unknown-linux-gnu`. A manual `file target/aarch64-unknown-linux-gnu/debug/aa-example` reported an ARM aarch64 executable; no script checks this. No script runs anything on ARM64 hardware; the example application was built and run by hand on a Raspberry Pi 4B ([TC-907](#tc-907)). | pass |
 | I-04 | `scripts/check-core-deps.sh`: the normal dependencies of `aa-core`, for all targets and features, are `prost` and the crates it needs. None is an OS, board, multimedia or GUI crate. | pass |
 | T-07 | Measured on 2026-12-26: the same `aa-core` source builds and runs on x86_64 and on a Raspberry Pi 4B (aarch64). It has no code for a particular target. Revision `d3d0865` was built on both. | pass |
@@ -118,6 +120,13 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-931"></a>TC-931 | With a real phone, let the application end a running session by itself. The phone projects again. | F-07 | pass |
 | <a id="tc-932"></a>TC-932 | With a real phone playing music, press `Space`, `n`, `p` and `Esc` in the window. The music pauses and resumes, and `n`, `p` and `Esc` each have an effect. | F-14 | pass |
 | <a id="tc-933"></a>TC-933 | With a real phone in a running session, close the window. The application ends and the phone leaves Android Auto. | F-07 | pass |
+| <a id="tc-934"></a>TC-934 | With a paired phone and a Wi-Fi access point, a throwaway program offers the start-up exchange of DS-12 over Bluetooth and listens over TCP. The phone takes the network and connects. | F-13 | pass |
+| <a id="tc-935"></a>TC-935 | With a paired phone and a Wi-Fi access point, start a wireless run of the application. The phone projects, and takes touch. | F-13 | pass |
+| <a id="tc-936"></a>TC-936 | With a wireless session running, end the application and start it again, once with the phone locked and once unlocked. The phone projects again without pairing. | F-13 | pass |
+| <a id="tc-937"></a>TC-937 | With a wireless session running, turn Bluetooth and Wi-Fi of the phone off, wait **20 s** and turn them on. The phone projects again. | F-13 | pass |
+| <a id="tc-938"></a>TC-938 | With a wireless session running, end Android Auto on the phone. It stays disconnected. | F-13 | pass |
+| <a id="tc-939"></a>TC-939 | With music playing over a wireless session, listen. The music plays without breaks. | F-13 | fail |
+| <a id="tc-940"></a>TC-940 | With a phone that uses 5 GHz and the access point on 5 GHz, play music over a wireless session and listen. The music plays without breaks. | F-13 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -234,6 +243,40 @@ TC-925 record. The same phone and computer as [TC-915](#tc-915), starting the ap
 | With a reset at the start and input dropped | **2.3 to 4.2 s** in six of six starts, with no error printed |
 | Phone leaving the bus after a reset | In earlier tries, a link opened at once after the reset was lost **0.3 to 0.45 s** after the start |
 
+TC-934 record. The developer's Samsung phone (Bluetooth name ends in `A20`) on Linux Mint 22.3 (x86_64), with a USB adapter as access point and Bluetooth, on 2026-12-28. The program was a throwaway script, not the SDK. The Bluetooth link required authentication.
+
+| Item | Value |
+|---|---|
+| Exchange | The phone opened the channel after pairing, answered the version request, asked for the network after the start request and answered with status `0` |
+| Access point on 5 GHz, channel 36 | The phone did not join, with access point type `0` or `1`, and closed the Bluetooth link about **36 s** after each exchange |
+| Access point on 2.4 GHz, channel 6 | With type `1`, the phone joined and connected over TCP **17 s** after the exchange. No session ran |
+| Not seen | A connection status message |
+
+TC-935 to TC-939 record. The developer ran `aa-example run`, built with the `gstreamer` and `wireless` features from commit `639071a`, with `--phone`, on 2026-12-28. The computer, adapter and phone of the [TC-934](#tc-934) record, the access point on 2.4 GHz, channel 6, set up as in [Wireless setup](wireless-setup.md), with NetworkManager 1.46.0, BlueZ 5.72, a desktop with PipeWire and the computer's own Wi-Fi for the internet. The results are the developer's report; the application's output was not kept.
+
+| Item | Value |
+|---|---|
+| Start | Android Auto started when the phone was paired. An earlier try, in which the phone said it was connecting, showed nothing; why is not known |
+| Sound | Sometimes broke up. **150** pings to the phone, none lost: average **236 ms**, maximum **1314 ms**, **39** over 300 ms. Later, without a session, **100** pings averaged **8 ms** with Bluetooth connected and **7 ms** without, maximum **88 ms** |
+| Internet | The phone reported that the network had no internet, and used mobile data |
+| Bluetooth during a session | **100** pings with Bluetooth connected: average **157 ms**, maximum **800 ms**, **49** over 100 ms. With the phone's Bluetooth disconnected from the computer, the session running and the same data rate: average **8 ms**, maximum **94 ms**, none over 100 ms. Connecting Bluetooth again ended the session and a new one followed; during that measurement the average was **256 ms**, maximum **2314 ms**, **60** over 100 ms. One trial |
+
+TC-940 record. A Samsung S26 Ultra and the computer and adapter of the [TC-934](#tc-934) record, on 2026-12-28, the access point on 5 GHz, channel 36, and Bluetooth on the same USB adapter. `aa-example run` without `--phone`, built with the `gstreamer` and `wireless` features from commit `79eec61`.
+
+| Item | Value |
+|---|---|
+| Session | Protocol `6.2`. The phone opened the Bluetooth link, took the network, authenticated and started video and music. No link was lost |
+| Sound | The developer reported no breaks |
+| Delay | **100** pings during the session: average **2 ms**, maximum **5 ms** |
+
+TC-939 record with the second phone. The same run setup as [TC-940](#tc-940), then the access point moved to 2.4 GHz, channel 6, with the application left running:
+
+| Item | Value |
+|---|---|
+| Reconnection | The session ended with `Closed(Timeout)` and a new one started by itself, with music |
+| Sound | The developer reported a few breaks, fewer than with the first phone |
+| Delay | **150** pings during the session: average **39 ms**, maximum **232 ms**, **14** over 100 ms, none over 300 ms |
+
 TC-932 and TC-933 record. The developer ran `aa-example run`, built with the `gstreamer` feature from commit `cda3eb5` with the default video and audio pipelines, on 2026-12-28 on Linux Mint 22.3 (x86_64) with GStreamer 1.24.2, against a Samsung phone (USB ID `04e8:6860`, protocol `6.2`). The phone model and the Android and Android Auto versions were not recorded. The results are the developer's report and the application's output.
 
 | Item | Value |
@@ -299,7 +342,7 @@ A milestone is listed here after each of its requirements meets these conditions
 
 Finished milestones: M1, M2, M3, M4, M5
 
-Partly verified: I-05, P-01, Q-04
+Partly verified: I-05, P-01, Q-04, F-13
 
 ## Need to Confirm
 

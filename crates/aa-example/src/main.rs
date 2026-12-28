@@ -6,7 +6,8 @@
 //! Does not own: USB access (see `aa-adapter-usb`) or the session (see
 //! `aa-runtime`).
 //!
-//! Dependencies: `aa-adapter-usb`, the `session` module.
+//! Dependencies: `aa-adapter-usb`, the `session` module and, with the
+//! `wireless` feature, the `wireless` module over `aa-adapter-bluez`.
 //!
 //! Constraints: sends USB requests only to the device given on the command
 //! line, or to a phone that is already in accessory mode.
@@ -34,21 +35,28 @@ macro_rules! complain {
 
 mod session;
 mod sound;
+#[cfg(feature = "wireless")]
+mod wireless;
 
 use std::env;
+use std::net::SocketAddr;
 use std::process::ExitCode;
 
 use aa_adapter_usb::{
     AccessoryIdentity, AoaError, Bus, NusbBus, UsbId, is_accessory, open_accessory,
 };
 
-use session::{Link, Pipelines, Settings, USB_TIMEOUT, run_command};
+use session::{Link, Pipelines, Settings, USB_TIMEOUT, Wireless, run_command};
 
 /// Shown when the command line is not understood.
 const USAGE: &str = "usage: aa-example probe --device vvvv:pppp
-       aa-example run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port)
+       aa-example run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port |
+                  --wireless ip:port --wifi-ssid <name> --wifi-password-file <file>
+                  --wifi-bssid <address> [--phone <address>])
                   [--sink <element> | --video <pipeline>]
                   [--audio-out <pipeline>] [--audio-in <pipeline>]";
+/// Longest name of a Wi-Fi network, in bytes: the SSID limit of IEEE 802.11.
+const MAX_SSID_BYTES: usize = 32;
 /// Exit status for a wrong command line, as is common for Unix tools.
 const EXIT_USAGE: u8 = 2;
 
@@ -117,28 +125,78 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
             target,
             rest @ ..,
         ] if command == "run" && cert == "--cert" && key == "--key" => {
-            let pipelines = parse_pipelines(rest).ok_or_else(usage)?;
+            let (pipelines, network) = parse_options(rest).ok_or_else(usage)?;
             let link = match link.as_str() {
                 "--device" => Link::Usb(id(target)?),
                 "--tcp" => Link::Tcp(target.parse().map_err(|_| usage())?),
+                // The phone is told this address, so it must name one.
+                "--wireless" => Link::Wireless(
+                    target
+                        .parse()
+                        .ok()
+                        .filter(|a: &SocketAddr| !a.ip().is_unspecified() && a.port() != 0)
+                        .ok_or_else(usage)?,
+                ),
                 _ => return Err(usage()),
+            };
+            let wireless = if matches!(link, Link::Wireless(_)) {
+                Some(Box::new(network.complete().ok_or_else(usage)?))
+            } else if network == Network::default() {
+                None
+            } else {
+                return Err(usage());
             };
             Ok(Request::Run(Settings {
                 certificate: certificate.into(),
                 key: key_file.into(),
                 link,
                 pipelines,
+                wireless,
             }))
         }
         _ => Err(usage()),
     }
 }
 
-/// Returns the pipelines that the options at the end of `run` name, or `None`
-/// if an option is unknown, repeated or has no value, or if both `--sink` and
-/// `--video` are given.
-fn parse_pipelines(options: &[String]) -> Option<Pipelines> {
+/// The `--wifi-*` and `--phone` options, as far as they were given.
+///
+/// Satisfies: F-13, DS-12
+#[derive(Default, PartialEq)]
+struct Network {
+    /// `--wifi-ssid`.
+    ssid: Option<String>,
+    /// `--wifi-password-file`.
+    password_file: Option<String>,
+    /// `--wifi-bssid`.
+    bssid: Option<String>,
+    /// `--phone`.
+    phone: Option<String>,
+}
+
+impl Network {
+    /// Returns the network if the name, password file and access point are all
+    /// there and the name fits.
+    ///
+    /// Satisfies: F-13, DS-12
+    fn complete(self) -> Option<Wireless> {
+        let ssid = self
+            .ssid
+            .filter(|ssid| (1..=MAX_SSID_BYTES).contains(&ssid.len()))?;
+        Some(Wireless {
+            ssid,
+            password_file: self.password_file?.into(),
+            bssid: self.bssid?,
+            phone: self.phone,
+        })
+    }
+}
+
+/// Returns what the options at the end of `run` name, or `None` if an option
+/// is unknown, repeated or has no value, or if both `--sink` and `--video` are
+/// given.
+fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
     let mut pipelines = Pipelines::default();
+    let mut network = Network::default();
     for option in options.chunks(2) {
         let [name, value] = option else {
             return None;
@@ -148,6 +206,10 @@ fn parse_pipelines(options: &[String]) -> Option<Pipelines> {
             "--video" => &mut pipelines.video,
             "--audio-out" => &mut pipelines.audio_out,
             "--audio-in" => &mut pipelines.audio_in,
+            "--wifi-ssid" => &mut network.ssid,
+            "--wifi-password-file" => &mut network.password_file,
+            "--wifi-bssid" => &mut network.bssid,
+            "--phone" => &mut network.phone,
             _ => return None,
         };
         if slot.replace(value.clone()).is_some() {
@@ -155,7 +217,7 @@ fn parse_pipelines(options: &[String]) -> Option<Pipelines> {
         }
     }
     let two_windows = pipelines.sink.is_some() && pipelines.video.is_some();
-    (!two_windows).then_some(pipelines)
+    (!two_windows).then_some((pipelines, network))
 }
 
 /// Opens `phone` as an accessory, closes it again and returns the ID it has in
@@ -207,6 +269,7 @@ mod tests {
                 key: "k.pem".into(),
                 link,
                 pipelines: Pipelines::default(),
+                wireless: None,
             }))
         };
         assert_eq!(
@@ -281,6 +344,45 @@ mod tests {
             &["--speaker", "a"],
         ] {
             assert!(run(bad).unwrap_err().contains(USAGE), "{bad:?}");
+        }
+    }
+    /// A wireless run needs the network's name, password file and access
+    /// point; they mean nothing without `--wireless`.
+    ///
+    /// Test case: TC-328
+    /// Verifies: F-13
+    #[test]
+    fn wireless_options_are_taken_from_the_command_line() {
+        let base = "run --cert c.pem --key k.pem --wireless 10.42.0.1:5288";
+        let wifi = "--wifi-ssid net --wifi-password-file p --wifi-bssid AA:BB:CC:DD:EE:FF";
+        let parsed = parse(&format!("{base} {wifi} --phone 00:11:22:33:44:55 --sink x"));
+        let Ok(Request::Run(settings)) = &parsed else {
+            panic!("{parsed:?}");
+        };
+        assert_eq!(settings.link, Link::Wireless(([10, 42, 0, 1], 5288).into()));
+        assert_eq!(
+            settings.wireless,
+            Some(Box::new(Wireless {
+                ssid: "net".into(),
+                password_file: "p".into(),
+                bssid: "AA:BB:CC:DD:EE:FF".into(),
+                phone: Some("00:11:22:33:44:55".into()),
+            }))
+        );
+        assert_eq!(settings.pipelines.sink.as_deref(), Some("x"));
+        let long = "x".repeat(33);
+        for bad in [
+            base.to_owned(),
+            format!("{base} --wifi-ssid net --wifi-password-file p"),
+            format!("{base} {wifi} --wifi-ssid other"),
+            format!(
+                "{base} --wifi-ssid {long} --wifi-password-file p --wifi-bssid AA:BB:CC:DD:EE:FF"
+            ),
+            format!("run --cert c.pem --key k.pem --tcp 127.0.0.1:1 {wifi}"),
+            format!("run --cert c.pem --key k.pem --wireless 0.0.0.0:5288 {wifi}"),
+            format!("run --cert c.pem --key k.pem --wireless 10.42.0.1:0 {wifi}"),
+        ] {
+            assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
         }
     }
 }
