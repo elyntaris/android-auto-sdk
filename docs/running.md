@@ -2,7 +2,7 @@
 
 This guide explains how to hold an Android Auto projection session with the example application, against the fake phone or a real phone, how to show the video, and how to read what it prints. The application takes the role of the head unit: the car device that shows what the phone projects. The fake phone is a test program that acts as the phone. The guide is for developers and testers.
 
-The phone and the application connect over USB (Universal Serial Bus) or TCP (Transmission Control Protocol). They secure the link with TLS (Transport Layer Security), using certificates and keys in PEM (Privacy-Enhanced Mail) text format.
+The phone and the application connect over USB (Universal Serial Bus), TCP (Transmission Control Protocol) or Wi-Fi. They secure the link with TLS (Transport Layer Security), using certificates and keys in PEM (Privacy-Enhanced Mail) text format.
 
 Without a window, the session authenticates the head unit, offers the phone no service and stays alive. With a window, the application offers video, touch, driving status, night mode, three audio outputs and a microphone. It plays the audio on the default sound device, and lowers media while the phone speaks. If no sound device can be opened, it prints `no sound: ...` and drops the audio. It records from the default microphone only while the phone has it open, for example during a voice request. No echo cancellation is applied, so the microphone also hears the speakers.
 
@@ -13,6 +13,7 @@ Without a window, the session authenticates the head unit, offers the phone no s
 - [Get and build the code](#get-and-build-the-code)
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
+- [Run over Wi-Fi](#run-over-wi-fi)
 - [Show the video](#show-the-video)
 - [What the application prints](#what-the-application-prints)
 - [Errors](#errors)
@@ -26,6 +27,7 @@ Without a window, the session authenticates the head unit, offers the phone no s
 - For the fake phone: the `openssl` command, to make a throwaway certificate.
 - For a real phone: a head unit certificate and private key in PEM format that you are allowed to use. The project provides none and no tool to obtain one.
 - For a real phone over USB: access to the phone, as in [USB setup](usb-setup.md).
+- For a real phone over Wi-Fi: an access point, a firewall rule and a paired phone, as in [Wireless setup](wireless-setup.md).
 - For the video window: GStreamer 1.22 or later with its base, good, bad, libav and X11 (`gstreamer1.0-x`, which holds the default sink) plugins and its development packages (see [Install on the host](setup.md#install-on-the-host)), and a graphical session. For voice requests, also a microphone. For sound, also a sound device and the plugin that reaches it, such as `gstreamer1.0-alsa`.
 
 ## Assumptions
@@ -121,6 +123,10 @@ To see how the application recovers, add `--script` to the command of step 2:
 To connect to the developer head unit server of a phone instead, use `--tcp` with the address that reaches it.
 
 The application does not check the certificate of the phone. See [Architecture: Credentials](architecture.md#ds-07-credentials).
+
+## Run over Wi-Fi
+
+Wi-Fi and Bluetooth **must** be configured first. Follow [Wireless setup](wireless-setup.md), which has the command, the lines that the application prints and the errors.
 
 ## Show the video
 
@@ -263,5 +269,6 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 ## Related documents
 
 - [USB setup](usb-setup.md)
+- [Wireless setup](wireless-setup.md)
 - [Architecture](architecture.md)
 - [Verification](verification.md)

@@ -1,0 +1,162 @@
+# Wireless setup
+
+This guide explains how to prepare a Linux computer and a phone for Android Auto over Wi-Fi. The phone first learns over Bluetooth which Wi-Fi network to join, then connects to the example application over that network. Wi-Fi Protected Access 2 (WPA2) protects the network, which has a name (service set identifier, SSID) and an access point with a hardware address (basic service set identifier, BSSID). The guide is for developers and testers.
+
+> [!IMPORTANT]
+> Wi-Fi and Bluetooth **must** be configured before a run. The SDK creates no access point, opens no firewall port and pairs no phone. Do all steps of this guide first.
+
+## Table of Contents
+
+- [Prerequisites](#prerequisites)
+- [Assumptions](#assumptions)
+- [Security](#security)
+- [Create the access point](#create-the-access-point)
+- [Allow the phone through the firewall](#allow-the-phone-through-the-firewall)
+- [Pair the phone](#pair-the-phone)
+- [Run the application](#run-the-application)
+- [Undo the setup](#undo-the-setup)
+- [Errors](#errors)
+- [Troubleshooting](#troubleshooting)
+- [Need to Confirm](#need-to-confirm)
+- [Related documents](#related-documents)
+
+## Prerequisites
+
+- An Android phone with wireless Android Auto, Bluetooth and Wi-Fi.
+- A Wi-Fi adapter that can be an access point, and a Bluetooth adapter.
+- A second network connection if the computer must stay online: the access point adapter cannot join another network at the same time.
+- NetworkManager (`nmcli`) and BlueZ, the Linux Bluetooth service (`bluetoothctl`).
+- A Bluetooth hands-free service on the computer. A desktop with PipeWire provided one in the tested setup.
+- Administrator rights (`sudo`) for the firewall rule.
+- The tools and certificate of [Running the example application](running.md#prerequisites).
+
+## Assumptions
+
+- The procedure was run on Linux Mint 22.3 (x86_64) with NetworkManager 1.46 and BlueZ 5.72, a USB adapter for both the access point and Bluetooth, the computer's own Wi-Fi for the internet, and a Samsung phone. See the [TC-935 record](verification.md#manual-test-cases). Other setups were not tried.
+- NetworkManager gives a shared access point the address `10.42.0.1`, as in the tested setup. If yours differs, use your address in the commands.
+
+## Security
+
+The application does not check the certificate of the phone, so anyone on the Wi-Fi network who reaches the port can start a session. The network **must** use WPA2 with a password that only you know. The password reaches a phone only over an authenticated (paired) Bluetooth link.
+
+## Create the access point
+
+1. Find the name of the adapter for the access point:
+
+   ```bash
+   nmcli device status
+   ```
+
+2. Make a random password and keep it in a file that only you can read:
+
+   ```bash
+   (umask 077; tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 > ~/.config/aa-wifi-password)
+   ```
+
+3. Create the access point on the 2.4 GHz band. Replace `<adapter>`. While `nmcli` runs, other users of the computer can see the password in the process list.
+
+   ```bash
+   nmcli device wifi hotspot ifname <adapter> con-name aa-head-unit ssid aa-head-unit \
+       band bg channel 6 password "$(cat ~/.config/aa-wifi-password)"
+   ```
+
+4. Read the hardware address of the access point. The application needs it as `--wifi-bssid`:
+
+   ```bash
+   cat /sys/class/net/<adapter>/address
+   ```
+
+After a restart of the computer, start the access point again with `nmcli connection up aa-head-unit`.
+
+## Allow the phone through the firewall
+
+With the `ufw` firewall, allow incoming connections on the access point adapter. This opens every port of the computer to the devices of this network.
+
+```bash
+sudo ufw allow in on <adapter>
+```
+
+## Pair the phone
+
+1. Start `bluetoothctl`. With more than one Bluetooth adapter, list them with `list` and choose one with `select <address>`.
+2. Enter `discoverable on`.
+3. On the phone, pair with the computer in the Bluetooth settings, and accept the code on both.
+4. Enter `devices Paired` and note the address of the phone. Then enter `discoverable off` and `quit`.
+
+## Run the application
+
+Build and run with the `gstreamer` and `wireless` features. Use the address of the access point and a free port:
+
+```bash
+cargo run -p aa-example --features gstreamer,wireless -- run \
+    --cert <certificate file> --key <key file> \
+    --wireless 10.42.0.1:5288 --wifi-ssid aa-head-unit \
+    --wifi-password-file ~/.config/aa-wifi-password \
+    --wifi-bssid <access point address> --phone <phone address>
+```
+
+Keep Bluetooth and Wi-Fi of the phone on. In the tested setup, Android Auto started when the phone was paired while the application ran.
+
+| Option | Meaning |
+|---|---|
+| `--wireless` | Address and port to listen on; the phone is told both |
+| `--wifi-ssid` | Name of the network, at most 32 bytes |
+| `--wifi-password-file` | File with the password, 8 to 63 bytes |
+| `--wifi-bssid` | Hardware address of the access point |
+| `--phone` | Optional. The application calls this paired phone every **15 s** while no Bluetooth link and no session exist |
+
+The application prints these lines before a session starts:
+
+| Line | Meaning |
+|---|---|
+| `a phone opened the Bluetooth link` | The exchange started |
+| `network sent to the phone` | The phone asked for the network and got it |
+| `cannot connect: the phone has not connected` | Still waiting for the phone over Wi-Fi |
+| `cannot call the phone` | The `--phone` call failed |
+| `wireless start-up: ...` | The exchange failed; the reason follows |
+
+If you end Android Auto on the phone, the application calls and answers no phone until that phone's Bluetooth disconnects and connects again, or you restart the application.
+
+## Undo the setup
+
+1. Remove the access point, the firewall rule and the password file:
+
+   ```bash
+   nmcli connection delete aa-head-unit
+   sudo ufw delete allow in on <adapter>
+   rm ~/.config/aa-wifi-password
+   ```
+
+2. Remove the pairing with `remove <phone address>` in `bluetoothctl`, and on the phone.
+
+## Errors
+
+The application ends with exit status `1` for these.
+
+| Message | Action |
+|---|---|
+| `cannot listen on ...; is the access point up?` | Start the access point, and check the address |
+| `the password file must hold 8 to 63 bytes of text` | Make the file again |
+| `this build has no wireless; ...` | Build with `--features wireless` |
+| A message about Bluetooth, or about the profile being in use | Turn Bluetooth on. Stop any other head unit program: only one can offer the profile |
+
+## Troubleshooting
+
+- **The phone says that the Wi-Fi network has no internet.** Seen in the tested setup: the phone used its mobile data, and Android Auto ran over this network.
+- **The phone says it is connecting, but nothing happens.** Check that the application is running. See also [Need to Confirm](#need-to-confirm), item 4.
+- **The application prints nothing about a phone.** Remove the pairing on both sides and pair again while the application runs.
+- **`network sent to the phone`, then only `cannot connect`.** The phone did not reach the port. Check the firewall rule and that the access point is on 2.4 GHz.
+- **The sound breaks up.** Seen in the tested setup, with long delays on the Wi-Fi link. The cause is not known; see [Need to Confirm](#need-to-confirm).
+
+## Need to Confirm
+
+1. Why the sound sometimes breaks over Wi-Fi ([TC-939](verification.md#tc-939)). One USB adapter carried the access point and Bluetooth, both on 2.4 GHz, and the delay to the phone reached **1.3 s** during a session, but stayed under **0.1 s** without one. Try with Bluetooth disconnected during a session, and with separate adapters.
+2. Whether an access point on 5 GHz works. In one run the phone did not join it ([TC-934](verification.md#tc-934)). Try another adapter and phone.
+3. Whether the setup works with another distribution, adapter or phone. Only one of each was tried.
+4. Why a phone once said it was connecting and nothing followed. Keep the application's output if it happens again.
+
+## Related documents
+
+- [Running the example application](running.md)
+- [Design](design.md#wireless-start-up)
+- [Verification](verification.md)
