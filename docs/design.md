@@ -95,6 +95,10 @@ classDiagram
         class Reader
         class Writer
     }
+    namespace aa_adapter_bluez {
+        class BluezReader["Reader"]
+        class BluezWriter["Writer"]
+    }
     namespace aa_adapter_gstreamer {
         class GstDisplay
         class GstAudioOutput
@@ -124,6 +128,8 @@ classDiagram
     TransportReader <|.. ChunkReader : USB
     TransportWriter <|.. NusbOut : USB
     TransportReader <|.. Reader : TCP
+    TransportReader <|.. BluezReader : Bluetooth
+    TransportWriter <|.. BluezWriter : Bluetooth
     TransportWriter <|.. Writer : TCP
 ```
 
@@ -175,6 +181,8 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`aoa.rs`](../crates/aa-adapter-usb/src/aoa.rs) | Android Open Accessory (AOA) requests |
 | | [`bulk.rs`](../crates/aa-adapter-usb/src/bulk.rs) | Byte stream over bulk endpoints |
 | `aa-adapter-tcp` | [`lib.rs`](../crates/aa-adapter-tcp/src/lib.rs) | Byte stream over a socket |
+| `aa-adapter-bluez` | [`profile.rs`](../crates/aa-adapter-bluez/src/profile.rs) | Android Auto profile in the Linux Bluetooth service (BlueZ) |
+| | [`link.rs`](../crates/aa-adapter-bluez/src/link.rs) | Byte stream over the Bluetooth socket |
 | `aa-adapter-gstreamer` | [`display.rs`](../crates/aa-adapter-gstreamer/src/display.rs) | Video window and its events |
 | | [`tracker.rs`](../crates/aa-adapter-gstreamer/src/tracker.rs) | Pointer events to touch samples |
 | | [`keys.rs`](../crates/aa-adapter-gstreamer/src/keys.rs) | Window keys to head unit keys |
@@ -193,7 +201,7 @@ An integrator connects the SDK to a platform by implementing these interfaces.
 | Interface | Must be implemented | Sample implementation |
 |---|---|---|
 | `Host` | To use the runner | `App` (`aa-example`) |
-| `TransportReader`, `TransportWriter` | Always | `ChunkReader`, `NusbOut` (`aa-adapter-usb`); `Reader`, `Writer` (`aa-adapter-tcp`) |
+| `TransportReader`, `TransportWriter` | Always | `ChunkReader`, `NusbOut` (`aa-adapter-usb`); `Reader`, `Writer` (`aa-adapter-tcp`); the same names in `aa-adapter-bluez` for the Bluetooth link |
 | `Tls` | Always; `aa-tls` provides it | `Connection`, made by `TlsClient` (`aa-tls`) |
 | `VideoOutput` | For video | `GstDisplay` (`aa-adapter-gstreamer`) |
 | `TouchSource` | For touch | `GstDisplay` (`aa-adapter-gstreamer`) |
@@ -565,9 +573,9 @@ See [Need to Confirm](architecture.md#need-to-confirm), items 9 and 10.
 
 ## Wireless start-up
 
-Source: LIVI at `5fe982f4`. The connection status message, a negative status, the wait for a missing version response and the pings are unverified: see [Need to Confirm](architecture.md#need-to-confirm), item 13.
+The source is recorded in the code. The connection status message, a negative status, the wait for a missing version response and the pings are unverified: see [Need to Confirm](architecture.md#need-to-confirm), item 13.
 
-`Bootstrap` in [`wireless.rs`](../crates/aa-core/src/wireless.rs) runs one exchange with one phone over a Bluetooth link. It does no I/O. A frame is the body length and the message ID, both 16-bit big-endian, and a protobuf body.
+`Bootstrap` in [`wireless.rs`](../crates/aa-core/src/wireless.rs) runs one exchange with one phone over a Bluetooth link. It does no I/O; `aa-adapter-bluez` gives it the link. A frame is the body length and the message ID, both 16-bit big-endian, and a protobuf body.
 
 ```mermaid
 sequenceDiagram
@@ -582,6 +590,11 @@ sequenceDiagram
     P->>H: Ping (8)
     H->>P: Ping answer (9)
 ```
+
+`aa_adapter_bluez::register` offers the profile with the service UUID (universally unique identifier) `4de17a00-52cb-11e6-bdf4-0800200c9a66` on RFCOMM (serial link over Bluetooth) channel **8**. `Profile::accept` returns each phone with its link, `connect_phone` asks BlueZ to connect the hands-free gateway profile of a paired phone (see [Need to Confirm](architecture.md#need-to-confirm), item 13), and `is_connected` tells whether the phone is there. Only one program at a time **can** offer the profile. At most two connections wait, and `accept` takes the newest. After a restart of BlueZ, `accept` reports that the registration is lost.
+
+- The profile **must** require authentication, so that only a paired phone reaches the link.
+- Pairing and discoverability **must** be set up outside the SDK.
 
 The head unit sends the start request after the version response, or after **10 s** without one.
 

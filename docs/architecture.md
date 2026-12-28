@@ -81,6 +81,7 @@ flowchart TD
     subgraph adapters["Adapters: OS and board code"]
         Usb[aa-adapter-usb]
         Tcp[aa-adapter-tcp]
+        Bluez[aa-adapter-bluez]
         Gst[aa-adapter-gstreamer]
     end
     subgraph sdk["Portable SDK"]
@@ -100,6 +101,7 @@ flowchart TD
     App --> Tls
     Usb --> Platform
     Tcp --> Platform
+    Bluez --> Platform
     Gst --> Platform
     Runtime --> Platform
     Tls --> Core
@@ -124,7 +126,7 @@ Rules:
 
 - The core must depend on no OS, transport, multimedia or GUI crate.
 - OS and board code must live only in adapter crates and applications. PC and Raspberry Pi builds differ only there and in configuration.
-- Adapters implement the interfaces: transport, video, audio, input, storage and logging. An interface is added in the milestone that first needs it. Vehicle sensor, Bluetooth and wireless interfaces arrive in M6 unless a session needs them earlier.
+- Adapters implement the interfaces: transport, video, audio, input, storage and logging. An interface is added in the milestone that first needs it. A Bluetooth link is a transport like any other.
 - The targets are Ubuntu x86_64, and 64-bit Raspberry Pi OS with desktop (Wayland) on a Raspberry Pi 4B with an HDMI display and USB touch.
 
 ## DS-02 No-I/O core
@@ -301,7 +303,7 @@ For a wireless session, the phone learns over Bluetooth which Wi-Fi network to j
 10. The [service messages](design.md#service-protocol) come from other projects. One phone sent video without acknowledgements, took touch ([TC-906](verification.md#tc-906)) and asked for the sensors ([TC-921](verification.md#tc-921)). It also subscribed to speed, gear and parking brake ([TC-930](verification.md#tc-930)). Whether it acts on the values is not recorded, and no phone has read location, odometer or fuel. A wrong message could stop media or input. Check with other phones.
 11. Whether other phones send exactly one picture in each video message, as the [GStreamer adapter](design.md#gstreamer-adapter) assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
 12. Whether a phone closes a channel as the [session protocol](design.md#session-protocol) assumes: with message `9` and the control flag, on the channel that closes. No run with a phone has shown a close. If a phone does it another way, opening that channel again would end the session. Check with a phone.
-13. Whether a phone projects over Wi-Fi with the SDK. One phone joined the network and connected to a test program ([TC-934](verification.md#tc-934)), but no session ran. If it does not, F-13 is not met. Run the application with a phone. The connection status message, a negative status, the wait for a missing version response and the pings come from LIVI and were not seen with a phone: if one is wrong, the wireless start-up could fail.
+13. Whether a phone projects over Wi-Fi with the SDK. One phone joined the network and connected to a test program ([TC-934](verification.md#tc-934)), but no session ran. If it does not, F-13 is not met. Run the application with a phone. The connection status message, a negative status, the wait for a missing version response and the pings come from the source named in the code and were not seen with a phone: if one is wrong, the wireless start-up could fail. Also unverified: that connecting the hands-free gateway of a paired phone makes it start the exchange.
 
 ## Related documents
 
