@@ -150,7 +150,7 @@ The application ends with exit status `1` for these.
 
 ## Need to Confirm
 
-1. Whether separate adapters for Bluetooth and the access point stop the sound breaks ([TC-939](verification.md#tc-939)). With one USB adapter for both, on 2.4 GHz, the delay to the phone was long with Bluetooth connected and short without, in one trial; that this is what breaks the sound was not checked. Try a second Bluetooth adapter.
+1. Why the sound breaks on 2.4 GHz ([TC-939](verification.md#tc-939)): the one USB adapter that carried both Bluetooth and the access point, or the 2.4 GHz band itself. With one phone, in one trial, the delay was long with Bluetooth connected and short without; that this is what breaks the sound was not checked. Try a second Bluetooth adapter, and another access point adapter.
 2. Whether 5 GHz channels other than 36 work, and why one phone did not join on 5 GHz ([TC-934](verification.md#tc-934)). It joined on 2.4 GHz; another phone joined on 5 GHz ([TC-940](verification.md#tc-940)).
 3. Whether the setup works with another distribution, adapter or phone. Only one of each was tried.
 4. Whether the application ends with a Bluetooth message when every adapter is switched off at its start. Try with `power off` in `bluetoothctl`. An adapter switched off during a run is not noticed.
