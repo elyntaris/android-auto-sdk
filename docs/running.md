@@ -14,6 +14,7 @@ Without a window, the session authenticates the head unit, offers the phone no s
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
 - [Run over Wi-Fi](#run-over-wi-fi)
+- [Hands-free calls](#hands-free-calls)
 - [Show the video](#show-the-video)
 - [What the application prints](#what-the-application-prints)
 - [Errors](#errors)
@@ -127,6 +128,19 @@ The application does not check the certificate of the phone. See [Architecture: 
 ## Run over Wi-Fi
 
 Wi-Fi and Bluetooth **must** be configured first. Follow [Wireless setup](wireless-setup.md), which has the command, the lines that the application prints and the errors.
+
+## Hands-free calls
+
+Phone calls work while a session runs, over USB or Wi-Fi. The computer's Bluetooth hands-free service carries the call, not the application.
+
+You need:
+
+- A computer that offers Bluetooth hands-free. A desktop with PipeWire did in the tested setup.
+- The phone paired with the computer, as in [Pair the phone](wireless-setup.md#pair-the-phone), also for a USB session.
+
+The caller is heard on the computer's default speakers, and the computer's default microphone is sent to the caller. If the caller is quiet, raise the volume of the computer. An incoming call brings up the call screen. After a call dialled on the phone, you may have to open the call screen with its icon in the window.
+
+Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session ended during a call in one run.
 
 ## Show the video
 
@@ -265,6 +279,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 7. Whether other phones send exactly one picture in each video message, as the window assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
 8. Whether spoken guidance and system sounds are heard in full. Music was lowered under navigation prompts with a phone ([TC-909](verification.md#tc-909), [TC-913](verification.md#tc-913)). No confirmed source gives the byte order of the samples; music was heard with little-endian ([TC-908](verification.md#tc-908)). Listen with a phone.
 9. Whether the pipelines of `--video`, `--audio-out` and `--audio-in` work with other devices. A hardware `--video` pipeline has run on a Raspberry Pi 4B ([TC-911](verification.md#tc-911), [TC-912](verification.md#tc-912)). Video started with a phone on x86_64 when `--video` used `glimagesink` and the audio options named `pulsesink` and `pulsesrc`; no sound or recording was checked. Try each with its device.
+10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
 
 ## Related documents
 

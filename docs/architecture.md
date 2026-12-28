@@ -17,6 +17,7 @@ The design of the Android Auto receiver SDK, for developers and integrators. Eac
 - [DS-10 Services](#ds-10-services)
 - [DS-11 Video window](#ds-11-video-window)
 - [DS-12 Wireless start-up](#ds-12-wireless-start-up)
+- [DS-13 Hands-free calls](#ds-13-hands-free-calls)
 - [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
@@ -289,6 +290,23 @@ For a wireless session, the phone learns over Bluetooth which Wi-Fi network to j
 - The password must never be printed.
 
 [Wireless start-up](design.md#wireless-start-up) has the messages and limits.
+
+## DS-13 Hands-free calls
+
+Covers: F-16
+
+Call audio does not travel over the session. It goes between the phone and the head unit over the Bluetooth hands-free profile, over USB and Wi-Fi alike.
+
+| Approach | Trade-off |
+|---|---|
+| The platform's Bluetooth hands-free carries the call (chosen) | No call code in the SDK. A platform without that service has no calls. |
+| A separate telephony service that the SDK controls | More control over calls; one more service, and the audio still needs routing. |
+| Hands-free inside the SDK | Needs no platform service; by far the most work, and the platform's own must be off. |
+
+- The integrator must provide a Bluetooth hands-free service and pair the phone.
+- The SDK must not handle call audio.
+
+[Hands-free calls](running.md#hands-free-calls) has the setup.
 
 ## Need to Confirm
 
