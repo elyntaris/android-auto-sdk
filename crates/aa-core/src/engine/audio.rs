@@ -74,7 +74,7 @@ const FOCUS_GAIN_TRANSIENT: i32 = 2;
 const FOCUS_LOSS: i32 = 3;
 /// Audio focus state: lost for a while, and the phone may play on quietly.
 /// The states 4 and 5 and their use unasked come from open-android-auto
-/// `oaa/audio/AudioFocusStateEnum.proto` at `61eab61`. Unverified.
+/// `oaa/audio/AudioFocusStateEnum.proto` at `61eab61`; a phone agreed (TC-947).
 const FOCUS_LOSS_DUCK: i32 = 4;
 /// Audio focus state: lost for a while.
 const FOCUS_LOSS_TRANSIENT: i32 = 5;

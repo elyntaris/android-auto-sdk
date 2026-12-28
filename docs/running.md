@@ -204,9 +204,9 @@ A head unit with a sound of its own, such as a parking beep, can ask the phone t
 | `lower` | Play on, quieter |
 | `pause` | Stop for a while |
 | `stop` | Stop, and not go on by itself |
-| `back` | Go on after `lower`, `pause` or `stop` |
+| `back` | Go on after `lower` or `pause`. After `stop`, the music stays stopped |
 
-The application plays no sound of its own for this. If the phone asks for the focus for good meanwhile, it gets it, and `back` then does nothing. See [Need to Confirm](#need-to-confirm), item 13.
+A phone did this ([TC-947](verification.md#tc-947)). The application plays no sound of its own for this. If the phone asks for the focus for good meanwhile, it gets it, and `back` then does nothing.
 
 ## Hands-free calls
 
@@ -373,7 +373,6 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
 11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
 12. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
-13. Whether a phone does what the words `lower`, `pause`, `stop` and `back` ask for. None was tried with a phone. Play music, type each word and listen.
 
 ## Related documents
 
