@@ -11,6 +11,7 @@ Without a window, the session authenticates the head unit, offers the phone no s
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
 - [Get and build the code](#get-and-build-the-code)
+- [Arguments of the application](#arguments-of-the-application)
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
 - [Run over Wi-Fi](#run-over-wi-fi)
@@ -58,6 +59,41 @@ This downloads the source code and compiles the two programs used in this guide:
    ```
 
    The compiled programs are at `target/debug/aa-example` and `target/debug/aa-fake-phone`. The commands in this guide run them with `cargo run`, which rebuilds only what changed since the last build, so a separate build step is not needed again.
+
+## Arguments of the application
+
+`aa-example` has two commands:
+
+| Command | What it does |
+|---|---|
+| `probe --device vvvv:pppp` | Switches the phone to accessory mode and opens it |
+| `run` | Holds projection sessions until you press Enter |
+
+`run` takes the certificate, the key and one link first, in this order:
+
+| Argument | Meaning |
+|---|---|
+| `--cert <file>` | Certificate chain of the head unit, PEM |
+| `--key <file>` | Its private key, PEM |
+| `--device vvvv:pppp` | Link over USB: the ID of the phone |
+| `--tcp <ip>:<port>` | Link over TCP: the address to connect to |
+| `--wireless <ip>:<port>` | Link over Wi-Fi: the address to listen on. Needs the `wireless` feature |
+
+Use one of the last three. The options below follow it, in any order, each at most once:
+
+| Option | Meaning | Without it |
+|---|---|---|
+| `--wifi-ssid <name>` | Name of the network. Required with `--wireless` | |
+| `--wifi-password-file <file>` | File with the password. Required with `--wireless` | |
+| `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wireless` | |
+| `--phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
+| `--device vvvv:pppp` | With `--wireless`: also take the phone over USB | Wi-Fi only |
+| `--sink <element>` | Video sink behind the software decoder | `xvimagesink` |
+| `--video <pipeline>` | Video decoder and sink; not with `--sink` | Software decoder and the sink |
+| `--audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
+| `--audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
+
+The last four options need the `gstreamer` feature. [Show the video](#show-the-video) says more about the last four; [Wireless setup](wireless-setup.md) explains the Wi-Fi options. No argument changes the size of the video, **800 by 480 pixels**.
 
 ## Run against the fake phone
 
