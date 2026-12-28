@@ -25,15 +25,14 @@ This guide explains how to prepare a Linux computer and a phone for Android Auto
 - An Android phone with wireless Android Auto, Bluetooth and Wi-Fi.
 - A Wi-Fi adapter that can be an access point, on 5 GHz for the command in [Create the access point](#create-the-access-point), and a Bluetooth adapter.
 - A second network connection if the computer must stay online: the access point adapter cannot join another network at the same time.
-- NetworkManager (`nmcli`) and BlueZ, the Linux Bluetooth service (`bluetoothctl`).
-- A Bluetooth hands-free service on the computer. A desktop with PipeWire provided one in the tested setup.
+- The packages of [Software to run over Wi-Fi](setup.md#software-to-run-over-wi-fi): NetworkManager (`nmcli`), BlueZ (the Linux Bluetooth service, `bluetoothctl`) and PipeWire, which provided the Bluetooth hands-free service in the tested setup.
 - Administrator rights (`sudo`) for the firewall rule.
 - The tools and certificate of [Running the example application](running.md#prerequisites).
 
 ## Assumptions
 
 - The procedure was run on Linux Mint 22.3 (x86_64) with NetworkManager 1.46 and BlueZ 5.72, a USB adapter for both the access point and Bluetooth, the computer's own Wi-Fi for the internet, and a Samsung phone. See the [TC-935 record](verification.md#manual-test-cases). A second Samsung phone ran on 5 GHz ([TC-940](verification.md#tc-940)). Other setups were not tried.
-- NetworkManager gives a shared access point the address `10.42.0.1`, as in the tested setup. If yours differs, use your address in the commands.
+- The commands show the address `10.42.0.1`, which NetworkManager gave the access point in the tested setup. [Create the access point](#create-the-access-point) shows how to read yours.
 
 ## Security
 
@@ -41,7 +40,7 @@ The application does not check the certificate of the phone, so anyone on the Wi
 
 ## Create the access point
 
-1. Find the name of the adapter for the access point:
+1. Find the name of the adapter for the access point. Use a name of type `wifi` from the first column as `<adapter>`:
 
    ```bash
    nmcli device status
@@ -66,7 +65,25 @@ The application does not check the certificate of the phone, so anyone on the Wi
    cat /sys/class/net/<adapter>/address
    ```
 
-After a restart of the computer, start the access point again with `nmcli connection up aa-head-unit`.
+5. Read the address of the computer on this network. The application listens on it, as the first part of `--wireless`:
+
+   ```bash
+   nmcli -g IP4.ADDRESS device show <adapter>
+   ```
+
+   It printed `10.42.0.1/24` in the tested setup. Leave out `/24`.
+
+6. Check that the port is free. `5288` is the port in this guide; any free port works. Only a header line means that nothing listens on it:
+
+   ```bash
+   ss -ltn 'sport = :5288'
+   ```
+
+After a restart of the computer, start the access point again:
+
+```bash
+nmcli connection up aa-head-unit
+```
 
 ## Allow the phone through the firewall
 
@@ -78,14 +95,60 @@ sudo ufw allow in on <adapter>
 
 ## Pair the phone
 
-1. Start `bluetoothctl`. With more than one Bluetooth adapter, list them with `list` and choose one with `select <address>`.
-2. Enter `discoverable on`.
-3. On the phone, pair with the computer in the Bluetooth settings, and accept the code on both.
-4. Enter `devices Paired` and note the address of the phone. Then enter `discoverable off` and `quit`.
+1. Start `bluetoothctl`. The next commands are typed at its prompt.
+
+   ```bash
+   bluetoothctl
+   ```
+
+2. With more than one Bluetooth adapter, list them:
+
+   ```text
+   list
+   ```
+
+3. Then choose one by the address in the list:
+
+   ```text
+   select <adapter address>
+   ```
+
+4. Let the phone find the computer:
+
+   ```text
+   discoverable on
+   ```
+
+5. On the phone, pair with the computer in the Bluetooth settings, and accept the code on both.
+6. List the paired devices. The address in front of the phone's name is `<phone address>`:
+
+   ```text
+   devices Paired
+   ```
+
+7. Stop being visible:
+
+   ```text
+   discoverable off
+   ```
+
+8. Leave `bluetoothctl`:
+
+   ```text
+   quit
+   ```
 
 ## Run the application
 
-Build and run with the `gstreamer` and `wireless` features. Use the address of the access point and a free port:
+Build and run with the `gstreamer` and `wireless` features. Take the values from these places:
+
+| Value | Where it comes from |
+|---|---|
+| `<certificate file>`, `<key file>` | Your own files, see [Running the example application](running.md#prerequisites) |
+| `10.42.0.1:5288` | The address and port of [Create the access point](#create-the-access-point), steps 5 and 6 |
+| `aa-head-unit` | The network name given in step 3 there |
+| `<access point address>` | Step 4 there |
+| `<phone address>` | [Pair the phone](#pair-the-phone), step 6 |
 
 ```bash
 cargo run -p aa-example --features gstreamer,wireless -- run \
@@ -127,7 +190,11 @@ If you end Android Auto on the phone, the application calls and answers no phone
    rm ~/.config/aa-wifi-password
    ```
 
-2. Remove the pairing with `remove <phone address>` in `bluetoothctl`, and on the phone.
+2. Remove the pairing on the computer, and also on the phone:
+
+   ```bash
+   bluetoothctl remove <phone address>
+   ```
 
 ## Errors
 
