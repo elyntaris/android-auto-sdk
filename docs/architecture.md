@@ -96,6 +96,7 @@ flowchart TD
 
     App --> Usb
     App --> Tcp
+    App --> Bluez
     App --> Gst
     App --> Runtime
     App --> Tls

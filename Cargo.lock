@@ -47,6 +47,7 @@ dependencies = [
 name = "aa-example"
 version = "0.2.0"
 dependencies = [
+ "aa-adapter-bluez",
  "aa-adapter-gstreamer",
  "aa-adapter-tcp",
  "aa-adapter-usb",

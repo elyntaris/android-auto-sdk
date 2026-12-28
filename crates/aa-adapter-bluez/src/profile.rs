@@ -414,7 +414,8 @@ impl Profile {
     pub fn connect_phone(&self, phone: Address) -> Result<(), BluetoothError> {
         let (path, _) = self
             .device(phone)?
-            .ok_or_else(|| BluetoothError::Refused(format!("{phone} is not a paired device")))?;
+            .ok_or_else(|| // Without the address: callers print this.
+            BluetoothError::Refused("the phone is not a paired device".into()))?;
         Proxy::new(&self.bus, BLUEZ, path, DEVICE)
             .and_then(|device| device.call_method("ConnectProfile", &(HANDS_FREE_GATEWAY,)))
             .map_err(|e| bus_error(&e))?;
