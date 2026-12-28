@@ -382,7 +382,7 @@ Rules:
 - The caller gets one stop for each start. A repeated start and a stray stop are not reported. The end of the session also ends the stream, without a stop event.
 - A touch holds the time in microseconds since the session started, every pointer (x, y, ID), the index of the changed one and the action. It must be refused unless it has **1 to 10 pointers**, a valid index and positions inside the touchscreen.
 - The head unit’s keys and knob must be listed with the touchscreen, as key codes. A key or turn must be refused unless its code is listed. Each is sent in an input report of its own, with the same time as a touch.
-- A sensor service must offer driving status, night mode and the vehicle sensors that the caller lists: location, speed, odometer, fuel, parking brake and gear. A value of a sensor that is not listed, and a position or fuel level out of range, must be refused. The last value of each is kept, sent when the phone subscribes and then on each change; a position is sent each time it is set. The caller must be able to withdraw a value, so that a later subscription does not get it. The requested update rate is not used.
+- A sensor service must offer driving status, night mode and the vehicle sensors that the caller lists: location, speed, odometer, fuel, parking brake and gear. A value of a sensor that is not listed, and a position or fuel level out of range, must be refused. The last value of each is kept, sent when the phone subscribes and then on each change; a position is sent each time it is set. The caller must be able to withdraw a value, so that a later subscription does not get it. A phone that subscribed must be told that the sensor has no value for now. The requested update rate is not used.
 - Driving status is unrestricted until the caller restricts it. A caller that knows the vehicle state must set it in every new session, or the phone allows everything while the vehicle moves.
 - A focus request must be answered at once, and the caller must learn of each audio focus request.
 - The caller gets the start, the timed data and the stop of each audio stream.
@@ -503,7 +503,7 @@ sequenceDiagram
 - A phone below protocol major **6** must get one acknowledgement (session ID, count 1) for each media message.
 - The screen is the phone’s (mode `1`, projected) unless the caller takes it for the head unit (mode `2`, native). Each change must be sent to every video channel that was set up, marked as not asked for.
 - A focus request must be answered with who has the screen, and the caller must learn what the phone asked for. Modes `2` and `3` ask for the screen of the head unit; mode `4` is projected without input focus. The caller decides whether to follow.
-- The video focus must also be sent unprompted after a setup: without it one phone sent no video ([TC-919](verification.md#tc-919)).
+- The video focus must also be sent unprompted after a setup, and marked as not asked for: without the message one phone sent no video ([TC-919](verification.md#tc-919)). A phone also sends video with the mark ([TC-948](verification.md#tc-948)).
 
 ### Touch, keys and sensors
 
@@ -521,6 +521,7 @@ sequenceDiagram
 
 - Sensor type `10` is night mode, `13` is driving status (`0` unrestricted, `31` fully restricted).
 - A sensor request must be answered with the response and then the current value. A vehicle sensor with no value yet gets only the response; its value follows when the caller sets it. Every value must be sent again when the caller changes it.
+- When the caller withdraws a value, a phone that subscribed gets a sensor error (`0x8004`) with the sensor type and the status `2`, an error that may pass, see [Need to Confirm](architecture.md#need-to-confirm), item 15.
 - A request for a sensor that is not offered must not be answered.
 - F-10 asks for these sensors if the protocol needs them. Existing head unit implementations offer them, so this project treats them as required.
 

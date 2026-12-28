@@ -323,6 +323,17 @@ pub(crate) struct SensorRequest {
     pub(crate) kind: i32,
 }
 
+/// A sensor has no value.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct SensorError {
+    /// Which sensor.
+    #[prost(int32, required, tag = "1")]
+    pub(crate) kind: i32,
+    /// 1 fine, 2 an error that may pass, 3 one that will not.
+    #[prost(int32, required, tag = "2")]
+    pub(crate) status: i32,
+}
+
 /// New values of sensors.
 #[derive(Clone, PartialEq, prost::Message)]
 pub(crate) struct SensorBatch {
