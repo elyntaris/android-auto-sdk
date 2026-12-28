@@ -58,6 +58,7 @@ A semantic version tells users whether a new release breaks their code.
 | <a id="i-04"></a>I-04 | The protocol core must not depend on OS, board, multimedia or graphical user interface (GUI) crates. | M1 |
 | <a id="i-05"></a>I-05 | The SDK must ship a fake phone peer (a program that acts as the phone) and session replay. | M2 |
 | <a id="i-07"></a>I-07 | The SDK must provide one Yocto layer, compatible with Yocto **6.0** (wrynose) and 5.0 (scarthgap), that builds the example application for x86_64 and Raspberry Pi 4B images. | M6 |
+| <a id="i-08"></a>I-08 | The SDK and its example application must run on PCs and embedded boards that run Linux, and the dependencies of each feature must be documented. The check is a run on an x86_64 PC and on a Raspberry Pi 4B, which is the reference board and not a limit. | M7 |
 
 ## Quality requirements
 

@@ -39,6 +39,7 @@ mod sound;
 #[cfg(feature = "wireless")]
 mod wireless;
 
+use aa_core::Resolution;
 use std::env;
 use std::net::SocketAddr;
 use std::process::ExitCode;
@@ -54,6 +55,7 @@ const USAGE: &str = "usage: aa-example probe --device vvvv:pppp
        aa-example run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port |
                   --wireless ip:port --wifi-ssid <name> --wifi-password-file <file>
                   --wifi-bssid <address> [--phone <address>] [--device vvvv:pppp])
+                  [--resolution 800x480|1280x720|1920x1080]
                   [--sink <element> | --video <pipeline>]
                   [--audio-out <pipeline>] [--audio-in <pipeline>]";
 /// Longest name of a Wi-Fi network, in bytes: the SSID limit of IEEE 802.11.
@@ -67,7 +69,7 @@ enum Request {
     /// Check that a phone enters accessory mode.
     Probe(UsbId),
     /// Hold sessions with a phone.
-    Run(Settings),
+    Run(Box<Settings>),
 }
 
 /// Runs the command given on the command line.
@@ -152,14 +154,14 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
             } else {
                 return Err(usage());
             };
-            Ok(Request::Run(Settings {
+            Ok(Request::Run(Box::new(Settings {
                 certificate: certificate.into(),
                 key: key_file.into(),
                 link,
                 pipelines,
                 wireless,
                 usb,
-            }))
+            })))
         }
         _ => Err(usage()),
     }
@@ -201,9 +203,25 @@ impl Network {
     }
 }
 
+/// Returns the video size that `text` names.
+///
+/// Satisfies: F-08
+fn resolution(text: &str) -> Option<Resolution> {
+    [
+        Resolution::R800x480,
+        Resolution::R1280x720,
+        Resolution::R1920x1080,
+    ]
+    .into_iter()
+    .find(|resolution| {
+        let (width, height) = resolution.size();
+        text == format!("{width}x{height}")
+    })
+}
+
 /// Returns what the options at the end of `run` name, or `None` if an option
-/// is unknown, repeated or has no value, or if both `--sink` and `--video` are
-/// given.
+/// is unknown, repeated or has no value, names a size that is not supported, or
+/// if both `--sink` and `--video` are given.
 fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
     let mut pipelines = Pipelines::default();
     let mut network = Network::default();
@@ -212,6 +230,10 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
             return None;
         };
         let slot = match name.as_str() {
+            "--resolution" if pipelines.resolution.is_none() => {
+                pipelines.resolution = Some(resolution(value)?);
+                continue;
+            }
             "--sink" => &mut pipelines.sink,
             "--video" => &mut pipelines.video,
             "--audio-out" => &mut pipelines.audio_out,
@@ -275,14 +297,14 @@ mod tests {
         };
         assert_eq!(parse("probe --device 1234:abcd"), Ok(Request::Probe(phone)));
         let run = |link| {
-            Ok(Request::Run(Settings {
+            Ok(Request::Run(Box::new(Settings {
                 certificate: "c.pem".into(),
                 key: "k.pem".into(),
                 link,
                 pipelines: Pipelines::default(),
                 wireless: None,
                 usb: None,
-            }))
+            })))
         };
         assert_eq!(
             parse("run --cert c.pem --key k.pem --device 1234:abcd"),
@@ -342,6 +364,7 @@ mod tests {
         let expected = Pipelines {
             sink: None,
             video: Some("c ! d".to_owned()),
+            resolution: None,
             audio_out: Some("e".to_owned()),
             audio_in: Some("a ! b".to_owned()),
         };
@@ -418,6 +441,30 @@ mod tests {
             format!("{base} {wifi} --device phone"),
             "run --cert c.pem --key k.pem --tcp 127.0.0.1:1 --device 04e8:6860".to_owned(),
             "run --cert c.pem --key k.pem --device 04e8:6860 --device 04e8:6860".to_owned(),
+        ] {
+            assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
+        }
+    }
+
+    /// Test case: TC-360
+    /// Verifies: F-08
+    #[test]
+    fn the_resolution_is_taken_from_the_command_line() {
+        let run = "run --cert c.pem --key k.pem --tcp 127.0.0.1:1";
+        for (text, expected) in [
+            ("800x480", Resolution::R800x480),
+            ("1280x720", Resolution::R1280x720),
+            ("1920x1080", Resolution::R1920x1080),
+        ] {
+            let parsed = parse(&format!("{run} --resolution {text}"));
+            assert!(
+                matches!(&parsed, Ok(Request::Run(s)) if s.pipelines.resolution == Some(expected)),
+                "{parsed:?}"
+            );
+        }
+        for bad in [
+            format!("{run} --resolution 640x480"),
+            format!("{run} --resolution 800x480 --resolution 800x480"),
         ] {
             assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
         }

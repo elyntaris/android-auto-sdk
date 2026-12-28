@@ -31,7 +31,7 @@ No official receiver specification or Google-issued credentials are available.
 
 ## Overview
 
-The SDK is a library for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's screen. An integrator must be able to supply platform adapters and get a projection session without changing the core. For success, a phone must be able to project to the example application on Ubuntu x86_64 and on a Raspberry Pi 4B with no core source change between them.
+The SDK is a library for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's screen. An integrator must be able to supply platform adapters and get a projection session without changing the core. For success, a phone must be able to project to the example application on a Linux PC and on an embedded board that runs Linux, with no core source change between them. Ubuntu x86_64 and the Raspberry Pi 4B are the reference targets.
 
 The phone sends video and audio. The head unit sends touch, sensor values and microphone sound.
 
@@ -64,13 +64,13 @@ Work is split into milestones. [Verification](verification.md#milestone-status) 
 | M4 | Audio | Playback, microphone, focus | Navigation prompt lowers media volume; voice command works |
 | M5 | Raspberry Pi 4B | Hardware video decode, replaceable pipelines | M3 and M4 scenarios pass on the board, except the voice command, which needs a microphone; T-07 |
 | M6 | Extended | Wireless, keys, sensors, Bluetooth, Yocto layer | F-13 to F-16; I-07 |
-| M7 | Hardening | Performance, soak, security review | T-01 to T-06 measured and reported |
+| M7 | Hardening | Performance, soak, security review | T-01 to T-06 measured and reported; I-08 |
 
 Credentials are the main risk, so M0 tests them first. If a phone later rejects them, only the transport and AOA parts stay usable with a real phone.
 
 ## DS-01 Crates and dependency rule
 
-Covers: I-01, I-03, I-04, I-07, F-14, F-15, F-16, T-07
+Covers: I-01, I-03, I-04, I-07, I-08, F-14, F-15, F-16, T-07
 
 The crates sit in rings around the protocol core. Arrows point from a crate to what it depends on. A dependency that another path already implies is not drawn.
 
@@ -127,9 +127,9 @@ An integrator connects the SDK to a platform by implementing its interfaces. [De
 Rules:
 
 - The core must depend on no OS, transport, multimedia or GUI crate.
-- OS and board code must live only in adapter crates and applications. PC and Raspberry Pi builds differ only there and in configuration.
+- OS and board code must live only in adapter crates and applications. PC and board builds differ only there and in configuration.
 - Adapters implement the interfaces: transport, video, audio, input, storage and logging. An interface is added in the milestone that first needs it. A Bluetooth link is a transport like any other.
-- The targets are Ubuntu x86_64, and 64-bit Raspberry Pi OS with desktop (Wayland) on a Raspberry Pi 4B with an HDMI display and USB touch.
+- The reference targets are Ubuntu x86_64, and 64-bit Raspberry Pi OS with desktop (Wayland) on a Raspberry Pi 4B with an HDMI display and USB touch. Another computer or board that runs Linux **must** need no change outside adapters, applications and configuration.
 
 ## DS-02 No-I/O core
 
