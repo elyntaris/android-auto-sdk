@@ -1,5 +1,5 @@
-//! The protobuf bodies of the control, video, audio, input and sensor
-//! messages.
+//! The protobuf bodies of the control, video, audio, input, sensor, media
+//! status and navigation messages.
 //!
 //! Responsibilities: the fields of each body that the session reads or writes.
 //!
@@ -10,7 +10,9 @@
 //! Constraints: written by hand, so that no build needs `protoc`. Bodies come
 //! from the phone and are untrusted.
 //!
-//! Protocol sources, unverified with a real phone: LIVI at `85a9bd2`
+//! The sources of the media status and navigation bodies are in `engine/info`.
+//!
+//! Protocol sources of the others, unverified with a real phone: LIVI at `85a9bd2`
 //! (`control.proto`, `service_discovery.proto`, `media.proto`, `video.proto`,
 //! `input.proto` and `sensor.proto` in `native/crates/livi-aa-proto/proto`),
 //! openauto's `VideoService.cpp`, `SensorService.cpp` and `InputService.cpp`,
@@ -75,6 +77,162 @@ pub(crate) struct ServiceEntry {
     /// Set for a microphone.
     #[prost(message, optional, tag = "5")]
     pub(crate) media_source: Option<MediaSource>,
+    /// Set for the navigation service.
+    #[prost(message, optional, tag = "8")]
+    pub(crate) navigation: Option<NavigationDescriptor>,
+    /// Set for the media status service.
+    #[prost(message, optional, tag = "9")]
+    pub(crate) media_status: Option<MediaStatusDescriptor>,
+}
+
+/// Descriptor of the navigation service.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationDescriptor {
+    /// Least time between messages, in ms.
+    #[prost(int32, required, tag = "1")]
+    pub(crate) minimum_interval_ms: i32,
+    /// What the head unit can show.
+    #[prost(int32, required, tag = "2")]
+    pub(crate) kind: i32,
+}
+
+/// Descriptor of the media status service, which has no settings.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct MediaStatusDescriptor {}
+
+/// The state of the phone's player.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct PlaybackStatus {
+    /// 1 stopped, 2 playing, 3 paused.
+    #[prost(int32, optional, tag = "1")]
+    pub(crate) state: Option<i32>,
+    /// Name of the playing application.
+    #[prost(string, optional, tag = "2")]
+    pub(crate) source: Option<String>,
+    /// Time played, in seconds.
+    #[prost(uint32, optional, tag = "3")]
+    pub(crate) position_s: Option<u32>,
+}
+
+/// The track of the phone's player.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct PlaybackMetadata {
+    /// Title.
+    #[prost(string, optional, tag = "1")]
+    pub(crate) title: Option<String>,
+    /// Artist.
+    #[prost(string, optional, tag = "2")]
+    pub(crate) artist: Option<String>,
+    /// Album.
+    #[prost(string, optional, tag = "3")]
+    pub(crate) album: Option<String>,
+    /// Cover picture.
+    #[prost(bytes = "vec", optional, tag = "4")]
+    pub(crate) art: Option<Vec<u8>>,
+}
+
+/// Whether a route is followed.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationState {
+    /// 1 active, 2 inactive, 3 rerouting.
+    #[prost(int32, optional, tag = "1")]
+    pub(crate) state: Option<i32>,
+}
+
+/// The steps of the route.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationNotification {
+    /// The next step first.
+    #[prost(message, repeated, tag = "1")]
+    pub(crate) steps: Vec<NavigationStep>,
+}
+
+/// One step of the route.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationStep {
+    /// What to do.
+    #[prost(message, optional, tag = "1")]
+    pub(crate) maneuver: Option<NavigationManeuver>,
+    /// The same in words.
+    #[prost(message, optional, tag = "2")]
+    pub(crate) instruction: Option<NavigationText>,
+    /// Where.
+    #[prost(message, optional, tag = "4")]
+    pub(crate) road_info: Option<NavigationRoads>,
+}
+
+/// What to do at a step.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationManeuver {
+    /// Number of the manoeuvre.
+    #[prost(uint32, optional, tag = "1")]
+    pub(crate) kind: Option<u32>,
+}
+
+/// A text of the route.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationText {
+    /// The words.
+    #[prost(string, optional, tag = "1")]
+    pub(crate) text: Option<String>,
+}
+
+/// The roads of a step.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationRoads {
+    /// Their names.
+    #[prost(string, repeated, tag = "1")]
+    pub(crate) names: Vec<String>,
+}
+
+/// How far the next turn and the destinations are.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationPosition {
+    /// The next turn.
+    #[prost(message, optional, tag = "1")]
+    pub(crate) turn: Option<NavigationTurnAhead>,
+    /// The destinations, the nearest first.
+    #[prost(message, repeated, tag = "2")]
+    pub(crate) destinations: Vec<NavigationDestination>,
+}
+
+/// The way to the next turn.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationTurnAhead {
+    /// How far.
+    #[prost(message, optional, tag = "1")]
+    pub(crate) distance: Option<NavigationDistanceMessage>,
+    /// How long, in seconds.
+    #[prost(uint64, optional, tag = "2")]
+    pub(crate) seconds: Option<u64>,
+}
+
+/// The way to a destination.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationDestination {
+    /// How far.
+    #[prost(message, optional, tag = "1")]
+    pub(crate) distance: Option<NavigationDistanceMessage>,
+    /// Time of arrival in words.
+    #[prost(string, optional, tag = "2")]
+    pub(crate) arrival: Option<String>,
+    /// How long, in seconds.
+    #[prost(uint64, optional, tag = "3")]
+    pub(crate) seconds: Option<u64>,
+}
+
+/// A distance, exact and in words.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct NavigationDistanceMessage {
+    /// In metres.
+    #[prost(uint64, optional, tag = "1")]
+    pub(crate) meters: Option<u64>,
+    /// The number to show.
+    #[prost(string, optional, tag = "2")]
+    pub(crate) label: Option<String>,
+    /// Unit of the label.
+    #[prost(int32, optional, tag = "3")]
+    pub(crate) unit: Option<i32>,
 }
 
 /// Descriptor of a video or audio output.

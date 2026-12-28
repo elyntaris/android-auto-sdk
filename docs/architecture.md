@@ -234,7 +234,7 @@ flowchart LR
 
 ## DS-10 Services
 
-Covers: F-06, F-08, F-09, F-10, F-11, F-12, Q-01, Q-02, Q-04, F-14, F-15
+Covers: F-06, F-08, F-09, F-10, F-11, F-12, Q-01, Q-02, Q-04, F-14, F-15, F-17
 
 For each service that it knows, the core describes the service in the discovery response, answers its requests and reports typed events. It must not decode media. A service without a descriptor is run by the caller.
 
@@ -245,6 +245,8 @@ flowchart LR
     Core --- Sensor["Sensors"]
     Core --- Audio["Audio outputs: media, speech, system"]
     Core --- Mic["Microphone"]
+    Core --- Status["Media status"]
+    Core --- Nav["Navigation"]
 ```
 
 - The core must offer only the services that the caller registered.
@@ -325,6 +327,7 @@ Call audio does not travel over the session. It goes between the phone and the h
 13. Why the sound sometimes breaks over Wi-Fi on 2.4 GHz ([TC-939](verification.md#tc-939)); it did not on 5 GHz ([TC-940](verification.md#tc-940)). Whether the adapter or the band is the cause is not known. F-13 is not met while the sound breaks. Test as in [Wireless setup](wireless-setup.md#need-to-confirm). Also the connection status message, a negative status, the wait for a missing version response and the pings, which come from the source named in the code and were not seen with a phone, and whether connecting the hands-free gateway of a paired phone makes it start the exchange: if one is wrong, the wireless start-up could fail. Keep the application's output of a wireless run.
 14. Whether a phone may answer an audio focus loss with a release. The SDK assumes so, and a release therefore does not end what the caller took; no source or run shows it. If a phone never does this, nothing changes. Check the messages of a phone after `pause` and `stop`.
 15. Whether a phone understands that a sensor has no value (message `0x8004` with an error that may pass). Another source gives it; no run has checked it. A phone that ignores it would keep using an old value, such as a lost position. Check with a phone and a head unit that has a vehicle sensor.
+16. Whether the numbers for the states of the player and of the route, for the distance units and for the manoeuvres mean what another source says. A phone sent the media status and navigation messages with those fields, but not every value was seen. A wrong meaning would make an application draw the wrong arrow or unit. Check against what the phone shows during a route.
 
 ## Related documents
 

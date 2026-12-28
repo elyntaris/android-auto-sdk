@@ -6,11 +6,11 @@
 //!
 //! Does not own: I/O, the transport, reading a clock, cryptography (see
 //! [`Tls`]), the send queue (`transmit`), the deadlines (`liveness`) or the
-//! protocols of the services (the `services`, `controls` and `audio`
+//! protocols of the services (the `services`, `controls`, `audio` and `info`
 //! submodules).
 //!
 //! Dependencies: the `wire`, `tls`, `limits`, `config`, `messages`,
-//! `transmit`, `liveness`, `error`, `services`, `controls` and `audio`
+//! `transmit`, `liveness`, `error`, `services`, `controls`, `audio` and `info`
 //! modules.
 //!
 //! Constraints: no I/O and no operating system calls; single-threaded state.
@@ -21,6 +21,7 @@
 
 mod audio;
 mod controls;
+mod info;
 mod services;
 
 pub use controls::{TouchAction, TouchPointer};
@@ -41,7 +42,9 @@ use crate::transmit::{Header, SendQueue};
 use crate::wire::{
     Assembler, FLAG_CONTROL, FLAG_ENCRYPTED, FLAG_LAST, Frame, FrameDecoder, Message,
 };
-use crate::{CoreError, HeadUnit, Limits, Tls, TlsError};
+use crate::{
+    CoreError, Distance, Guidance, HeadUnit, Limits, Playback, Tls, TlsError, Track, Turn,
+};
 
 /// Channel of the session's own messages (LIVI, aasdk; unverified).
 const CONTROL_CHANNEL: u8 = 0;
@@ -250,6 +253,19 @@ pub enum Event {
         /// Whether the session runs now.
         active: bool,
     },
+    /// The state of the phone's player changed, or its position moved on.
+    PlaybackChanged(Playback),
+    /// The phone's player has this track.
+    TrackChanged(Track),
+    /// The phone started (`active`) or ended following a route.
+    NavigationChanged {
+        /// Whether a route is followed now.
+        active: bool,
+    },
+    /// The next turn of the route, sent again as the phone updates it.
+    TurnChanged(Turn),
+    /// The distances of the route, sent about every second.
+    GuidanceChanged(Guidance),
     /// A message that the engine does not handle yet was ignored.
     Unhandled {
         /// Channel it arrived on.
@@ -351,6 +367,18 @@ impl fmt::Debug for Event {
                 .debug_struct("VoiceSession")
                 .field("active", active)
                 .finish(),
+            Self::PlaybackChanged(playback) => {
+                f.debug_tuple("PlaybackChanged").field(playback).finish()
+            }
+            Self::TrackChanged(track) => f.debug_tuple("TrackChanged").field(track).finish(),
+            Self::NavigationChanged { active } => f
+                .debug_struct("NavigationChanged")
+                .field("active", active)
+                .finish(),
+            Self::TurnChanged(turn) => f.debug_tuple("TurnChanged").field(turn).finish(),
+            Self::GuidanceChanged(guidance) => {
+                f.debug_tuple("GuidanceChanged").field(guidance).finish()
+            }
             Self::Unhandled { channel, id, len } => f
                 .debug_struct("Unhandled")
                 .field("channel", channel)
@@ -1168,6 +1196,20 @@ fn held_bytes(event: &Event) -> usize {
     match event {
         Event::Message { body, .. } => body.len(),
         Event::VideoData { data, .. } | Event::AudioData { data, .. } => data.len(),
+        Event::PlaybackChanged(playback) => playback.source.len(),
+        Event::TrackChanged(track) => {
+            track.title.len() + track.artist.len() + track.album.len() + track.art.len()
+        }
+        Event::TurnChanged(turn) => {
+            // An empty name takes memory too.
+            let road = |name: &String| size_of::<String>() + name.len();
+            turn.instruction.len() + turn.roads.iter().map(road).sum::<usize>()
+        }
+        Event::GuidanceChanged(guidance) => {
+            let label =
+                |distance: &Option<Distance>| distance.as_ref().map_or(0, |d| d.label.len());
+            guidance.arrival.len() + label(&guidance.to_turn) + label(&guidance.to_destination)
+        }
         _ => 0,
     }
 }

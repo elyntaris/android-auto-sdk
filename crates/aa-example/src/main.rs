@@ -34,6 +34,7 @@ macro_rules! complain {
 }
 
 mod cable;
+mod news;
 mod session;
 mod sound;
 #[cfg(feature = "wireless")]

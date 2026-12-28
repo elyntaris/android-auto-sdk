@@ -312,7 +312,7 @@ The parts need their GStreamer plugins. `pulsesink` and `pulsesrc` are in the go
 
 ## What the application prints
 
-Events go to standard output, failures to standard error. No key, message content or phone name is printed.
+Events go to standard output, failures to standard error. No key or phone name is printed. With a window, the track of the phone's player and the turns of its route are printed, which can show where you are.
 
 | Line | Meaning |
 |---|---|
@@ -327,6 +327,8 @@ Events go to standard output, failures to standard error. No key, message conten
 | `no microphone: ...` | Recording is not possible (standard error), or the `--audio-in` pipeline cannot be used |
 | `no sound: ...` | No sound device could be opened, or the `--audio-out` pipeline cannot be used (standard error) |
 | `...; no sound until the next session` | Playing failed. The sound devices are opened again when each new session starts (standard error) |
+| `player: ...`, `track: ...` | The phone's player, printed when it changes |
+| `navigation: ...`, `turn: ...`, `distance: ...` | The route that the phone follows, printed when it changes |
 | `VoiceSession { active: true }` | The phone started a voice session; `false` means that it ended |
 | `Unhandled ...` | The phone sent a message that the application does not handle |
 | `...; starting a new session` | The window fell behind or could not decode the stream (standard error) |

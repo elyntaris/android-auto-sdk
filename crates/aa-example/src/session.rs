@@ -44,6 +44,7 @@ use aa_runtime::{Attempt, Host, Options, Report, run};
 use aa_tls::TlsClient;
 
 use crate::cable::Cable;
+use crate::news::News;
 #[cfg(feature = "gstreamer")]
 use crate::sound::Outputs;
 use crate::sound::Sound;
@@ -72,6 +73,10 @@ const SPEECH_CHANNEL: u8 = 5;
 const SYSTEM_CHANNEL: u8 = 6;
 /// Channel of the microphone.
 const MICROPHONE_CHANNEL: u8 = 7;
+/// Number of the media status service and its channel.
+const MEDIA_STATUS_CHANNEL: u8 = 8;
+/// Number of the navigation service and its channel.
+const NAVIGATION_CHANNEL: u8 = 9;
 /// Default size of the video and of the touchscreen: the smallest the phone
 /// offers, so that software decoding keeps up.
 const RESOLUTION: Resolution = Resolution::R800x480;
@@ -222,6 +227,8 @@ struct App {
     sessions_behind: u8,
     /// When the video of the current session started, if it has.
     video_since: Option<Instant>,
+    /// Words what the phone tells about its player and route.
+    news: News,
     /// Why the window ended.
     failure: Option<String>,
     /// What was typed about the audio focus: what to take it for, or `None`
@@ -251,6 +258,7 @@ impl App {
             video_since: None,
             failure: None,
             focus: None,
+            news: News::default(),
         }
     }
 
@@ -569,6 +577,17 @@ impl Host for App {
             // printed.
             Report::Event(event @ Event::VideoData { .. }) => self.show(event),
             Report::Event(event @ Event::AudioData { .. }) => self.play(event),
+            Report::Event(
+                event @ (Event::PlaybackChanged(_)
+                | Event::TrackChanged(_)
+                | Event::NavigationChanged { .. }
+                | Event::TurnChanged(_)
+                | Event::GuidanceChanged(_)),
+            ) => {
+                if let Some(line) = self.news.line(event) {
+                    say!("{line}");
+                }
+            }
             // `Event` prints no message bytes.
             Report::Event(event) => {
                 say!("{event:?}");
@@ -658,6 +677,8 @@ fn window_services(resolution: Resolution) -> Vec<Service> {
         Service::audio(SPEECH_CHANNEL, AudioStream::Speech),
         Service::audio(SYSTEM_CHANNEL, AudioStream::System),
         Service::microphone(MICROPHONE_CHANNEL),
+        Service::media_status(MEDIA_STATUS_CHANNEL),
+        Service::navigation(NAVIGATION_CHANNEL),
     ]
 }
 
@@ -1432,5 +1453,36 @@ mod tests {
         ] {
             assert_eq!(typed(line), meant, "{line:?}");
         }
+    }
+
+    /// The track and the route are printed, and a line that did not change is
+    /// not printed again.
+    ///
+    /// Test case: TC-372
+    /// Verifies: F-17
+    #[test]
+    fn news_of_the_phone_is_printed_once() {
+        let mut news = News::default();
+        let turned = Event::NavigationChanged { active: true };
+        assert_eq!(news.line(&turned).as_deref(), Some("navigation: started"));
+        assert_eq!(news.line(&turned), None);
+        let ended = Event::NavigationChanged { active: false };
+        assert_eq!(news.line(&ended).as_deref(), Some("navigation: ended"));
+        assert_eq!(news.line(&turned).as_deref(), Some("navigation: started"));
+        assert_eq!(news.line(&Event::Authenticated), None);
+    }
+
+    /// A printed line is cut short and cannot reorder or steer the terminal.
+    ///
+    /// Test case: TC-374
+    /// Verifies: F-17, Q-01
+    #[test]
+    fn long_and_directed_text_is_tamed() {
+        let mut news = News::default();
+        let event = Event::NavigationChanged { active: true };
+        assert!(news.line(&event).is_some());
+        let tamed = crate::news::tamed(&format!("a\u{1b}b\u{202e}c\u{2066}{}", "x".repeat(500)));
+        assert!(tamed.starts_with("abcx"), "{tamed}");
+        assert_eq!(tamed.chars().count(), 200);
     }
 }
