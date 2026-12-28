@@ -75,6 +75,20 @@ The image does not hold the tools of the [release checks](process.md#release-che
      gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-x gstreamer1.0-alsa
    ```
 
+   The second `apt install` line is for GStreamer:
+
+   | Package | Used for |
+   |---|---|
+   | `pkg-config` | Finds the C libraries during the build |
+   | `libgstreamer1.0-dev` | GStreamer core development files, for the build |
+   | `libgstreamer-plugins-base1.0-dev` | Development files of the base libraries, such as video and audio, for the build |
+   | `gstreamer1.0-plugins-base` | Takes data from the application and back (`appsrc`, `appsink`), and converts video and sound |
+   | `gstreamer1.0-plugins-good` | Default speaker and microphone (`autoaudiosink`, `autoaudiosrc`), and PulseAudio |
+   | `gstreamer1.0-plugins-bad` | Reads the H.264 video stream (`h264parse`) |
+   | `gstreamer1.0-libav` | Decodes the video in software (`avdec_h264`) |
+   | `gstreamer1.0-x` | X11 video windows, including the default sink (`xvimagesink`) |
+   | `gstreamer1.0-alsa` | Sound devices through ALSA (Advanced Linux Sound Architecture) |
+
 2. Clone the repository and enter it. Run the next commands in this directory.
 
    ```bash
