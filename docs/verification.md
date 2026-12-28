@@ -140,6 +140,7 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-948"></a>TC-948 | With a phone over USB, the video focus after the setup is marked as not asked for. Record whether video arrives. | F-08 | pass |
 | <a id="tc-949"></a>TC-949 | With music playing and a route started on a phone over USB, run the application. It prints the player, the track, that navigation started, the turn and the distances. | F-17 | pass |
 | <a id="tc-950"></a>TC-950 | With a session over USB, let the phone ring. The application prints the incoming call, and that none is left when it ends. | F-17 | pass |
+| <a id="tc-951"></a>TC-951 | With a phone over USB, run the application with `--screen 480x800`, then with `--screen 1280x480 --resolution 1280x720`. The phone's picture has each shape without black bars of its own, and a click near the right and bottom edges acts where it is made. | F-08, F-09 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -396,6 +397,15 @@ TC-948 record. A Samsung phone with USB ID `04e8:6860` and an x86_64 computer wi
 TC-949 record. A Samsung phone with USB ID `04e8:6860` and an x86_64 computer with Linux Mint 22.3, on 2026-12-29, an uncommitted earlier build of this change, before the later limit and text-trimming edits. The application printed the player's state, tracks with the sizes of their covers, `navigation: started`, turns and distances. Before that, on the same day, a trial build that offered a navigation descriptor of kind `1` without picture sizes saw the phone drop the session repeatedly and show its error 2; with kind `2` it did not.
 
 TC-950 record. A Samsung phone with USB ID `04e8:6860` and an x86_64 computer with Linux Mint 22.3, on 2026-12-29, uncommitted and committed builds of the phone status service. The application printed the incoming call with a name and a number, then that none was left. The developer also tried trial words that sent button messages `5` (enter) and `6` (back) to the phone, with and without the number and name of the call: the developer reported that neither worked.
+
+TC-951 trial of the video. A Samsung phone with USB ID `04e8:6860` and an x86_64 computer with Linux Mint 22.3, on 2026-12-29, an uncommitted build of this change, with a `--video` description that saved the decoded pictures without cropping them. The brightness of the last saved picture was measured; no window was watched and nothing was touched.
+
+| `--screen` | Video received | Lit columns | Lit rows | Content that the margins leave |
+|---|---|---|---|---|
+| `480x800` | 720x1280 | 9 to 710 | 49 to 1229 | rows 40 to 1239 |
+| `1280x480` | 800x480 | 10 to 790 | 98 to 381 | rows 90 to 389 |
+
+TC-951 record. The same phone and computer, on 2026-12-29, `aa-example run` built from the uncommitted change, watched and clicked with a mouse by the developer. With `--screen 480x800` the picture looked right and clicks near the edges worked. The window also showed a black bar on the left and on the right, which did not react: the monitor is 1080 pixels high, and the window of 720x1200 did not fit. With `--screen 1280x480` at the default size, icons on the phone's task bar overlapped. With `--resolution 1280x720` added, they did not, and clicks near the edges worked.
 
 ## Milestone status
 

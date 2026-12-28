@@ -319,3 +319,80 @@ fn a_closed_video_channel_stops() {
     engine.set_video_focus(false);
     assert_eq!(sent(&mut engine), Vec::<Vec<u8>>::new());
 }
+
+/// A screen of another shape gets margins: the phone draws into the middle of
+/// the video, in the screen's shape.
+///
+/// Test case: TC-378
+/// Verifies: F-08
+#[test]
+fn a_screen_of_another_shape_gets_margins() {
+    for (resolution, screen, margins) in [
+        (Resolution::R800x480, (1024, 600), (0, 12)),
+        (Resolution::R800x480, (600, 600), (320, 0)),
+        (Resolution::R1280x720, (800, 480), (80, 0)),
+        (Resolution::R720x1280, (480, 800), (0, 80)),
+        (Resolution::R1080x1920, (1080, 1920), (0, 0)),
+        (Resolution::R800x480, (0, 600), (0, 0)),
+        (Resolution::R800x480, (u16::MAX, 1), (0, 476)),
+    ] {
+        let video =
+            VideoConfig::new(resolution, FrameRate::Fps30, 140).fit_screen(screen.0, screen.1);
+        assert_eq!(
+            (video.margin_width, video.margin_height),
+            margins,
+            "{screen:?}"
+        );
+        let (width, height) = resolution.size();
+        assert_eq!(
+            video.content_size(),
+            (width - margins.0, height - margins.1)
+        );
+    }
+}
+
+/// The margins and the portrait sizes are advertised.
+///
+/// Test case: TC-379
+/// Verifies: F-08, F-06
+#[test]
+fn margins_and_portrait_sizes_are_advertised() {
+    for (resolution, number) in [(Resolution::R720x1280, 6), (Resolution::R1080x1920, 7)] {
+        let config = VideoConfig::new(resolution, FrameRate::Fps30, 140).fit_screen(600, 800);
+        let mut head_unit = HeadUnit::default();
+        head_unit.services = vec![Service::video(VIDEO, config)];
+        let mut engine = engine_at(Limits::default(), head_unit, now());
+        engine.receive(&VERSION_OK, now());
+        engine.receive(&HANDSHAKE_DONE, now());
+        sent(&mut engine);
+        engine.receive(&DISCOVERY_REQUEST, now());
+        let response = sent(&mut engine).concat();
+        let entry = [0x08, number, 0x10, 0x02, 0x18];
+        let at = response
+            .windows(entry.len())
+            .position(|w| w == entry)
+            .expect("entry");
+        // Margin width, then margin height, each a varint.
+        let mut rest = response[at + entry.len()..].iter().copied();
+        let mut varint = || {
+            let mut value = 0u32;
+            for shift in (0..32).step_by(7) {
+                let byte = rest.next().expect("byte");
+                value |= u32::from(byte & 0x7f) << shift;
+                if byte < 0x80 {
+                    break;
+                }
+            }
+            value
+        };
+        let width = varint();
+        assert_eq!(varint(), 0x20, "margin height follows");
+        assert_eq!(
+            (width, varint()),
+            (
+                u32::from(config.margin_width),
+                u32::from(config.margin_height)
+            )
+        );
+    }
+}

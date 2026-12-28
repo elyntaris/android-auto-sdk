@@ -262,7 +262,7 @@ flowchart LR
 
 Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 
-`aa-platform` must define a video output, which takes the encoded stream, a touch source, which gives touches in pixels of the video, and a key source, which gives keys and knob turns. `aa-adapter-gstreamer` shows the video, reads touches and keys, plays and records. The video sink provides the window, so the project has no user interface code.
+`aa-platform` must define a video output, which takes the encoded stream, a touch source, which gives touches in pixels of what the phone draws (the video without its margins), and a key source, which gives keys and knob turns. `aa-adapter-gstreamer` shows the video, reads touches and keys, plays and records. The video sink provides the window, so the project has no user interface code.
 
 | Approach | Trade-off |
 |---|---|
@@ -330,6 +330,7 @@ Call audio does not travel over the session. It goes between the phone and the h
 15. Whether a phone understands that a sensor has no value (message `0x8004` with an error that may pass). Another source gives it; no run has checked it. A phone that ignores it would keep using an old value, such as a lost position. Check with a phone and a head unit that has a vehicle sensor.
 16. Whether the numbers for the states of the player and of the route, for the distance units and for the manoeuvres mean what another source says. A phone sent the media status and navigation messages with those fields, but not every value was seen. A wrong meaning would make an application draw the wrong arrow or unit. Check against what the phone shows during a route.
 17. Whether the states of a call other than incoming and none mean what another source says. A phone reported an incoming call and then none ([TC-950](verification.md#tc-950)). A wrong meaning would make an application show a wrong state. Check the messages during an answered, a held and a muted call.
+18. Whether a phone sends `1080x1920`, and whether other phones honour the margins and the portrait sizes. One phone did with `720x1280` ([TC-951](verification.md#tc-951)). A screen of another shape could show a wrong picture. Check with another phone and `--resolution 1080x1920`.
 
 ## Related documents
 

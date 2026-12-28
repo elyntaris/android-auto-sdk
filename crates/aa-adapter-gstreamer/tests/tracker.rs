@@ -184,3 +184,33 @@ fn cancel_releases_every_finger() {
     );
     assert_eq!(tracker.handle(PointerEvent::Cancel), []);
 }
+
+/// With margins, a touch is a pixel of the content in the middle of the video,
+/// and one on a margin lies on the content's edge.
+///
+/// Test case: TC-380
+/// Verifies: F-09
+#[test]
+fn margins_are_taken_off_touches() {
+    let mut tracker = TouchTracker::new(800, 480).with_margins(100, 40);
+    assert_eq!(
+        tracker.handle(PointerEvent::MousePress { x: 60.0, y: 30.0 }),
+        [sample(TouchAction::Down, 0, &[(0, 10, 10)])]
+    );
+    assert_eq!(
+        tracker.handle(PointerEvent::MouseRelease { x: 799.0, y: 0.0 }),
+        [sample(TouchAction::Up, 0, &[(0, 699, 0)])]
+    );
+    // The far corner of the content takes a press, and the margins do not.
+    for (x, y) in [(20.0, 100.0), (400.0, 10.0), (775.0, 100.0), (400.0, 470.0)] {
+        assert_eq!(
+            tracker.handle(PointerEvent::MousePress { x, y }),
+            [],
+            "{x} {y}"
+        );
+    }
+    assert_eq!(
+        tracker.handle(PointerEvent::MousePress { x: 749.0, y: 459.0 }),
+        [sample(TouchAction::Down, 0, &[(0, 699, 439)])]
+    );
+}

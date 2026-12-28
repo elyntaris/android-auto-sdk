@@ -322,3 +322,40 @@ fn window_keys_are_reported() {
         assert_eq!(sample, Some(KeySample::Key { key, down }));
     }
 }
+
+/// Margins are cut off the picture, and a touch on what is left is a pixel of
+/// it.
+///
+/// Test case: TC-381
+/// Verifies: F-08, F-09
+#[test]
+fn margins_are_cut_off() {
+    let mut display = GstDisplay::new("fakesink", 800, 480)
+        .expect("display")
+        .with_margins(100, 40);
+    display.push(STREAM, Some(1)).expect("push");
+    let crop = display.pipeline().by_name("crop").expect("crop");
+    assert_eq!(crop.property::<i32>("left"), 50);
+    assert_eq!(crop.property::<i32>("right"), 50);
+    assert_eq!(crop.property::<i32>("top"), 20);
+    assert_eq!(crop.property::<i32>("bottom"), 20);
+    let sink = display.pipeline().by_name("screen").expect("sink");
+    let pad = sink.static_pad("sink").expect("pad");
+    wait_until(|| pad.current_caps().is_some());
+    // The sink reports pixels of what it shows.
+    let _ = pad.push_event(NavigationEvent::new_mouse_button_press(1, 4.0, 2.0).build());
+    let mut touch = None;
+    wait_until(|| {
+        touch = display.poll_touch();
+        touch.is_some()
+    });
+    let pointer = touch.expect("touch").pointers[0];
+    assert_eq!((pointer.x, pointer.y), (4, 2));
+    // Without margins, a crop of the description stays as it is.
+    let description = "queue ! avdec_h264 ! videocrop name=crop left=10 ! fakesink";
+    let display = GstDisplay::with_pipeline(description, 800, 480)
+        .expect("display")
+        .with_margins(0, 0);
+    let crop = display.pipeline().by_name("crop").expect("crop");
+    assert_eq!(crop.property::<i32>("left"), 10);
+}

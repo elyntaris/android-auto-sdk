@@ -481,7 +481,7 @@ The head unit must offer the audio outputs and the microphone: without them one 
 
 ### Video
 
-H.264 baseline, in one size and frame rate that the caller chooses. Both margins are sent as 0, because the message definition requires both fields. One phone did not need them ([TC-918](verification.md#tc-918)).
+H.264 baseline, in one size and frame rate that the caller chooses. Both margins are 0 unless the caller fits the video to a screen with `VideoConfig::fit_screen`; the message definition requires both fields, and one phone did not need margins ([TC-918](verification.md#tc-918)). A margin is the total of two equal black bars that the phone leaves, and a multiple of 4, so that each bar is an even number of pixels. `content_size` is what remains, and the touch service is declared in it. `GstDisplay::with_margins` sets the `videocrop` element named `crop`, and `TouchTracker` takes the bar off each pointer position. The sizes `720x1280` and `1080x1920` are numbers `6` and `7`. See [Need to Confirm](architecture.md#need-to-confirm), item 18.
 
 ```mermaid
 sequenceDiagram
@@ -873,6 +873,7 @@ classDiagram
     class GstDisplay {
         +new(sink, width, height)
         +with_pipeline(description, width, height)
+        +with_margins(width, height)
         +pipeline()
     }
     class GstAudioOutput {
@@ -885,6 +886,7 @@ classDiagram
     }
     class TouchTracker {
         +new(width, height)
+        +with_margins(width, height)
         +handle(event)
     }
     class part {

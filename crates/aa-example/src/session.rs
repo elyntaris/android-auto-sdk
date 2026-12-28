@@ -82,6 +82,8 @@ const PHONE_STATUS_CHANNEL: u8 = 10;
 /// Default size of the video and of the touchscreen: the smallest the phone
 /// offers, so that software decoding keeps up.
 const RESOLUTION: Resolution = Resolution::R800x480;
+/// Size of the video for a portrait screen.
+const PORTRAIT_RESOLUTION: Resolution = Resolution::R720x1280;
 /// Pixel density given to the phone, in dots per inch. Source: openauto's
 /// default in `src/autoapp/Configuration/Configuration.cpp` at `aa90412`.
 /// Unverified.
@@ -191,8 +193,29 @@ pub(crate) struct Pipelines {
     pub audio_out: Option<String>,
     /// What records the microphone.
     pub audio_in: Option<String>,
-    /// Size of the video; [`RESOLUTION`] if not given.
+    /// Size of the video; if not given, [`RESOLUTION`], or
+    /// [`PORTRAIT_RESOLUTION`] for a portrait `screen`.
     pub resolution: Option<Resolution>,
+    /// Width and height of the screen, both above zero, whose shape the phone
+    /// draws in.
+    pub screen: Option<(u16, u16)>,
+}
+
+/// Returns the video to ask the phone for.
+///
+/// Satisfies: F-08
+fn video_config(pipelines: &Pipelines) -> VideoConfig {
+    let portrait = pipelines
+        .screen
+        .is_some_and(|(width, height)| width < height);
+    let resolution = pipelines.resolution.unwrap_or(if portrait {
+        PORTRAIT_RESOLUTION
+    } else {
+        RESOLUTION
+    });
+    let video = VideoConfig::new(resolution, FrameRate::Fps30, DENSITY_DPI);
+    let (width, height) = pipelines.screen.unwrap_or_else(|| resolution.size());
+    video.fit_screen(width, height)
 }
 
 /// The application as the runner sees it.
@@ -213,8 +236,8 @@ struct App {
     on_usb: bool,
     /// When to look at USB again during a wireless session.
     next_usb_check: Option<Instant>,
-    /// Size of the video the phone is asked for.
-    resolution: Resolution,
+    /// The video to ask the phone for.
+    video: VideoConfig,
     /// The window, if the application was built to have one.
     screen: Option<Box<dyn Screen>>,
     /// The speakers, if the application was built to have them and they work.
@@ -250,7 +273,7 @@ impl App {
             usb_session: false,
             on_usb: false,
             next_usb_check: None,
-            resolution: RESOLUTION,
+            video: VideoConfig::new(RESOLUTION, FrameRate::Fps30, DENSITY_DPI),
             screen,
             sound: None,
             microphone: None,
@@ -515,7 +538,7 @@ impl Host for App {
         let tls = self.tls.connect()?;
         let mut head_unit = HeadUnit::default();
         if self.screen.is_some() {
-            head_unit.services = window_services(self.resolution);
+            head_unit.services = window_services(self.video);
         }
         self.behind = false;
         self.video_since = None;
@@ -642,7 +665,7 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
     let tls = TlsClient::new(&certificate, &key).map_err(|error| error.to_string())?;
     let screen = open_screen(&settings.pipelines)?;
     let mut app = App::new(tls, settings.link, screen);
-    app.resolution = settings.pipelines.resolution.unwrap_or(RESOLUTION);
+    app.video = video_config(&settings.pipelines);
     if app.screen.is_some() {
         app.sound = open_sound(settings.pipelines.audio_out.as_deref());
         app.microphone = open_microphone(settings.pipelines.audio_in.as_deref());
@@ -668,12 +691,11 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
     app.failure.map_or(Ok(()), Err)
 }
 
-/// Returns the services of a head unit with a window that shows `resolution`.
+/// Returns the services of a head unit with a window that shows `video`.
 ///
 /// Satisfies: F-08, F-09
-fn window_services(resolution: Resolution) -> Vec<Service> {
-    let video = VideoConfig::new(resolution, FrameRate::Fps30, DENSITY_DPI);
-    let (width, height) = resolution.size();
+fn window_services(video: VideoConfig) -> Vec<Service> {
+    let (width, height) = video.content_size();
     vec![
         Service::sensors(SENSOR_CHANNEL),
         Service::video(VIDEO_CHANNEL, video),
@@ -698,13 +720,16 @@ fn window_services(resolution: Resolution) -> Vec<Service> {
 fn open_screen(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String> {
     use aa_adapter_gstreamer::GstDisplay;
 
-    let (width, height) = pipelines.resolution.unwrap_or(RESOLUTION).size();
+    let video = video_config(pipelines);
+    let (width, height) = video.resolution.size();
     let sink = pipelines.sink.as_deref().unwrap_or("xvimagesink");
     let display = match &pipelines.video {
         Some(video) => GstDisplay::with_pipeline(video, width, height),
         None => GstDisplay::new(sink, width, height),
     };
-    let display = display.map_err(|error| error.to_string())?;
+    let display = display
+        .map_err(|error| error.to_string())?
+        .with_margins(video.margin_width, video.margin_height);
     Ok(Some(Box::new(display)))
 }
 
@@ -1436,8 +1461,8 @@ mod tests {
     /// Verifies: F-08, F-09
     #[test]
     fn the_services_use_the_chosen_resolution() {
-        let chosen = window_services(Resolution::R1280x720);
         let video = VideoConfig::new(Resolution::R1280x720, FrameRate::Fps30, DENSITY_DPI);
+        let chosen = window_services(video);
         assert!(chosen.contains(&Service::video(VIDEO_CHANNEL, video)));
         assert!(chosen.contains(&Service::touch(TOUCH_CHANNEL, 1280, 720).with_keys(WINDOW_KEYS)));
     }
@@ -1505,5 +1530,31 @@ mod tests {
         assert_eq!(news.line(&Event::ServicesAdvertised), None);
         assert!(news.line(&started).is_some());
         assert_eq!(crate::news::short(&"x".repeat(300)).chars().count(), 40);
+    }
+
+    /// A portrait screen gets a portrait video unless a size is named, and the
+    /// touches are declared in the size of what the phone draws.
+    ///
+    /// Test case: TC-382
+    /// Verifies: F-08, F-09
+    #[test]
+    fn the_screen_shape_sets_the_video() {
+        let mut pipelines = Pipelines {
+            screen: Some((480, 800)),
+            ..Pipelines::default()
+        };
+        let video = video_config(&pipelines);
+        assert_eq!(video.resolution, Resolution::R720x1280);
+        assert_eq!(video.content_size(), (720, 1200));
+        assert!(
+            window_services(video)
+                .contains(&Service::touch(TOUCH_CHANNEL, 720, 1200).with_keys(WINDOW_KEYS))
+        );
+        pipelines.resolution = Some(Resolution::R800x480);
+        assert_eq!(video_config(&pipelines).resolution, Resolution::R800x480);
+        assert_eq!(
+            video_config(&Pipelines::default()).content_size(),
+            (800, 480)
+        );
     }
 }

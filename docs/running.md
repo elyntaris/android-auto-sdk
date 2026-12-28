@@ -18,6 +18,7 @@ Without a window, the session authenticates the head unit, offers the phone no s
 - [Move the audio focus](#move-the-audio-focus)
 - [Hands-free calls](#hands-free-calls)
 - [Show the video](#show-the-video)
+- [Fit the screen](#fit-the-screen)
 - [What the application prints](#what-the-application-prints)
 - [Errors](#errors)
 - [Troubleshooting](#troubleshooting)
@@ -89,7 +90,8 @@ Use one of the last three. The options below follow it, in any order, each at mo
 | `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wireless` | |
 | `--phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
 | `--device vvvv:pppp` | With `--wireless`: also take the phone over USB | Wi-Fi only |
-| `--resolution <size>` | Size of the video: `800x480`, `1280x720` or `1920x1080` | `800x480` |
+| `--resolution <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
+| `--screen <width>x<height>` | Size of your screen, whose shape the phone draws in, see [Fit the screen](#fit-the-screen) | The shape of the video |
 | `--sink <element>` | Video sink behind the software decoder | `xvimagesink` |
 | `--video <pipeline>` | Video decoder and sink; not with `--sink` | Software decoder and the sink |
 | `--audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
@@ -223,7 +225,7 @@ Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session ended during a 
 
 ## Show the video
 
-The window is built only when asked for, with the `gstreamer` feature. It shows the phone's screen at **800 by 480 pixels**, or at the size that `--resolution` names, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. One real phone has been shown in the window and has taken touch ([TC-905 and TC-906](verification.md#manual-test-cases)).
+The window is built only when asked for, with the `gstreamer` feature. It shows the phone's screen at **800 by 480 pixels**, or as `--resolution` and `--screen` say, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. One real phone has been shown in the window and has taken touch ([TC-905 and TC-906](verification.md#manual-test-cases)).
 
 Run the application with your files and the ID of the phone:
 
@@ -280,7 +282,7 @@ Three options take a [GStreamer pipeline description](https://gstreamer.freedesk
 
 | Option | Replaces | Default | The description must |
 |---|---|---|---|
-| `--video` | Decoder and video sink | `avdec_h264 ! videoconvert ! xvimagesink` | Take H.264 and end in a sink |
+| `--video` | Decoder and video sink | `avdec_h264 ! videocrop name=crop ! videoconvert ! xvimagesink` | Take H.264 and end in a sink |
 | `--audio-out` | Speakers | `autoaudiosink` | Take raw audio and end in a sink |
 | `--audio-in` | Microphone | `autoaudiosrc` | Start with a source and give raw audio |
 
@@ -306,9 +308,30 @@ On a Raspberry Pi 4B this description decodes in hardware, and has run with a ph
 
 The parts need their GStreamer plugins. `pulsesink` and `pulsesrc` are in the good plugins.
 
+- With `--screen`, a `--video` description must hold `videocrop name=crop` after the decoder. Without it the margins show as black bars. Touches still arrive at the right place.
+
 - The `--audio-out` description is opened three times, once each for media, speech and system sounds. Choose a device that several streams can share. An Advanced Linux Sound Architecture (ALSA) `hw:` device accepts one stream only, so there is no sound.
 - A hardware video decoder can hold each picture until the next one arrives. The screen then stays one picture behind when it stops changing.
 - Touch works only if the video sink reports it (see the table above).
+
+## Fit the screen
+
+The video has one of a few fixed sizes. `--screen` names the size of your screen, so that the phone draws in the screen's shape: it leaves black margins in the video, and the window cuts them off. The window then has the shape of the screen, not its size.
+
+```bash
+cargo run -p aa-example \
+    --features gstreamer \
+    -- run \
+        --cert <certificate file> \
+        --key <key file> \
+        --device vvvv:pppp \
+        --screen 480x800
+```
+
+- The margins take pixels away from the phone. With too few left, its icons can overlap: name a larger `--resolution`. One phone overlapped them with `--screen 1280x480` at `800x480`, and not at `1280x720`.
+- A window larger than the monitor is shrunk, and shows black bars that do not react to touch.
+
+A screen higher than wide gets `720x1280` unless `--resolution` names a size. See [Need to Confirm](#need-to-confirm), item 13.
 
 ## What the application prints
 
@@ -376,6 +399,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
 11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
 12. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
+13. Whether a phone sends `1080x1920`, and whether a touchscreen acts in the right place with `--screen`. The mouse did with one phone ([TC-951](verification.md#tc-951)). Run the application with `--screen 480x800 --resolution 1080x1920` and with a touchscreen.
 
 ## Related documents
 
