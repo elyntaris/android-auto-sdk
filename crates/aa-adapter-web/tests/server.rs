@@ -16,7 +16,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use aa_adapter_web::{WebScreen, write_token};
-use aa_core::{CloseReason, Event, Limits, Service, TouchAction};
+use aa_core::{CloseReason, Event, Interruption, Limits, Service, TouchAction};
 use aa_platform::{KeySource, TouchSource, VideoOutput};
 use common::{events, frame, now, running};
 use tungstenite::{Message, WebSocket};
@@ -456,4 +456,29 @@ fn the_component_is_served() {
     assert!(script.contains("Access-Control-Allow-Origin: *"));
     assert!(script.contains("export function connectAndroidAuto"));
     assert!(get(&server, "/token").starts_with("HTTP/1.1 404"));
+}
+
+/// Audio focus that a client took is returned when it goes.
+///
+/// Test case: TC-412
+/// Verifies: F-19, F-11
+#[test]
+fn the_focus_is_returned_when_the_client_goes() {
+    let mut server = server();
+    server.publish(&Event::ServicesAdvertised);
+    let mut client = hello(&server, TOKEN);
+    client
+        .send(Message::text(r#"{"type":"focus","how":"pause"}"#))
+        .expect("send");
+    let mut words = Vec::new();
+    wait_until(|| {
+        words.extend(server.poll_focus());
+        !words.is_empty()
+    });
+    drop(client);
+    wait_until(|| {
+        words.extend(server.poll_focus());
+        words.len() == 2
+    });
+    assert_eq!(words, [Some(Interruption::Pause), None]);
 }

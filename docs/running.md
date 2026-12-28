@@ -4,7 +4,7 @@ This guide explains how to hold an Android Auto projection session with the exam
 
 The phone and the application connect over USB (Universal Serial Bus), TCP (Transmission Control Protocol) or Wi-Fi. They secure the link with TLS (Transport Layer Security), using certificates and keys in PEM (Privacy-Enhanced Mail) text format.
 
-Without a window, the session authenticates the head unit, offers the phone no service and stays alive. With a window, the application offers video, touch, driving status, night mode, three audio outputs and a microphone. It plays the audio on the default sound device, and lowers media while the phone speaks. If no sound device can be opened, it prints `no sound: ...` and drops the audio. It records from the default microphone only while the phone has it open, for example during a voice request. No echo cancellation is applied, so the microphone also hears the speakers.
+Without a window or the [UI service](ui-service.md), the session authenticates the head unit, offers the phone no service and stays alive. With either, the application offers video, touch, driving status, night mode, three audio outputs and a microphone. It plays the audio on the default sound device, and lowers media while the phone speaks. If no sound device can be opened, it prints `no sound: ...` and drops the audio. It records from the default microphone only while the phone has it open, for example during a voice request. No echo cancellation is applied, so the microphone also hears the speakers.
 
 ## Table of Contents
 
@@ -90,6 +90,8 @@ Use one of the last three. The options below follow it, in any order, each at mo
 | `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wireless` | |
 | `--phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
 | `--device vvvv:pppp` | With `--wireless`: also take the phone over USB | Wi-Fi only |
+| `--web <port>` | Show the head unit in another application instead of a window, see [UI service](ui-service.md). Needs `gstreamer`; not with `--sink` or `--video` | A window |
+| `--web-token-file <file>` | Where the service writes its token. Required with `--web` | |
 | `--resolution <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
 | `--screen <width>x<height>` | Size of your screen, whose shape the phone draws in, see [Fit the screen](#fit-the-screen) | The shape of the video |
 | `--sink <element>` | Video sink behind the software decoder | `xvimagesink` |
@@ -335,13 +337,13 @@ A screen higher than wide gets `720x1280` unless `--resolution` names a size. Se
 
 ## What the application prints
 
-Events go to standard output, failures to standard error. No key or phone name is printed. With a window, the track of the phone's player, the turns of its route and its callers are printed, which can show where you are and who calls.
+Events go to standard output, failures to standard error. No key or phone name is printed. With a window or the UI service, the track of the phone's player, the turns of its route and its callers are printed, which can show where you are and who calls.
 
 | Line | Meaning |
 |---|---|
 | `VersionAgreed`, `Authenticated`, `ServicesAdvertised` | The session started |
 | `Closed(...)` | The session ended, with the reason |
-| `ChannelOpened ...` | With a window: the phone opened a channel |
+| `ChannelOpened ...` | With a window or the UI service: the phone opened a channel |
 | `VideoStarted ...`, `VideoStopped ...` | The phone started or stopped its video |
 | `VideoFocusRequested ...` | The phone asked who has the screen |
 | `AudioStarted ...`, `AudioStopped ...` | The phone started or stopped an audio stream |
@@ -374,6 +376,7 @@ The exit status is `0` after Enter or a signal to stop, `1` for a failure and `2
 | `the phone rejects the protocol version (...)` | The phone does not accept version `6.1`. | Report the phone model and the version. |
 | `the video output ended: ...` | The window could not open, or was closed | Check the sink name or `--video` description and the graphical session |
 | `..., in 3 sessions in a row; ...` | The window could not keep up with, or could not decode, the video | Run on a faster machine, or check the video stream |
+| `the UI service needs sound; ...` | `--web` was given without the `gstreamer` feature | Build with the feature |
 | `this build has no window or sound; ...` | `--sink`, `--video`, `--audio-out` or `--audio-in` was given without the `gstreamer` feature | Build with the feature |
 | `TLS failed before the phone accepted: ...` | TLS failed **twice in a row** and no session had started. The phone may refuse the certificate. | Check that the certificate and key belong together and are accepted by phones. |
 
@@ -400,7 +403,6 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
 12. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
 13. Whether a phone sends `1080x1920`, and whether a touchscreen acts in the right place with `--screen`. The mouse did with one phone ([TC-951](verification.md#tc-951)). Run the application with `--screen 480x800 --resolution 1080x1920` and with a touchscreen.
-14. The systemd user unit [`android-auto.service`](android-auto.service) was not run under systemd. Install it, start and stop it with `systemctl --user`, and check the log.
 
 ## Related documents
 

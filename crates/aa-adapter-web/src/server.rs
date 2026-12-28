@@ -150,6 +150,8 @@ struct Held {
     touch: Option<TouchSample>,
     /// Its keys that are down.
     keys: Vec<Key>,
+    /// Whether it took the audio focus and did not return it.
+    focus: bool,
 }
 
 /// The requests that wait for the head unit.
@@ -243,7 +245,10 @@ impl Shared {
                     }
                 }
             }
-            Request::Focus(how) => push_bounded(&mut self.input.focus, how)?,
+            Request::Focus(how) => {
+                push_bounded(&mut self.input.focus, how)?;
+                client.held.focus = how.is_some();
+            }
         }
         Some(())
     }
@@ -751,9 +756,12 @@ fn send_waiting(socket: &mut WebSocket<Timed>, queue: &Receiver<Message>) -> Opt
 }
 
 impl Held {
-    /// Lifts the fingers, the last one first, and releases the keys, into
-    /// `input`. These are few and are added however full it is.
+    /// Returns the audio focus, lifts the fingers, the last one first, and
+    /// releases the keys, into `input`. These are few and are added however full it is.
     fn let_go(&mut self, input: &mut Input) {
+        if std::mem::take(&mut self.focus) {
+            input.focus.push_back(None);
+        }
         for key in self.keys.drain(..) {
             input.keys.push_back(KeySample::Key { key, down: false });
         }
