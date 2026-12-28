@@ -9,7 +9,8 @@
 //!
 //! Dependencies: `aa-runtime`, `aa-core`, `aa-tls`, `aa-platform`,
 //! `aa-adapter-tcp`, `aa-adapter-usb`, and `aa-adapter-gstreamer` with the
-//! `gstreamer` feature. With the `wireless` feature, the `wireless` module.
+//! `gstreamer` feature. The `cable` module and, with the `wireless`
+//! feature, the `wireless` module.
 //!
 //! Constraints: prints no key text, message bytes or phone identity. Without a
 //! window the phone is offered no service.
@@ -26,7 +27,9 @@ use std::time::{Duration, Instant};
 
 use aa_adapter_gstreamer::WINDOW_KEYS;
 use aa_adapter_tcp::Listener;
-use aa_adapter_usb::{AccessoryIdentity, NusbBus, UsbId, open_accessory, recover_accessory};
+use aa_adapter_usb::{
+    AccessoryIdentity, Bus, NusbBus, UsbId, is_accessory, open_accessory, recover_accessory,
+};
 use aa_core::{
     AudioStream, CloseReason, Engine, Event, FrameRate, HeadUnit, Limits, Resolution, Service,
     TlsError, VideoConfig,
@@ -40,12 +43,18 @@ use aa_platform::{
 use aa_runtime::{Attempt, Host, Options, Report, run};
 use aa_tls::TlsClient;
 
+use crate::cable::Cable;
 #[cfg(feature = "gstreamer")]
 use crate::sound::Outputs;
 use crate::sound::Sound;
 
 /// Longest wait for a TCP connection. Project default.
 const TCP_TIMEOUT: Duration = Duration::from_secs(5);
+/// How often a wireless session looks for the phone on USB. Choice of this
+/// project.
+///
+/// Satisfies: F-07, F-13
+const USB_CHECK: Duration = Duration::from_secs(1);
 /// Longest wait for the phone to come back in accessory mode. Project default,
 /// not measured.
 pub(crate) const USB_TIMEOUT: Duration = Duration::from_secs(10);
@@ -127,6 +136,10 @@ pub(crate) enum Signal {
     Lost,
     /// The phone said goodbye, for this reason.
     Goodbye(i32),
+    /// Whether the phone is taken over USB, which shuts wireless out.
+    Usb(bool),
+    /// The phone was unplugged from USB.
+    Unplugged,
 }
 
 /// What a wireless run connects through.
@@ -155,6 +168,8 @@ pub(crate) struct Settings {
     pub pipelines: Pipelines,
     /// The network, for [`Link::Wireless`]; boxed because it is large and rare.
     pub wireless: Option<Box<Wireless>>,
+    /// A phone to take over USB as well, for [`Link::Wireless`].
+    pub usb: Option<UsbId>,
 }
 
 /// What the command line says about showing, playing and recording. Each is
@@ -179,6 +194,16 @@ struct App {
     link: Link,
     /// The listener and the Bluetooth thread of a wireless run.
     wireless: Option<WirelessLink>,
+    /// The phone to take over USB in a wireless run.
+    usb: Option<UsbId>,
+    /// The USB cable of a wireless run that also takes the phone over USB.
+    cable: Option<Cable>,
+    /// Whether the current link is that cable.
+    usb_session: bool,
+    /// What the Bluetooth thread was last told about USB.
+    on_usb: bool,
+    /// When to look at USB again during a wireless session.
+    next_usb_check: Option<Instant>,
     /// The window, if the application was built to have one.
     screen: Option<Box<dyn Screen>>,
     /// The speakers, if the application was built to have them and they work.
@@ -204,6 +229,11 @@ impl App {
             tls,
             link,
             wireless: None,
+            usb: None,
+            cable: None,
+            usb_session: false,
+            on_usb: false,
+            next_usb_check: None,
             screen,
             sound: None,
             microphone: None,
@@ -350,6 +380,59 @@ impl App {
         }
     }
 
+    /// Returns whether USB has the phone at `now`, and tells the Bluetooth
+    /// thread when that changes.
+    ///
+    /// Satisfies: F-07, F-13
+    fn use_usb(&mut self, now: Instant) -> bool {
+        let claimed = self.cable.as_mut().is_some_and(|cable| cable.claimed(now));
+        if claimed != self.on_usb {
+            self.on_usb = claimed;
+            if !claimed {
+                self.drop_waiting_connections();
+            }
+            self.tell(Signal::Usb(claimed));
+            say!(
+                "taking the phone over {}",
+                if claimed { "USB" } else { "Wi-Fi" }
+            );
+        }
+        if self.cable.as_mut().is_some_and(Cable::take_unplugged) {
+            self.tell(Signal::Unplugged);
+        }
+        claimed
+    }
+
+    /// Closes the TCP connections made while USB had the phone, which nothing
+    /// accepted.
+    ///
+    /// Satisfies: F-07, F-13
+    fn drop_waiting_connections(&self) {
+        if let Some(wireless) = &self.wireless {
+            // A listener that has failed says so at the next accept.
+            while matches!(
+                wireless.listener.accept(Duration::ZERO),
+                Ok(_) | Err(TransportError::Closed)
+            ) {}
+        }
+    }
+
+    /// Ends a wireless session when the phone appears on USB.
+    ///
+    /// Satisfies: F-07, F-13
+    fn watch_usb(&mut self, engine: &mut Engine, now: Instant) {
+        if self.cable.is_none() || self.usb_session {
+            return;
+        }
+        if self.next_usb_check.is_some_and(|next| now < next) {
+            return;
+        }
+        self.next_usb_check = Some(now + USB_CHECK);
+        if self.use_usb(now) {
+            engine.shutdown(now);
+        }
+    }
+
     /// Acts on a failure that the window reports by itself.
     fn check_window(&mut self) {
         let checked = self.screen.as_mut().map(|screen| screen.check());
@@ -365,7 +448,8 @@ impl Host for App {
     /// Connects over TCP, waits for a wireless phone, or switches the phone to accessory mode and opens
     /// it, resetting it first at the start and after a session that failed or that
     /// the application ended. A reset that fails is printed,
-    /// and the phone is opened all the same.
+    /// and the phone is opened all the same. A wireless run opens USB instead
+    /// while the cable has the phone.
     ///
     /// # Errors
     ///
@@ -375,16 +459,17 @@ impl Host for App {
             Link::Tcp(address) => {
                 aa_adapter_tcp::connect(address, TCP_TIMEOUT).map_err(|e| e.to_string())
             }
-            Link::Wireless(_) => self.accept(),
-            Link::Usb(phone) => {
-                if attempt == Attempt::Recover
-                    && let Err(error) = recover_accessory(&NusbBus, USB_TIMEOUT)
-                {
-                    complain!("cannot reset the phone: {error}");
+            Link::Wireless(_) => {
+                self.usb_session = self.use_usb(Instant::now());
+                match (self.usb, &mut self.cable) {
+                    (Some(phone), Some(cable)) if self.usb_session => {
+                        cable.attempted(Instant::now());
+                        open_usb(phone, attempt)
+                    }
+                    _ => self.accept(),
                 }
-                open_accessory(&NusbBus, phone, &AccessoryIdentity::default(), USB_TIMEOUT)
-                    .map_err(|e| e.to_string())
             }
+            Link::Usb(phone) => open_usb(phone, attempt),
         }
     }
 
@@ -435,6 +520,7 @@ impl Host for App {
             engine.shutdown(now);
         }
         self.check_window();
+        self.watch_usb(engine, now);
         self.send_recorded(engine, now);
         let kept_up = |since| now.saturating_duration_since(since) >= KEPT_UP;
         if !self.behind && self.video_since.is_some_and(kept_up) {
@@ -475,6 +561,12 @@ impl Host for App {
             // `Event` prints no message bytes.
             Report::Event(event) => {
                 say!("{event:?}");
+                if matches!(event, Event::ServicesAdvertised)
+                    && self.usb_session
+                    && let Some(cable) = &mut self.cable
+                {
+                    cable.started();
+                }
                 if let Event::Closed(reason) = event {
                     self.tell(match reason {
                         CloseReason::PhoneGoodbye { reason } => Signal::Goodbye(*reason),
@@ -523,6 +615,10 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
     if let Link::Wireless(address) = settings.link {
         let options = settings.wireless.as_ref().ok_or("no network given")?;
         app.wireless = Some(open_wireless(address, options, Arc::clone(&stop))?);
+    }
+    if let Some(phone) = settings.usb {
+        app.usb = Some(phone);
+        app.cable = Some(Cable::new(Box::new(move || on_the_bus(phone))));
     }
     stop_on_input(Arc::clone(&stop));
     say!("press Enter to stop");
@@ -613,6 +709,37 @@ fn open_sound(_pipeline: Option<&str>) -> Option<Sound> {
     None
 }
 
+/// Switches the phone to accessory mode and opens it, resetting it first if
+/// `attempt` asks to. A reset that fails is printed, and the phone is opened all
+/// the same.
+///
+/// # Errors
+///
+/// The adapter's reason, as text.
+///
+/// Satisfies: F-07, F-13
+fn open_usb(phone: UsbId, attempt: Attempt) -> Result<Transport, String> {
+    if attempt == Attempt::Recover
+        && let Err(error) = recover_accessory(&NusbBus, USB_TIMEOUT)
+    {
+        complain!("cannot reset the phone: {error}");
+    }
+    open_accessory(&NusbBus, phone, &AccessoryIdentity::default(), USB_TIMEOUT)
+        .map_err(|e| e.to_string())
+}
+
+/// Returns whether `phone`, or a phone already in accessory mode, is on USB.
+/// Sends nothing to it. A failure to list the devices counts as no.
+///
+/// Satisfies: F-07, F-13
+fn on_the_bus(phone: UsbId) -> bool {
+    NusbBus.devices().is_ok_and(|devices| {
+        devices
+            .into_iter()
+            .any(|id| id == phone || is_accessory(id))
+    })
+}
+
 #[cfg(feature = "wireless")]
 use crate::wireless::start as open_wireless;
 
@@ -657,7 +784,7 @@ mod tests {
     //! Tests of the application against the fake phone, with a stand-in for
     //! the window; no device, network or display.
 
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::collections::VecDeque;
     use std::rc::Rc;
 
@@ -1118,6 +1245,103 @@ mod tests {
                 Signal::Lost,
                 Signal::Lost
             ]
+        );
+    }
+
+    /// Returns a wireless application with a stand-in cable, its switch, what
+    /// the Bluetooth thread is told and a waiting Wi-Fi phone.
+    fn wireless_app() -> (
+        App,
+        Rc<Cell<bool>>,
+        std::sync::mpsc::Receiver<Signal>,
+        std::net::TcpStream,
+    ) {
+        let certified = generate_simple_self_signed(vec!["test".into()]).expect("certificate");
+        let tls = TlsClient::new(
+            certified.cert.pem().as_bytes(),
+            certified.signing_key.serialize_pem().as_bytes(),
+        )
+        .expect("credentials");
+        let listener = aa_adapter_tcp::listen(([127, 0, 0, 1], 0).into()).expect("listens");
+        let address = listener.local_addr().expect("bound");
+        let (signals, received) = std::sync::mpsc::channel();
+        let (_failed, failure) = std::sync::mpsc::channel();
+        let mut app = App::new(tls, Link::Wireless(address), None);
+        app.wireless = Some(WirelessLink {
+            listener,
+            signals,
+            failure,
+        });
+        let plugged = Rc::new(Cell::new(false));
+        let seen = Rc::clone(&plugged);
+        app.cable = Some(Cable::new(Box::new(move || seen.get())));
+        let phone = std::net::TcpStream::connect(address).expect("connects");
+        (app, plugged, received, phone)
+    }
+
+    /// Returns whether `engine` has ended its session.
+    fn ended(engine: &mut Engine) -> bool {
+        std::iter::from_fn(|| engine.poll_event()).any(|event| matches!(event, Event::Closed(_)))
+    }
+
+    /// Plugging the phone in ends the wireless session and shuts wireless out.
+    ///
+    /// Test case: TC-351
+    /// Verifies: F-07, F-13
+    #[test]
+    fn a_cable_ends_a_wireless_session() {
+        let (mut app, plugged, received, _phone) = wireless_app();
+        app.connect(Attempt::Fresh).expect("accepts over Wi-Fi");
+        let now = Instant::now();
+        let mut engine = app.engine(now).expect("engine");
+        app.drive(&mut engine, now);
+        assert!(!ended(&mut engine));
+        plugged.set(true);
+        app.drive(&mut engine, now + USB_CHECK / 2);
+        assert!(!ended(&mut engine));
+        app.drive(&mut engine, now + USB_CHECK);
+        assert!(ended(&mut engine));
+        assert_eq!(
+            received.try_iter().collect::<Vec<_>>(),
+            [Signal::Connected, Signal::Usb(true)]
+        );
+    }
+
+    /// Test case: TC-352
+    /// Verifies: F-07, F-13
+    #[test]
+    fn a_usb_session_is_not_ended_by_the_check() {
+        let (mut app, plugged, received, _phone) = wireless_app();
+        plugged.set(true);
+        app.usb_session = true;
+        let now = Instant::now();
+        let mut engine = app.engine(now).expect("engine");
+        app.drive(&mut engine, now);
+        assert!(!ended(&mut engine));
+        assert_eq!(received.try_iter().count(), 0);
+    }
+
+    /// A connection made while USB had the phone is old news afterwards.
+    ///
+    /// Test case: TC-357
+    /// Verifies: F-07, F-13
+    #[test]
+    fn a_connection_left_from_before_the_cable_is_dropped() {
+        let (mut app, plugged, received, _phone) = wireless_app();
+        let now = Instant::now();
+        plugged.set(true);
+        assert!(app.use_usb(now));
+        plugged.set(false);
+        assert!(app.use_usb(now));
+        assert!(!app.use_usb(now + Duration::from_secs(10)));
+        let listener = &app.wireless.as_ref().expect("wireless").listener;
+        assert!(matches!(
+            listener.accept(Duration::from_millis(100)),
+            Err(TransportError::Timeout)
+        ));
+        assert_eq!(
+            received.try_iter().collect::<Vec<_>>(),
+            [Signal::Usb(true), Signal::Usb(false), Signal::Unplugged]
         );
     }
 }

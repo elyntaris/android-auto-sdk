@@ -6,8 +6,8 @@
 //! Does not own: USB access (see `aa-adapter-usb`) or the session (see
 //! `aa-runtime`).
 //!
-//! Dependencies: `aa-adapter-usb`, the `session` module and, with the
-//! `wireless` feature, the `wireless` module over `aa-adapter-bluez`.
+//! Dependencies: `aa-adapter-usb`, the `session` and `cable` modules and, with
+//! the `wireless` feature, the `wireless` module over `aa-adapter-bluez`.
 //!
 //! Constraints: sends USB requests only to the device given on the command
 //! line, or to a phone that is already in accessory mode.
@@ -33,6 +33,7 @@ macro_rules! complain {
     }};
 }
 
+mod cable;
 mod session;
 mod sound;
 #[cfg(feature = "wireless")]
@@ -52,7 +53,7 @@ use session::{Link, Pipelines, Settings, USB_TIMEOUT, Wireless, run_command};
 const USAGE: &str = "usage: aa-example probe --device vvvv:pppp
        aa-example run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port |
                   --wireless ip:port --wifi-ssid <name> --wifi-password-file <file>
-                  --wifi-bssid <address> [--phone <address>])
+                  --wifi-bssid <address> [--phone <address>] [--device vvvv:pppp])
                   [--sink <element> | --video <pipeline>]
                   [--audio-out <pipeline>] [--audio-in <pipeline>]";
 /// Longest name of a Wi-Fi network, in bytes: the SSID limit of IEEE 802.11.
@@ -125,7 +126,7 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
             target,
             rest @ ..,
         ] if command == "run" && cert == "--cert" && key == "--key" => {
-            let (pipelines, network) = parse_options(rest).ok_or_else(usage)?;
+            let (pipelines, mut network) = parse_options(rest).ok_or_else(usage)?;
             let link = match link.as_str() {
                 "--device" => Link::Usb(id(target)?),
                 "--tcp" => Link::Tcp(target.parse().map_err(|_| usage())?),
@@ -138,6 +139,11 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
                         .ok_or_else(usage)?,
                 ),
                 _ => return Err(usage()),
+            };
+            // Only a wireless run takes a phone over USB as well.
+            let usb = match network.device.take() {
+                Some(_) if !matches!(link, Link::Wireless(_)) => return Err(usage()),
+                device => device.as_deref().map(id).transpose()?,
             };
             let wireless = if matches!(link, Link::Wireless(_)) {
                 Some(Box::new(network.complete().ok_or_else(usage)?))
@@ -152,13 +158,15 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
                 link,
                 pipelines,
                 wireless,
+                usb,
             }))
         }
         _ => Err(usage()),
     }
 }
 
-/// The `--wifi-*` and `--phone` options, as far as they were given.
+/// The `--wifi-*`, `--phone` and `--device` options of a wireless run, as far
+/// as they were given.
 ///
 /// Satisfies: F-13, DS-12
 #[derive(Default, PartialEq)]
@@ -171,6 +179,8 @@ struct Network {
     bssid: Option<String>,
     /// `--phone`.
     phone: Option<String>,
+    /// `--device`, for a phone over USB as well.
+    device: Option<String>,
 }
 
 impl Network {
@@ -210,6 +220,7 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
             "--wifi-password-file" => &mut network.password_file,
             "--wifi-bssid" => &mut network.bssid,
             "--phone" => &mut network.phone,
+            "--device" => &mut network.device,
             _ => return None,
         };
         if slot.replace(value.clone()).is_some() {
@@ -270,6 +281,7 @@ mod tests {
                 link,
                 pipelines: Pipelines::default(),
                 wireless: None,
+                usb: None,
             }))
         };
         assert_eq!(
@@ -381,6 +393,31 @@ mod tests {
             format!("run --cert c.pem --key k.pem --tcp 127.0.0.1:1 {wifi}"),
             format!("run --cert c.pem --key k.pem --wireless 0.0.0.0:5288 {wifi}"),
             format!("run --cert c.pem --key k.pem --wireless 10.42.0.1:0 {wifi}"),
+        ] {
+            assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
+        }
+    }
+
+    /// A wireless run can also take the phone over USB; `--device` means
+    /// nothing among the options of another run.
+    ///
+    /// Test case: TC-344
+    /// Verifies: F-07, F-13
+    #[test]
+    fn a_wireless_run_takes_a_usb_phone_too() {
+        let base = "run --cert c.pem --key k.pem --wireless 10.42.0.1:5288";
+        let wifi = "--wifi-ssid net --wifi-password-file p --wifi-bssid AA:BB:CC:DD:EE:FF";
+        let parsed = parse(&format!("{base} {wifi} --device 04e8:6860"));
+        let Ok(Request::Run(settings)) = &parsed else {
+            panic!("{parsed:?}");
+        };
+        assert!(matches!(settings.link, Link::Wireless(_)));
+        assert_eq!(settings.usb, "04e8:6860".parse().ok());
+        for bad in [
+            format!("{base} {wifi} --device 04e8:6860 --device 04e8:6860"),
+            format!("{base} {wifi} --device phone"),
+            "run --cert c.pem --key k.pem --tcp 127.0.0.1:1 --device 04e8:6860".to_owned(),
+            "run --cert c.pem --key k.pem --device 04e8:6860 --device 04e8:6860".to_owned(),
         ] {
             assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
         }

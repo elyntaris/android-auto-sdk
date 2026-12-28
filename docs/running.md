@@ -129,6 +129,14 @@ The application does not check the certificate of the phone. See [Architecture: 
 
 Wi-Fi and Bluetooth **must** be configured first. Follow [Wireless setup](wireless-setup.md), which has the command, the lines that the application prints and the errors.
 
+To take the phone over USB as well, add `--device vvvv:pppp` to that command, with the phone's ID as in [Run with a phone](#run-with-a-phone). USB setup must be done too, see [USB setup](usb-setup.md).
+
+- While the phone is on USB, the session runs over USB and wireless Android Auto is refused. Bluetooth stays connected for calls.
+- Plugging the phone in ends a wireless session, and a USB session follows.
+- After the cable is out, wireless is offered again within about 10 s. A USB attempt that is running has to end first.
+- After 3 attempts over USB with no session started, or 60 s after the first of them, wireless is offered again, and USB is tried again only after the cable is out for 5 s or more.
+- An error that ends the program, such as a rejected certificate or a Bluetooth failure, ends a USB session too.
+
 ## Hands-free calls
 
 Phone calls work while a session runs, over USB or Wi-Fi. The computer's Bluetooth hands-free service carries the call, not the application.
@@ -280,6 +288,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 8. Whether spoken guidance and system sounds are heard in full. Music was lowered under navigation prompts with a phone ([TC-909](verification.md#tc-909), [TC-913](verification.md#tc-913)). No confirmed source gives the byte order of the samples; music was heard with little-endian ([TC-908](verification.md#tc-908)). Listen with a phone.
 9. Whether the pipelines of `--video`, `--audio-out` and `--audio-in` work with other devices. A hardware `--video` pipeline has run on a Raspberry Pi 4B ([TC-911](verification.md#tc-911), [TC-912](verification.md#tc-912)). Video started with a phone on x86_64 when `--video` used `glimagesink` and the audio options named `pulsesink` and `pulsesrc`; no sound or recording was checked. Try each with its device.
 10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
+11. Switching between USB and Wi-Fi in one run was tested only with stand-ins. Not known: how a phone reacts when it is plugged in during a wireless session, whether it returns over Wi-Fi after the cable is out, and whether a call goes on across a switch. Try each with a phone.
 
 ## Related documents
 

@@ -105,6 +105,8 @@ struct Policy {
     hold: Option<Hold>,
     /// Whether a TCP session runs.
     session: bool,
+    /// Whether the phone is taken over USB.
+    usb: bool,
     /// When the pause before the next call started.
     last_call: Option<Instant>,
 }
@@ -161,7 +163,7 @@ impl Policy {
         let due = self
             .last_call
             .is_none_or(|last| now.saturating_duration_since(last) >= CALL_INTERVAL);
-        let call = due && !exchanging && !self.session && self.hold.is_none();
+        let call = due && !exchanging && !self.session && self.may_accept();
         if call {
             self.last_call = Some(now);
         }
@@ -172,7 +174,26 @@ impl Policy {
     ///
     /// Satisfies: F-13, DS-12
     fn may_accept(&self) -> bool {
-        self.hold.is_none()
+        self.hold.is_none() && !self.usb
+    }
+
+    /// The phone is taken over USB, or no longer, and then can be called at
+    /// once.
+    ///
+    /// Satisfies: F-07, F-13
+    fn usb(&mut self, in_use: bool) {
+        if self.usb && !in_use {
+            self.last_call = None;
+        }
+        self.usb = in_use;
+    }
+
+    /// The phone was unplugged, which ends a hold.
+    ///
+    /// Satisfies: F-07, F-13
+    fn unplugged(&mut self) {
+        self.hold = None;
+        self.last_call = None;
     }
 }
 
@@ -281,6 +302,14 @@ impl<R: Radio> Worker<R> {
                     self.policy.phone_said_goodbye(reason);
                     self.end_exchange(now);
                 }
+                Signal::Usb(in_use) => {
+                    // First, so that unplugging clears the pause this starts.
+                    if in_use {
+                        self.end_exchange(now);
+                    }
+                    self.policy.usb(in_use);
+                }
+                Signal::Unplugged => self.policy.unplugged(),
             }
         }
     }
@@ -755,5 +784,87 @@ mod tests {
         assert_eq!(radio.0.lock().expect("state").calls, 0);
         worker.step(now + CALL_INTERVAL).expect("radio works");
         assert_eq!(radio.0.lock().expect("state").calls, 1);
+    }
+
+    /// While the phone is on USB, wireless is refused.
+    ///
+    /// Test case: TC-345
+    /// Verifies: F-07, F-13
+    #[test]
+    fn a_phone_on_usb_is_neither_answered_nor_called() {
+        let radio = FakeRadio::default();
+        let (mut worker, signals) = worker(&radio, Some(PHONE));
+        let now = Instant::now();
+        let (open, phone) = link();
+        radio.0.lock().expect("state").links.push_back(open);
+        worker.step(now).expect("radio works");
+        signals.send(Signal::Usb(true)).expect("worker listens");
+        worker.step(now).expect("radio works");
+        assert!(closed(&phone));
+        let (next, phone) = link();
+        radio.0.lock().expect("state").links.push_back(next);
+        worker.step(now + CALL_INTERVAL * 2).expect("radio works");
+        assert!(closed(&phone));
+        assert_eq!(radio.0.lock().expect("state").calls, 0);
+    }
+
+    /// Test case: TC-346
+    /// Verifies: F-07, F-13
+    #[test]
+    fn unplugging_brings_wireless_back_at_once() {
+        let radio = FakeRadio::default();
+        let (mut worker, signals) = worker(&radio, Some(PHONE));
+        let now = Instant::now();
+        worker.step(now).expect("radio works");
+        signals.send(Signal::Usb(true)).expect("worker listens");
+        worker.step(now).expect("radio works");
+        signals.send(Signal::Usb(false)).expect("worker listens");
+        worker.step(now).expect("radio works");
+        assert_eq!(radio.0.lock().expect("state").calls, 2);
+        let (back, phone) = link();
+        radio.0.lock().expect("state").links.push_back(back);
+        worker.step(now).expect("radio works");
+        assert!(!closed(&phone));
+    }
+
+    /// Ending Android Auto over USB must not leave wireless blocked after the
+    /// cable is out.
+    ///
+    /// Test case: TC-347
+    /// Verifies: F-07, F-13
+    #[test]
+    fn unplugging_ends_a_goodbye_hold() {
+        let radio = FakeRadio::default();
+        let (mut worker, signals) = worker(&radio, None);
+        let now = Instant::now();
+        for signal in [
+            Signal::Usb(true),
+            Signal::Goodbye(1),
+            Signal::Usb(false),
+            Signal::Unplugged,
+        ] {
+            signals.send(signal).expect("worker listens");
+        }
+        let (back, phone) = link();
+        radio.0.lock().expect("state").links.push_back(back);
+        worker.step(now).expect("radio works");
+        assert!(!closed(&phone));
+    }
+
+    /// USB being given up with the cable in must not undo the user's choice.
+    ///
+    /// Test case: TC-356
+    /// Verifies: F-13
+    #[test]
+    fn giving_usb_up_keeps_a_goodbye_hold() {
+        let radio = FakeRadio::default();
+        let (mut worker, signals) = worker(&radio, None);
+        for signal in [Signal::Usb(true), Signal::Goodbye(1), Signal::Usb(false)] {
+            signals.send(signal).expect("worker listens");
+        }
+        let (back, phone) = link();
+        radio.0.lock().expect("state").links.push_back(back);
+        worker.step(Instant::now()).expect("radio works");
+        assert!(closed(&phone));
     }
 }

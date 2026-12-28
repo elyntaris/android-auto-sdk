@@ -190,6 +190,7 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`part.rs`](../crates/aa-adapter-gstreamer/src/part.rs) | Builds the replaceable part of a pipeline |
 | `aa-example` | [`main.rs`](../crates/aa-example/src/main.rs) | Command line |
 | | [`session.rs`](../crates/aa-example/src/session.rs) | The host of the runner |
+| | [`cable.rs`](../crates/aa-example/src/cable.rs) | When USB has the phone in a wireless run |
 | | [`sound.rs`](../crates/aa-example/src/sound.rs) | Three speaker streams; lowers media while the phone speaks |
 | | [`wireless.rs`](../crates/aa-example/src/wireless.rs) | Bluetooth side of a wireless run |
 | `aa-fake-phone` | [`lib.rs`](../crates/aa-fake-phone/src/lib.rs), [`projection.rs`](../crates/aa-fake-phone/src/projection.rs) | Scripted phone for tests |
@@ -718,6 +719,8 @@ Rules:
 
 `App` is the `Host` of the example. It owns the window, the speakers and the microphone.
 
+A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. USB gets it while the phone, or any phone in accessory mode, is listed on the bus. A wireless session looks every **1 s** and says goodbye when the phone appears. The Bluetooth thread is told, and neither answers nor calls the phone while USB has it. The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count. After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged; an attempt while the phone is off the bus does not count. TCP connections that waited while USB had the phone are closed. These times and counts are choices of this project.
+
 ```mermaid
 classDiagram
     direction LR
@@ -733,6 +736,7 @@ classDiagram
     }
     Host <|.. App
     App *-- TlsClient
+    App o-- Cable : USB
     App o-- Screen : window
     App o-- Sound : speakers
     App o-- AudioInput : microphone
@@ -812,7 +816,7 @@ Error handling:
 - Another error of the video, or a backlog of video, must end only the session, so that the next one starts a new stream.
 - Sessions that keep failing this way must end the program, with the reason.
 
-In a wireless run, built with the `wireless` feature, `run_command` also listens on the given address, offers the Bluetooth profile and starts a thread for it. `connect` then waits for the phone over TCP.
+In a wireless run, built with the `wireless` feature, `run_command` also listens on the given address, offers the Bluetooth profile and starts a thread for it. `connect` then waits for the phone over TCP, unless USB has the phone.
 
 ```mermaid
 flowchart LR
@@ -822,11 +826,11 @@ flowchart LR
     Window["App::report"] -->|"lost, goodbye"| Thread
 ```
 
-The thread answers each phone that opens the link, and calls the phone named with `--phone` while no link and no session exist, **15 s** after the last call returned or the last exchange ended.
+The thread answers each phone that opens the link, and calls the phone named with `--phone` while no link and no session exist and USB does not have the phone, **15 s** after the last call returned or the last exchange ended.
 
 - A lost or ended session **must** close the Bluetooth link.
 - A link that the phone opens again during a session **must** stay open: no second TCP connection follows.
-- After a goodbye with reason **1** (the user's choice), the phone **must** be neither called nor answered until it has disconnected and connected again, or the program is restarted.
+- After a goodbye with reason **1** (the user's choice), the phone **must** be neither called nor answered until it has disconnected and connected again, or the program is restarted, or, with `--device`, the phone has been plugged in and unplugged.
 - The password **must** come from a file and hold **8 to 63 bytes**; neither it nor the phone's address **must** be printed.
 - If Bluetooth fails during a run, the program **must** end and say why.
 
