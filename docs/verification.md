@@ -141,6 +141,8 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-949"></a>TC-949 | With music playing and a route started on a phone over USB, run the application. It prints the player, the track, that navigation started, the turn and the distances. | F-17 | pass |
 | <a id="tc-950"></a>TC-950 | With a session over USB, let the phone ring. The application prints the incoming call, and that none is left when it ends. | F-17 | pass |
 | <a id="tc-951"></a>TC-951 | With a phone over USB, run the application with `--screen 480x800`, then with `--screen 1280x480 --resolution 1280x720`. The phone's picture has each shape without black bars of its own, and a click near the right and bottom edges acts where it is made. | F-08, F-09 | pass |
+| <a id="tc-952"></a>TC-952 | With a phone over USB on x86_64, run the service and open its demo page: video and touch work, music goes on after the page closes, a reload shows the video again, and `systemctl --user stop` ends the service. | F-19 | not run |
+| <a id="tc-953"></a>TC-953 | The same on a Raspberry Pi 4B, with a moving map and two fingers. | F-19 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -406,6 +408,10 @@ TC-951 trial of the video. A Samsung phone with USB ID `04e8:6860` and an x86_64
 | `1280x480` | 800x480 | 10 to 790 | 98 to 381 | rows 90 to 389 |
 
 TC-951 record. The same phone and computer, on 2026-12-29, `aa-example run` built from the uncommitted change, watched and clicked with a mouse by the developer. With `--screen 480x800` the picture looked right and clicks near the edges worked. The window also showed a black bar on the left and on the right, which did not react: the monitor is 1080 pixels high, and the window of 720x1200 did not fit. With `--screen 1280x480` at the default size, icons on the phone's task bar overlapped. With `--resolution 1280x720` added, they did not, and clicks near the edges worked.
+
+TC-953 record. A Samsung phone with USB ID `04e8:6860` over USB and a Raspberry Pi 4B with Debian 13 and Chromium 156, on 2026-12-29, `aa-example` built with `gstreamer` from commit `8246b2e`. The developer used the demo page: picture, taps, scrolling, two-finger zoom, a moving map, hiding and showing the video, reloading, music after closing the browser, and leaving and returning to Android Auto on the phone, all passed. The service was then run from the unit [`android-auto.service`](android-auto.service) with the paths of the checkout: a session with music was up, `systemctl --user stop` closed it with a goodbye, and the program ended with exit status `0`.
+
+Firefox trial. The same phone and Raspberry Pi 4B, on 2026-12-29, `aa-example` built from commit `c5e616c`, the demo page in Firefox ESR 153. The developer reported that it works; the video showed in the page. No list of steps was checked.
 
 ## Milestone status
 

@@ -113,7 +113,7 @@ classDiagram
     Tls <|.. Connection
     App *-- TlsClient
     TlsClient ..> Connection : creates
-    App o-- Screen : window
+    App o-- Screen : window or UI service
     App o-- Sound
     Sound *-- AudioOutput : speakers
     App o-- AudioInput : microphone
@@ -184,6 +184,10 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | `aa-adapter-tcp` | [`lib.rs`](../crates/aa-adapter-tcp/src/lib.rs) | Byte stream over a socket |
 | `aa-adapter-bluez` | [`profile.rs`](../crates/aa-adapter-bluez/src/profile.rs) | Android Auto profile in the Linux Bluetooth service (BlueZ) |
 | | [`link.rs`](../crates/aa-adapter-bluez/src/link.rs) | Byte stream over the Bluetooth socket |
+| `aa-adapter-websocket` | [`protocol.rs`](../crates/aa-adapter-websocket/src/protocol.rs) | Messages between the head unit and the other application |
+| | [`server.rs`](../crates/aa-adapter-websocket/src/server.rs) | Loopback server that admits one client |
+| | [`android-auto.js`](../crates/aa-adapter-websocket/web/android-auto.js) | Web component: video, touch, keys and news |
+| | [`demo.html`](../crates/aa-adapter-websocket/web/demo.html) | Demo page of the component |
 | `aa-adapter-gstreamer` | [`display.rs`](../crates/aa-adapter-gstreamer/src/display.rs) | Video window and its events |
 | | [`tracker.rs`](../crates/aa-adapter-gstreamer/src/tracker.rs) | Pointer events to touch samples |
 | | [`keys.rs`](../crates/aa-adapter-gstreamer/src/keys.rs) | Window keys to head unit keys |
@@ -195,6 +199,7 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`news.rs`](../crates/aa-example/src/news.rs) | The lines about the player, the route and the calls |
 | | [`sound.rs`](../crates/aa-example/src/sound.rs) | Three speaker streams; lowers media while the phone speaks |
 | | [`wireless.rs`](../crates/aa-example/src/wireless.rs) | Bluetooth side of a wireless run |
+| | [`pages.rs`](../crates/aa-example/src/pages.rs) | The UI service as the screen; who has the video |
 | `aa-fake-phone` | [`lib.rs`](../crates/aa-fake-phone/src/lib.rs), [`projection.rs`](../crates/aa-fake-phone/src/projection.rs) | Scripted phone for tests |
 | | [`verifier.rs`](../crates/aa-fake-phone/src/verifier.rs), [`main.rs`](../crates/aa-fake-phone/src/main.rs) | Checks the head unit certificate; command line |
 
@@ -746,7 +751,7 @@ Rules:
 
 ## Example application
 
-`App` is the `Host` of the example. It owns the window, the speakers and the microphone.
+`App` is the `Host` of the example. It owns the screen, the speakers and the microphone. The screen is the window or, with `--web`, the UI service.
 
 A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. USB gets it while the phone, or any phone in accessory mode, is listed on the bus. A wireless session looks every **1 s** and says goodbye when the phone appears. The Bluetooth thread is told, and neither answers nor calls the phone while USB has it. The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count. After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged; an attempt while the phone is off the bus does not count. TCP connections that waited while USB had the phone are closed. As a workaround ([#92](https://github.com/honghai25985/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--phone` phone once, then calls it: calling a phone that was still connected did not start Android Auto. These times and counts are choices of this project.
 
@@ -766,7 +771,7 @@ classDiagram
     Host <|.. App
     App *-- TlsClient
     App o-- Cable : USB
-    App o-- Screen : window
+    App o-- Screen : window or UI service
     App o-- Sound : speakers
     App o-- AudioInput : microphone
     Sound *-- "3" AudioOutput
@@ -775,7 +780,7 @@ classDiagram
     KeySource <|-- Screen
 ```
 
-Start-up reads the credentials, opens the window and speakers, prepares the microphone and hands `App` to the runner. A missing speaker or microphone does not stop the program.
+Start-up reads the credentials, opens the screen and speakers, prepares the microphone and hands `App` to the runner. A missing speaker or microphone does not stop the program.
 
 ```mermaid
 sequenceDiagram
@@ -786,14 +791,14 @@ sequenceDiagram
     participant R as run
     M->>C: run_command(settings)
     C->>T: new(certificate, key)
-    C->>C: open_screen(pipelines)
+    C->>C: open_shown(pipelines)
     C->>A: new(tls, link, screen)
     C->>C: open_sound and open_microphone
-    C->>C: read_input (empty line stops, words move the audio focus)
+    C->>C: stop_on_signals and read_input (a signal or an empty line stops, words move the audio focus)
     C->>R: run(app, options, stop)
 ```
 
-For each session, `engine` lists the services. It offers them only when there is a window. During the session, the runner calls `drive` and `report`.
+For each session, `engine` lists the services. It offers them only when there is a screen. During the session, the runner calls `drive` and `report`.
 
 ```mermaid
 sequenceDiagram
@@ -807,11 +812,16 @@ sequenceDiagram
     A->>S: check()
     A->>I: poll()
     A->>E: send_microphone(samples)
+    A->>S: poll_focus()
+    A->>E: take_audio_focus(how) or return_audio_focus()
+    A->>S: video_wanted()
+    A->>E: set_video_focus(projected)
     A->>S: poll_touch()
     A->>E: send_touch(sample)
     A->>S: poll_key()
     A->>E: send_key(key, down) or send_rotary(steps)
     R->>A: report(Event)
+    A->>S: publish(event)
     alt video event
         A->>S: restart() or push(data)
     else audio event
@@ -820,6 +830,8 @@ sequenceDiagram
         A->>I: start() or stop()
     end
 ```
+
+Only the UI service acts on `publish`, `video_wanted` and the screen's `poll_focus`. It takes the video from the phone while its client shows none, and for a moment when a client asks for it, so that the phone starts the video anew. A lost link ends a session without an event, so `App` publishes `Closed` then.
 
 If the video falls behind (`VideoError::Full` or `Stream`), `drive` shuts the session down. After **three such sessions** in a row, `App` ends the program.
 

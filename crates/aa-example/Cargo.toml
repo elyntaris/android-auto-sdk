@@ -3,7 +3,7 @@
 #              example.
 # Does not own: USB, TCP or Bluetooth access, which the adapters implement, or the session,
 #              which aa-runtime runs.
-# Dependencies: the SDK crates; aa-fake-phone and rcgen for tests; GStreamer
+# Dependencies: the SDK crates; signal-hook; aa-fake-phone and rcgen for tests; GStreamer
 #              with the `gstreamer` feature; aa-adapter-bluez with `wireless`.
 # Consumer:    cargo.
 # Constraints: an application, not a library; nothing depends on it.
@@ -27,10 +27,13 @@ aa-adapter-bluez = { path = "../aa-adapter-bluez", optional = true }
 aa-adapter-gstreamer = { path = "../aa-adapter-gstreamer" }
 aa-adapter-tcp = { path = "../aa-adapter-tcp" }
 aa-adapter-usb = { path = "../aa-adapter-usb" }
+aa-adapter-websocket = { path = "../aa-adapter-websocket" }
 aa-core = { path = "../aa-core" }
 aa-platform = { path = "../aa-platform" }
 aa-runtime = { path = "../aa-runtime" }
 aa-tls = { path = "../aa-tls" }
+# Sets a flag on a signal, without unsafe code here. License: MIT OR Apache-2.0.
+signal-hook = "0.4"
 
 [dev-dependencies]
 aa-fake-phone = { path = "../aa-fake-phone" }

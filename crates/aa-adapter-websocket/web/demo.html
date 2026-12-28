@@ -1,0 +1,44 @@
+<!doctype html>
+<!--
+  Purpose:          demo page of the Android Auto web component.
+  Responsibilities: shows the head unit, the news and a few controls.
+  Does not own:     the connection and the video (see android-auto.js).
+  Dependencies:     android-auto.js, served next to it.
+  Constraints:      the token is taken from the address after "#", which a
+                    browser does not send to the server.
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Android Auto demo</title>
+<style>
+  body { font: 16px sans-serif; margin: 16px; }
+  #screen { width: 100%; height: 75vh; background: #000; }
+</style>
+<p>
+  <button id="show">Show video</button>
+  <button id="hide">Hide video</button>
+  <span id="state"></span>
+</p>
+<div id="screen"></div>
+<pre id="news"></pre>
+<script type="module">
+  import { connectAndroidAuto } from './android-auto.js';
+
+  // Read at each attempt: after a restart of the service, put the new token
+  // after "#"; the page need not be loaded again.
+  const token = () => location.hash.slice(1);
+  const aa = connectAndroidAuto(document.getElementById('screen'), {
+    url: 'ws://' + location.host,
+    token,
+  });
+  const latest = {};
+  aa.on('state', state => { document.getElementById('state').textContent = state; });
+  for (const kind of ['playback', 'track', 'navigation', 'turn', 'guidance', 'calls']) {
+    aa.on(kind, news => {
+      latest[kind] = news;
+      document.getElementById('news').textContent = JSON.stringify(latest, null, 1);
+    });
+  }
+  document.getElementById('show').onclick = () => aa.show(true);
+  document.getElementById('hide').onclick = () => aa.show(false);
+</script>

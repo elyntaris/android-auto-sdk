@@ -6,8 +6,9 @@
 //! Does not own: USB access (see `aa-adapter-usb`) or the session (see
 //! `aa-runtime`).
 //!
-//! Dependencies: `aa-adapter-usb`, the `session` and `cable` modules and, with
-//! the `wireless` feature, the `wireless` module over `aa-adapter-bluez`.
+//! Dependencies: `aa-adapter-usb`, the `session`, `cable` and `pages` modules
+//! and, with the `wireless` feature, the `wireless` module over
+//! `aa-adapter-bluez`.
 //!
 //! Constraints: sends USB requests only to the device given on the command
 //! line, or to a phone that is already in accessory mode.
@@ -35,6 +36,7 @@ macro_rules! complain {
 
 mod cable;
 mod news;
+mod pages;
 mod session;
 mod sound;
 #[cfg(feature = "wireless")]
@@ -58,7 +60,8 @@ const USAGE: &str = "usage: aa-example probe --device vvvv:pppp
                   --wifi-bssid <address> [--phone <address>] [--device vvvv:pppp])
                   [--resolution 800x480|1280x720|1920x1080|720x1280|1080x1920]
                   [--screen <width>x<height>]
-                  [--sink <element> | --video <pipeline>]
+                  [--sink <element> | --video <pipeline> |
+                   --web <port> --web-token-file <file>]
                   [--audio-out <pipeline>] [--audio-in <pipeline>]";
 /// Longest name of a Wi-Fi network, in bytes: the SSID limit of IEEE 802.11.
 const MAX_SSID_BYTES: usize = 32;
@@ -235,7 +238,8 @@ fn screen(text: &str) -> Option<(u16, u16)> {
 
 /// Returns what the options at the end of `run` name, or `None` if an option
 /// is unknown, repeated or has no value, names a size that is not supported, or
-/// if both `--sink` and `--video` are given.
+/// if two of `--sink`, `--video` and `--web` are given, or one of `--web` and
+/// `--web-token-file` without the other.
 fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
     let mut pipelines = Pipelines::default();
     let mut network = Network::default();
@@ -252,6 +256,11 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
                 pipelines.screen = Some(screen(value)?);
                 continue;
             }
+            "--web" if pipelines.web.is_none() => {
+                pipelines.web = Some(value.parse().ok().filter(|port| *port != 0)?);
+                continue;
+            }
+            "--web-token-file" => &mut pipelines.web_token_file,
             "--sink" => &mut pipelines.sink,
             "--video" => &mut pipelines.video,
             "--audio-out" => &mut pipelines.audio_out,
@@ -267,8 +276,14 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
             return None;
         }
     }
-    let two_windows = pipelines.sink.is_some() && pipelines.video.is_some();
-    (!two_windows).then_some((pipelines, network))
+    let shown = [
+        pipelines.sink.is_some(),
+        pipelines.video.is_some(),
+        pipelines.web.is_some(),
+    ];
+    let two_windows = shown.iter().filter(|given| **given).count() > 1;
+    let half_a_service = pipelines.web.is_some() != pipelines.web_token_file.is_some();
+    (!two_windows && !half_a_service).then_some((pipelines, network))
 }
 
 /// Opens `phone` as an accessory, closes it again and returns the ID it has in
@@ -384,6 +399,8 @@ mod tests {
             video: Some("c ! d".to_owned()),
             resolution: None,
             screen: None,
+            web: None,
+            web_token_file: None,
             audio_out: Some("e".to_owned()),
             audio_in: Some("a ! b".to_owned()),
         };
@@ -510,6 +527,33 @@ mod tests {
             "480x800 --screen 480x800",
         ] {
             assert!(parse(&format!("{run} --screen {bad}")).is_err(), "{bad:?}");
+        }
+    }
+
+    /// The UI service takes a port and a token file, both or neither, and
+    /// stands in for the window.
+    ///
+    /// Test case: TC-406
+    /// Verifies: F-19
+    #[test]
+    fn the_ui_service_is_taken_from_the_command_line() {
+        let run = "run --cert c.pem --key k.pem --tcp 127.0.0.1:1";
+        let parsed = parse(&format!("{run} --web 8765 --web-token-file t"));
+        assert!(
+            matches!(&parsed, Ok(Request::Run(s)) if s.pipelines.web == Some(8765)
+                && s.pipelines.web_token_file.as_deref() == Some("t")),
+            "{parsed:?}"
+        );
+        for bad in [
+            "--web 8765",
+            "--web-token-file t",
+            "--web 0 --web-token-file t",
+            "--web 70000 --web-token-file t",
+            "--web 1 --web-token-file t --sink fakesink",
+            "--web 1 --web-token-file t --video fakesink",
+            "--web 1 --web 2 --web-token-file t",
+        ] {
+            assert!(parse(&format!("{run} {bad}")).is_err(), "{bad:?}");
         }
     }
 }

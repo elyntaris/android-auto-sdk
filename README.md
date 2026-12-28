@@ -68,6 +68,7 @@ Protocol details are also taken from open-android-auto by its contributors (http
 - [Process](docs/process.md): quality gates and traceability.
 - [Verification](docs/verification.md)
 - [Running the example application](docs/running.md): the `run` command and the fake phone
+- [UI service](docs/ui-service.md): show Android Auto in a web page or another application
 - [USB setup](docs/usb-setup.md): USB access rights and the accessory mode check on Linux
 - [Wireless setup](docs/wireless-setup.md): Wi-Fi access point, firewall and Bluetooth pairing for a wireless run
 - [Traceability](docs/traceability.md): generated matrix of requirements, design, code and tests
