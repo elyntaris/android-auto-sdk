@@ -156,15 +156,14 @@ USB bulk and TCP must use one transport interface that handles partial transfers
 flowchart LR
     Runner[aa-runtime] --> Transport["Transport interface"]
     Transport --> Usb["USB bulk"]
-    Transport --> Tcp["TCP client"]
+    Transport --> Tcp["TCP"]
     Usb --> Phone[Phone]
     Tcp --> Dev["Head unit server on the phone"]
     Tcp --> Fake[aa-fake-phone]
 ```
 
-- Over TCP, the SDK must be the client.
+- Over TCP, the SDK must be the client, except in a wireless session, where it must be the server (see [DS-12](#ds-12-wireless-start-up)).
 - The fake phone and session replay must allow tests without a phone.
-- A wireless interface arrives in M6 unless a session needs it earlier.
 
 ## DS-04 AOA setup
 

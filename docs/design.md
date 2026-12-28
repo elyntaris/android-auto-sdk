@@ -952,7 +952,7 @@ Rules:
 
 ## TCP adapter and TLS
 
-`aa_adapter_tcp::connect` returns a `Transport` whose reader and writer share one socket, which sends each write at once. The fake phone is reached this way.
+`aa_adapter_tcp::connect` returns a `Transport` whose reader and writer share one socket, which sends each write at once. The fake phone is reached this way. `aa_adapter_tcp::listen` returns a `Listener`, whose `accept` gives a `Transport` of the same kind: a wireless session is one the phone connects to. It accepts any peer that reaches the address.
 
 `TlsClient` loads the certificate and key once. Each `connect` returns a fresh TLS state for one engine.
 
