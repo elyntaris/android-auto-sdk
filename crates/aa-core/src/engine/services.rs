@@ -111,6 +111,10 @@ pub(super) fn entry(service: Service) -> ServiceEntry {
 }
 
 /// Returns the descriptor of a video output of `config`.
+///
+/// The resolution numbers match open-android-auto's
+/// `oaa/video/VideoResolutionEnum.proto` at `61eab61`, which marks them
+/// unverified.
 fn video_sink(config: VideoConfig) -> MediaSink {
     let resolution = match config.resolution {
         Resolution::R800x480 => 1,

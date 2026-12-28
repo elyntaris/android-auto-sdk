@@ -57,6 +57,8 @@ GPL-3.0-or-later. See [LICENSE](LICENSE).
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+Protocol details are also taken from open-android-auto by its contributors (https://github.com/mrmees/open-android-auto), GPL-3.0.
+
 ## Related documents
 
 - [Setup guide](docs/setup.md): development image and host installation
