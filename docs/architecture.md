@@ -32,7 +32,7 @@ No official receiver specification or Google-issued credentials are available.
 
 ## Overview
 
-The SDK is a library for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's screen. An integrator must be able to supply platform adapters and get a projection session without changing the core. For success, a phone must be able to project to the example application on a Linux PC and on an embedded board that runs Linux, with no core source change between them. Ubuntu x86_64 and the Raspberry Pi 4B are the reference targets.
+The SDK is a library for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's screen. An integrator must be able to supply platform adapters and get a projection session without changing the core. For success, a phone must be able to project to the service application on a Linux PC and on an embedded board that runs Linux, with no core source change between them. Ubuntu x86_64 and the Raspberry Pi 4B are the reference targets.
 
 The phone sends video and audio. The head unit sends touch, sensor values and microphone sound.
 
@@ -61,7 +61,7 @@ Work is split into milestones. [Verification](verification.md#milestone-status) 
 | M0 | Credential check | No SDK code: run an existing open head unit with the phone | The phone projects, or the scope is reconsidered |
 | M1 | Foundation | Workspace, quality gates, transports, Android Open Accessory (AOA) setup, traceability | A phone enters accessory mode; I-01 to I-04, P-01, P-02, P-06 to P-09 and P-12 pass |
 | M2 | Session | Framing, Transport Layer Security (TLS), discovery, lifecycle, fake phone, runner | Authenticated session with a real phone; recovers after unplug |
-| M3 | First demo | Video, touch, GStreamer adapter, example application | Projection usable by touch on x86_64 |
+| M3 | First demo | Video, touch, GStreamer adapter, service application | Projection usable by touch on x86_64 |
 | M4 | Audio | Playback, microphone, focus | Navigation prompt lowers media volume; voice command works |
 | M5 | Raspberry Pi 4B | Hardware video decode, replaceable pipelines | M3 and M4 scenarios pass on the board, except the voice command, which needs a microphone; T-07 |
 | M6 | Extended | Wireless, keys, sensors, Bluetooth, Yocto layer | F-13 to F-16; I-07 |
@@ -79,7 +79,7 @@ The crates sit in rings around the protocol core. Arrows point from a crate to w
 ```mermaid
 flowchart TD
     subgraph apps["Application"]
-        App[aa-example]
+        App[aa-service]
     end
     subgraph adapters["Adapters: OS and board code"]
         Usb[aa-adapter-usb]
@@ -127,7 +127,7 @@ An integrator connects the SDK to a platform by implementing its interfaces. [De
 | `aa-tls` | Transport Layer Security (TLS) client |
 | `aa-adapter-*` | OS and board adapters |
 | `aa-fake-phone` | Phone side of a session, for tests |
-| `aa-example` | [Example application](running.md) |
+| `aa-service` | [Service application](running.md) |
 
 Rules:
 
@@ -279,7 +279,7 @@ Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 - The video decoder and sink, the audio sink and the microphone source must be replaceable.
 - A replaceable part may run any element of the multimedia framework, so its description must come from whoever runs the program, never from the phone.
 
-[GStreamer adapter](design.md#gstreamer-adapter) has the pipelines and limits, and [Example application](design.md#example-application) the error handling.
+[GStreamer adapter](design.md#gstreamer-adapter) has the pipelines and limits, and [Service application](design.md#service-application) the error handling.
 
 ## DS-12 Wireless start-up
 
@@ -324,9 +324,9 @@ An application written in another language must show Android Auto inside its own
 
 | Approach | Trade-off |
 |---|---|
-| A new program for this | Clean, but it must copy the session, USB, wireless and sound code of the example application |
-| A server inside the example application | No copy, but no other program can use the network code and the messages |
-| An adapter crate that implements the video output, touch source and key source traits | The core does not change; the example application must be able to choose it instead of the window. **Chosen** |
+| A new program for this | Clean, but it must copy the session, USB, wireless and sound code of the service application |
+| A server inside the service application | No copy, but no other program can use the network code and the messages |
+| An adapter crate that implements the video output, touch source and key source traits | The core does not change; the service application must be able to choose it instead of the window. **Chosen** |
 
 The connection must accept only clients on the same machine that present a secret. The adapter must not decode video: the client does. Sound and microphone must stay with the head unit.
 

@@ -3,7 +3,7 @@
 #              adapter that lets another application show the head unit.
 # Does not own: the video, touch and key interfaces, which aa-platform defines.
 # Dependencies: aa-core, aa-platform, serde_json and tungstenite.
-# Consumer:    cargo; aa-example.
+# Consumer:    cargo; aa-service.
 # Constraints: std::net only; no async runtime.
 # Schema:      https://doc.rust-lang.org/cargo/reference/manifest.html
 

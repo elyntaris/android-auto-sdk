@@ -15,7 +15,7 @@
 Description=Android Auto for another application to show
 
 [Service]
-ExecStart=%h/.local/bin/aa-example run \
+ExecStart=%h/.local/bin/aa-service run \
     --cert %h/.config/android-auto/cert.pem \
     --key %h/.config/android-auto/key.pem \
     --device vvvv:pppp \

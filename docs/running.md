@@ -1,6 +1,6 @@
-# Running the example application
+# Running the service application
 
-This guide explains how to hold an Android Auto projection session with the example application, against the fake phone or a real phone, how to show the video, and how to read what it prints. The application takes the role of the head unit: the car device that shows what the phone projects. The fake phone is a test program that acts as the phone. The guide is for developers and testers.
+This guide explains how to hold an Android Auto projection session with the service application, against the fake phone or a real phone, how to show the video, and how to read what it prints. The application takes the role of the head unit: the car device that shows what the phone projects. The fake phone is a test program that acts as the phone. The guide is for developers and testers.
 
 The phone and the application connect over USB (Universal Serial Bus), TCP (Transmission Control Protocol) or Wi-Fi. They secure the link with TLS (Transport Layer Security), using certificates and keys in PEM (Privacy-Enhanced Mail) text format.
 
@@ -42,7 +42,7 @@ Without a window or the [UI service](ui-service.md), the session authenticates t
 
 ## Get and build the code
 
-This downloads the source code and compiles the two programs used in this guide: the example application (`aa-example`) and the fake phone (`aa-fake-phone`). Building downloads the project's dependencies on the first run, so it needs network access and can take a few minutes.
+This downloads the source code and compiles the two programs used in this guide: the service application (`aa-service`) and the fake phone (`aa-fake-phone`). Building downloads the project's dependencies on the first run, so it needs network access and can take a few minutes.
 
 1. Clone the repository and prepare the tools, with [Install on the host](setup.md#install-on-the-host) or [Use the Docker image](setup.md#use-the-docker-image) in the setup guide. Both end with the repository as your current directory; run every other command in this guide from there.
 
@@ -60,11 +60,11 @@ This downloads the source code and compiles the two programs used in this guide:
    Finished `dev` profile [unoptimized + debuginfo] target(s) in 42.17s
    ```
 
-   The compiled programs are at `target/debug/aa-example` and `target/debug/aa-fake-phone`. The commands in this guide run them with `cargo run`, which rebuilds only what changed since the last build, so a separate build step is not needed again.
+   The compiled programs are at `target/debug/aa-service` and `target/debug/aa-fake-phone`. The commands in this guide run them with `cargo run`, which rebuilds only what changed since the last build, so a separate build step is not needed again.
 
 ## Arguments of the application
 
-`aa-example` has two commands:
+`aa-service` has two commands:
 
 | Command | What it does |
 |---|---|
@@ -133,7 +133,7 @@ This shows a whole session without a phone. It does not show that a real phone b
 3. In a second terminal, run the application:
 
    ```bash
-   cargo run -p aa-example \
+   cargo run -p aa-service \
        -- run \
            --cert /tmp/aa-try/cert.pem \
            --key /tmp/aa-try/key.pem \
@@ -173,7 +173,7 @@ To see how the application recovers, add `--script` to the command of step 2:
 2. Run the application with your files and the ID:
 
    ```bash
-   cargo run -p aa-example \
+   cargo run -p aa-service \
        -- run \
            --cert <certificate file> \
            --key <key file> \
@@ -232,7 +232,7 @@ The window is built only when asked for, with the `gstreamer` feature. It shows 
 Run the application with your files and the ID of the phone:
 
 ```bash
-cargo run -p aa-example \
+cargo run -p aa-service \
     --features gstreamer \
     -- run \
         --cert <certificate file> \
@@ -249,7 +249,7 @@ input: down 0 at 412,230
 input: up 0 at 412,230
 ```
 
-The fake phone uses the channels of the example application, sends the one picture **30 times a second** and prints nothing else that it receives but keys and knob turns, such as `input: key 3 down` and `input: turn 1`. A file of your own must be H.264 with start codes, **800 by 480 pixels**, with an access unit delimiter before each picture.
+The fake phone uses the channels of the service application, sends the one picture **30 times a second** and prints nothing else that it receives but keys and knob turns, such as `input: key 3 down` and `input: turn 1`. A file of your own must be H.264 with start codes, **800 by 480 pixels**, with an access unit delimiter before each picture.
 
 The keys of the window act as these buttons:
 
@@ -291,7 +291,7 @@ Three options take a [GStreamer pipeline description](https://gstreamer.freedesk
 `--video` cannot be used with `--sink`. For example:
 
 ```bash
-cargo run -p aa-example \
+cargo run -p aa-service \
     --features gstreamer \
     -- run \
         --cert <certificate file> \
@@ -321,7 +321,7 @@ The parts need their GStreamer plugins. `pulsesink` and `pulsesrc` are in the go
 The video has one of a few fixed sizes. `--screen` names the size of your screen, so that the phone draws in the screen's shape: it leaves black margins in the video, and the window cuts them off. The window then has the shape of the screen, not its size.
 
 ```bash
-cargo run -p aa-example \
+cargo run -p aa-service \
     --features gstreamer \
     -- run \
         --cert <certificate file> \

@@ -1,6 +1,6 @@
 # Wireless setup
 
-This guide explains how to prepare a Linux computer and a phone for Android Auto over Wi-Fi. The phone first learns over Bluetooth which Wi-Fi network to join, then connects to the example application over that network. Wi-Fi Protected Access 2 (WPA2) protects the network, which has a name (service set identifier, SSID) and an access point with a hardware address (basic service set identifier, BSSID). The guide is for developers and testers.
+This guide explains how to prepare a Linux computer and a phone for Android Auto over Wi-Fi. The phone first learns over Bluetooth which Wi-Fi network to join, then connects to the service application over that network. Wi-Fi Protected Access 2 (WPA2) protects the network, which has a name (service set identifier, SSID) and an access point with a hardware address (basic service set identifier, BSSID). The guide is for developers and testers.
 
 > [!IMPORTANT]
 > Wi-Fi and Bluetooth **must** be configured before a run. The SDK creates no access point, opens no firewall port and pairs no phone. Do all steps of this guide first.
@@ -27,7 +27,7 @@ This guide explains how to prepare a Linux computer and a phone for Android Auto
 - A second network connection if the computer must stay online: the access point adapter cannot join another network at the same time.
 - The packages of [Software to run over Wi-Fi](setup.md#software-to-run-over-wi-fi): NetworkManager (`nmcli`), BlueZ (the Linux Bluetooth service, `bluetoothctl`) and PipeWire, which provided the Bluetooth hands-free service in the tested setup.
 - Administrator rights (`sudo`) for the firewall rule.
-- The tools and certificate of [Running the example application](running.md#prerequisites).
+- The tools and certificate of [Running the service application](running.md#prerequisites).
 
 ## Assumptions
 
@@ -149,14 +149,14 @@ Build and run with the `gstreamer` and `wireless` features. Take the values from
 
 | Value | Where it comes from |
 |---|---|
-| `<certificate file>`, `<key file>` | Your own files, see [Running the example application](running.md#prerequisites) |
+| `<certificate file>`, `<key file>` | Your own files, see [Running the service application](running.md#prerequisites) |
 | `10.42.0.1:5288` | The address and port of [Create the access point](#create-the-access-point), steps 5 and 6 |
 | `aa-head-unit` | The network name given in step 3 there |
 | `<access point address>` | Step 4 there |
 | `<phone address>` | [Pair the phone](#pair-the-phone), step 6 |
 
 ```bash
-cargo run -p aa-example \
+cargo run -p aa-service \
     --features gstreamer,wireless \
     -- run \
         --cert <certificate file> \
@@ -235,6 +235,6 @@ The application ends with exit status `1` for these.
 
 ## Related documents
 
-- [Running the example application](running.md)
+- [Running the service application](running.md)
 - [Design](design.md#wireless-start-up)
 - [Verification](verification.md)

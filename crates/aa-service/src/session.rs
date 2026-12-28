@@ -1743,7 +1743,7 @@ mod tests {
         if cfg!(feature = "gstreamer") {
             return;
         }
-        let token = std::env::temp_dir().join("aa-example-unused-token");
+        let token = std::env::temp_dir().join("aa-service-unused-token");
         let pipelines = Pipelines {
             web: Some(1),
             web_token_file: Some(token.to_string_lossy().into_owned()),

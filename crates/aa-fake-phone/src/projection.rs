@@ -8,7 +8,7 @@
 //!
 //! Dependencies: `prost`, the parent module.
 //!
-//! Constraints: the channels are those of the example application, 2 for video
+//! Constraints: the channels are those of the service application, 2 for video
 //! and 3 for touch; it does not wait for acknowledgements.
 //!
 //! Protocol sources, unverified with a real phone: LIVI at `85a9bd2`

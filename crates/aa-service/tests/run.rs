@@ -6,7 +6,7 @@
 //!
 //! Does not own: the runner (see `aa-runtime`) or USB.
 //!
-//! Dependencies: the `aa-example` program, `aa-fake-phone`, `rcgen`.
+//! Dependencies: the `aa-service` program, `aa-fake-phone`, `rcgen`.
 //!
 //! Constraints: loopback only and no display; the certificate and key are
 //! generated at run time, written to the temporary directory and removed.
@@ -37,7 +37,7 @@ struct Scratch(PathBuf);
 impl Scratch {
     /// Makes an empty directory for the test `name`.
     fn new(name: &str) -> Self {
-        let path = std::env::temp_dir().join(format!("aa-example-{name}-{}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("aa-service-{name}-{}", std::process::id()));
         fs::create_dir_all(&path).expect("directory");
         Self(path)
     }
@@ -52,7 +52,7 @@ impl Drop for Scratch {
 
 /// Starts the program with `args`.
 fn start(args: &[&str]) -> Child {
-    Command::new(env!("CARGO_BIN_EXE_aa-example"))
+    Command::new(env!("CARGO_BIN_EXE_aa-service"))
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -179,7 +179,7 @@ fn a_closed_output_does_not_end_the_program() {
     let (reader, writer) = std::io::pipe().expect("pipe");
     drop(reader);
 
-    let mut program = Command::new(env!("CARGO_BIN_EXE_aa-example"))
+    let mut program = Command::new(env!("CARGO_BIN_EXE_aa-service"))
         .args(["run", "--cert", cert.to_str().expect("path")])
         .args(["--key", key.to_str().expect("path")])
         // Nothing listens there; no phone is needed.
