@@ -75,6 +75,16 @@ The image does not hold the tools of the [release checks](process.md#release-che
      gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-x gstreamer1.0-alsa
    ```
 
+   The first `apt install` line is for the source code and the Rust build:
+
+   | Package | Used for |
+   |---|---|
+   | `git` | Gets the source code |
+   | `build-essential` | The C compiler, linker and `make` of the host |
+   | `gcc-aarch64-linux-gnu` | The ARM64 cross compiler |
+   | `libc6-dev-arm64-cross` | The ARM64 C library files that the cross compiler builds against |
+   | `rustup` | Installs and selects the Rust toolchain |
+
    The second `apt install` line is for GStreamer:
 
    | Package | Used for |
