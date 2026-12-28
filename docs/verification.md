@@ -411,6 +411,8 @@ TC-951 record. The same phone and computer, on 2026-12-29, `aa-example run` buil
 
 TC-953 record. A Samsung phone with USB ID `04e8:6860` over USB and a Raspberry Pi 4B with Debian 13 and Chromium 156, on 2026-12-29, `aa-example` built with `gstreamer` from commit `8246b2e`. The developer used the demo page: picture, taps, scrolling, two-finger zoom, a moving map, hiding and showing the video, reloading, music after closing the browser, and leaving and returning to Android Auto on the phone, all passed. The service was then run from the unit [`android-auto.service`](android-auto.service) with the paths of the checkout: a session with music was up, `systemctl --user stop` closed it with a goodbye, and the program ended with exit status `0`.
 
+Firefox trial. The same phone and Raspberry Pi 4B, on 2026-12-29, `aa-example` built from commit `c5e616c`, the demo page in Firefox ESR 153. The developer reported that it works; the video showed in the page. No list of steps was checked.
+
 ## Milestone status
 
 A milestone is listed here after each of its requirements meets these conditions: design, and either code with a test or recorded evidence; no manual test case is open or failed, and no evidence has failed.

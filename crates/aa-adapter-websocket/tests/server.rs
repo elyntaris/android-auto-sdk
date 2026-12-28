@@ -482,3 +482,41 @@ fn the_focus_is_returned_when_the_client_goes() {
     });
     assert_eq!(words, [Some(Interruption::Pause), None]);
 }
+
+/// A port that is taken leaves the token of whoever has it.
+///
+/// Test case: TC-413
+/// Verifies: F-19
+#[test]
+fn a_taken_port_keeps_the_token_file() {
+    let running = server();
+    let path = std::env::temp_dir().join(format!("aa-web-kept-{}", std::process::id()));
+    std::fs::write(&path, "old").expect("write");
+    let second = WebScreen::open(running.address().port(), &path, (800, 480));
+    let kept = std::fs::read_to_string(&path).expect("read");
+    std::fs::remove_file(&path).expect("remove");
+    assert!(second.is_err());
+    assert_eq!(kept, "old");
+}
+
+/// The upgrade is found however its header is spaced.
+///
+/// Test case: TC-414
+/// Verifies: F-19
+#[test]
+fn the_upgrade_header_may_be_spaced_freely() {
+    let server = server();
+    for header in ["Upgrade:websocket", "UPGRADE:   WebSocket  "] {
+        let mut stream = TcpStream::connect(server.address()).expect("connect");
+        stream.set_read_timeout(Some(PATIENCE)).expect("timeout");
+        write!(
+            stream,
+            "GET / HTTP/1.1\r\nHost: localhost\r\n{header}\r\nConnection: Upgrade\r\n\
+             Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+        )
+        .expect("send");
+        let mut start = [0; 12];
+        stream.read_exact(&mut start).expect("answer");
+        assert_eq!(&start, b"HTTP/1.1 101", "{header}");
+    }
+}

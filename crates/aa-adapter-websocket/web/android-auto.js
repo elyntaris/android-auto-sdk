@@ -223,10 +223,12 @@ function watchKeys(canvas, send) {
  * @param {(data: string|ArrayBuffer) => void} options.received Each message.
  * @param {(replaced: boolean) => void} options.gone Each end of a connection.
  * @returns {{send: Function, renew: Function, close: Function}} `send` drops the
- *   message while there is no connection; `renew` connects anew.
+ *   message while there is no connection that has named the token; `renew` connects anew.
  */
 function link({ url, token, received, gone }) {
   let socket = null;
+  /** The socket that has named the token, which must be its first message. */
+  let greeted = null;
   let retry = 0;
   let closed = false;
 
@@ -237,7 +239,9 @@ function link({ url, token, received, gone }) {
     socket.onopen = async () => {
       const opened = socket;
       const secret = typeof token === 'function' ? await token() : token;
+      if (opened.readyState !== WebSocket.OPEN) return;
       opened.send(JSON.stringify({ type: 'hello', version: PROTOCOL_VERSION, token: secret }));
+      greeted = opened;
     };
     socket.onmessage = event => received(event.data);
     socket.onclose = event => {
@@ -253,7 +257,9 @@ function link({ url, token, received, gone }) {
 
   return {
     send(message) {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+      if (greeted === socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify(message));
+      }
     },
     renew() {
       socket.close();
@@ -290,7 +296,8 @@ function canvasIn(element) {
  *   `no-service`, `waiting`, `connected`, `head-unit-screen`, `replaced` and
  *   `unsupported`; the others get the message of the service.
  *   `show(visible)` shows or hides the video. `focus(how)` takes the audio
- *   focus with `lower`, `pause` or `stop` and returns it with `back`.
+ *   focus with `lower`, `pause` or `stop` and returns it with `back`; a focus
+ *   not returned is taken again after a reconnect.
  *   `close()` ends the connection and removes the canvas.
  *
  * Satisfies: F-19
@@ -302,6 +309,10 @@ export function connectAndroidAuto(element, { url, token }) {
   let supported = 'VideoDecoder' in window;
   let failures = 0;
   let state = '';
+  /** The audio focus the application holds, which the service returns when a
+   * connection or a session ends. */
+  let taken = null;
+  let inSession = false;
 
   /** Calls the handlers of `name`. */
   const tell = (name, value) => (handlers[name] || []).forEach(handler => handler(value));
@@ -341,6 +352,8 @@ export function connectAndroidAuto(element, { url, token }) {
       else if (!visible) service.send({ type: 'show', video: false });
     } else if (message.type === 'state') {
       if (message.state === 'waiting') video.stop();
+      else if (!inSession && taken) service.send({ type: 'focus', how: taken });
+      inSession = message.state !== 'waiting';
       if (supported) setState(message.state);
     } else {
       tell(message.type, message);
@@ -350,6 +363,7 @@ export function connectAndroidAuto(element, { url, token }) {
   const gone = replaced => {
     video.stop();
     forgetFingers();
+    inSession = false;
     if (replaced) setState('replaced');
     else if (supported) setState('no-service');
   };
@@ -373,6 +387,7 @@ export function connectAndroidAuto(element, { url, token }) {
       service.send({ type: 'show', video: next && supported });
     },
     focus(how) {
+      taken = how === 'back' ? null : how;
       service.send({ type: 'focus', how });
     },
     close() {

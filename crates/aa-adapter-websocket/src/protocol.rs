@@ -20,6 +20,8 @@ use serde_json::{Value, json};
 
 /// Version of these messages, which the client names in its first one.
 pub const PROTOCOL_VERSION: u32 = 1;
+/// Bits of an H.264 NAL unit header that hold its type (ITU-T H.264, 7.3.1).
+const NAL_TYPE_MASK: u8 = 0x1f;
 /// First byte of a message with a key picture.
 pub(crate) const KEY_PICTURE: u8 = 1;
 /// Most fingers in one touch. Project default: two hands.
@@ -288,11 +290,11 @@ fn call(call: &Call) -> Value {
 /// Satisfies: F-19
 #[must_use]
 pub fn picture(data: &[u8], config: &[u8]) -> Option<Vec<u8>> {
-    // The type is the low five bits of the byte after a start code.
+    // The header of a NAL unit follows its start code.
     let kinds = || {
         data.windows(4)
             .filter(|w| w[..3] == [0, 0, 1])
-            .map(|w| w[3] & 0x1f)
+            .map(|w| w[3] & NAL_TYPE_MASK)
     };
     if kinds().next().is_some() && kinds().all(|kind| NAL_PARAMETER_SETS.contains(&kind)) {
         return None;

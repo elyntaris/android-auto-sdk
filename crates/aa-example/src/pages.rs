@@ -13,7 +13,7 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use aa_adapter_websocket::{WebScreen, write_token};
+use aa_adapter_websocket::WebScreen;
 use aa_core::{Event, Interruption};
 
 use crate::session::Screen;
@@ -52,8 +52,7 @@ impl Screen for WebScreen {
 ///
 /// Satisfies: F-19
 pub(crate) fn open(port: u16, token_file: &str, size: (u16, u16)) -> Result<WebScreen, String> {
-    let token = write_token(Path::new(token_file)).map_err(|error| error.to_string())?;
-    WebScreen::bind(port, &token, size).map_err(|error| error.to_string())
+    WebScreen::open(port, Path::new(token_file), size).map_err(|error| error.to_string())
 }
 
 /// Says who has the video, as the client's wishes come.

@@ -137,7 +137,7 @@ The page shows the video, two buttons to show and hide it, the state and the new
 |---|---|
 | `on(name, handler)` | `state`, `playback`, `track`, `navigation`, `turn`, `guidance` or `calls` |
 | `show(false)`, `show(true)` | Hides the video, the news still come; shows it again |
-| `focus(how)` | `lower`, `pause` or `stop` takes the audio focus for your own sound; `back` returns it |
+| `focus(how)` | `lower`, `pause` or `stop` takes the audio focus for your own sound; `back` returns it. A focus not returned is taken again after a reconnect or a new session |
 | `close()` | Ends the connection and removes the picture |
 
 `token` may also be a string. The component then cannot reconnect after a restart of the service.
@@ -236,7 +236,7 @@ The protocol code is [`protocol.rs`](../crates/aa-adapter-websocket/src/protocol
 
 1. Whether Qt WebEngine, WebKitGTK or a Flutter web view plays the video. Distributions may build them without H.264. Load the demo page in each.
 2. Whether a page of your own, of another origin, can use the component and connect. Only the demo page of the service was tried. Try the HTML above from your own server.
-3. Firefox did not decode the video of one phone in an early trial, although it played other H.264. Use Chrome or Chromium, or try your phone with Firefox.
+3. Firefox did not decode the video of one phone on an x86_64 computer in an early trial, although it played other H.264. On a Raspberry Pi 4B, Firefox ESR 153 showed the video of a phone. Try your browser with your phone.
 4. The demo page on x86_64 with a real phone was not checked with this version ([TC-952](verification.md#tc-952)).
 5. Whether the steps of [Run it as a systemd service](#run-it-as-a-systemd-service) work as written. The unit ran on a Raspberry Pi with the paths of the source checkout, not from `~/.local/bin`, and was not enabled at login.
 6. What the page does when the browser takes the decoder from a tab in the background. Leave the tab hidden for a long time and return.

@@ -322,7 +322,51 @@ impl WebScreen {
         if token.is_empty() {
             return Err(WebError::Token(io::ErrorKind::InvalidInput.into()));
         }
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(WebError::Listen)?;
+        Self::serve_on(listen(port)?, token, size)
+    }
+
+    /// As [`bind`](Self::bind), with a new token written to `token_file` as
+    /// [`write_token`] does, but only once the port is this program's: one that
+    /// is taken leaves the file of whoever has it.
+    ///
+    /// # Errors
+    ///
+    /// [`WebError::Listen`] if the port cannot be listened on,
+    /// [`WebError::Token`] if the token cannot be made or written.
+    ///
+    /// # Panics
+    ///
+    /// If the operating system cannot start a thread.
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use aa_adapter_websocket::WebScreen;
+    ///
+    /// let file = std::path::Path::new("/run/user/1000/aa.token");
+    /// let screen = WebScreen::open(8765, file, (800, 480));
+    /// ```
+    ///
+    /// # Thread safety
+    ///
+    /// Two programs must not write the same file.
+    ///
+    /// Satisfies: F-19
+    pub fn open(port: u16, token_file: &Path, size: (u16, u16)) -> Result<Self, WebError> {
+        let listener = listen(port)?;
+        Self::serve_on(listener, &write_token(token_file)?, size)
+    }
+
+    /// Serves `listener` to who names `token`, on a thread of its own.
+    ///
+    /// # Errors
+    ///
+    /// [`WebError::Listen`] if the address of `listener` cannot be read.
+    ///
+    /// # Panics
+    ///
+    /// If the operating system cannot start a thread.
+    fn serve_on(listener: TcpListener, token: &str, size: (u16, u16)) -> Result<Self, WebError> {
         let address = listener.local_addr().map_err(WebError::Listen)?;
         let shared = Arc::new(Mutex::new(Shared::default()));
         lock(&shared).news.extend(protocol::news(&Event::Closed(
@@ -478,6 +522,24 @@ impl KeySource for WebScreen {
     }
 }
 
+/// Listens on loopback `port`, any free one if 0.
+///
+/// # Errors
+///
+/// [`WebError::Listen`] if the port cannot be listened on.
+fn listen(port: u16) -> Result<TcpListener, WebError> {
+    TcpListener::bind((Ipv4Addr::LOCALHOST, port)).map_err(WebError::Listen)
+}
+
+/// Returns whether the headers of `request`, in lower case, ask for a
+/// WebSocket. HTTP allows any spacing after the colon.
+fn asks_for_websocket(request: &[u8]) -> bool {
+    request.split(|byte| *byte == b'\n').any(|line| {
+        line.strip_prefix(b"upgrade:")
+            .is_some_and(|value| value.trim_ascii() == b"websocket")
+    })
+}
+
 /// Serves each connection of `listener` on a thread of its own.
 fn accept(listener: &TcpListener, server: &Server) {
     for (number, stream) in (0..).zip(listener.incoming()) {
@@ -564,8 +626,7 @@ fn upgrades(stream: &TcpStream, deadline: Instant, wanted: impl Fn() -> bool) ->
         let len = stream.peek(&mut buf).ok()?;
         let request = buf[..len].to_ascii_lowercase();
         if request.windows(4).any(|end| end == b"\r\n\r\n") {
-            let upgrade = b"upgrade: websocket";
-            return Some(request.windows(upgrade.len()).any(|w| w == upgrade));
+            return Some(asks_for_websocket(&request));
         }
         // What an evicted connection sent can be read although it is shut down.
         if len == 0 || len == buf.len() || Instant::now() >= deadline || !wanted() {
