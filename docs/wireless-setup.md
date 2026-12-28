@@ -23,7 +23,7 @@ This guide explains how to prepare a Linux computer and a phone for Android Auto
 ## Prerequisites
 
 - An Android phone with wireless Android Auto, Bluetooth and Wi-Fi.
-- A Wi-Fi adapter that can be an access point, and a Bluetooth adapter.
+- A Wi-Fi adapter that can be an access point, on 5 GHz for the command in [Create the access point](#create-the-access-point), and a Bluetooth adapter.
 - A second network connection if the computer must stay online: the access point adapter cannot join another network at the same time.
 - NetworkManager (`nmcli`) and BlueZ, the Linux Bluetooth service (`bluetoothctl`).
 - A Bluetooth hands-free service on the computer. A desktop with PipeWire provided one in the tested setup.
@@ -32,7 +32,7 @@ This guide explains how to prepare a Linux computer and a phone for Android Auto
 
 ## Assumptions
 
-- The procedure was run on Linux Mint 22.3 (x86_64) with NetworkManager 1.46 and BlueZ 5.72, a USB adapter for both the access point and Bluetooth, the computer's own Wi-Fi for the internet, and a Samsung phone. See the [TC-935 record](verification.md#manual-test-cases). Other setups were not tried.
+- The procedure was run on Linux Mint 22.3 (x86_64) with NetworkManager 1.46 and BlueZ 5.72, a USB adapter for both the access point and Bluetooth, the computer's own Wi-Fi for the internet, and a Samsung phone. See the [TC-935 record](verification.md#manual-test-cases). A second Samsung phone ran on 5 GHz ([TC-940](verification.md#tc-940)). Other setups were not tried.
 - NetworkManager gives a shared access point the address `10.42.0.1`, as in the tested setup. If yours differs, use your address in the commands.
 
 ## Security
@@ -53,11 +53,11 @@ The application does not check the certificate of the phone, so anyone on the Wi
    (umask 077; tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 > ~/.config/aa-wifi-password)
    ```
 
-3. Create the access point on the 2.4 GHz band. Replace `<adapter>`. While `nmcli` runs, other users of the computer can see the password in the process list.
+3. Create the access point on the 5 GHz band. Replace `<adapter>`. For a phone or adapter without 5 GHz, use `band bg channel 6`; the sound then broke up in one setup. While `nmcli` runs, other users of the computer can see the password in the process list.
 
    ```bash
    nmcli device wifi hotspot ifname <adapter> con-name aa-head-unit ssid aa-head-unit \
-       band bg channel 6 password "$(cat ~/.config/aa-wifi-password)"
+       band a channel 36 password "$(cat ~/.config/aa-wifi-password)"
    ```
 
 4. Read the hardware address of the access point. The application needs it as `--wifi-bssid`:
@@ -145,13 +145,13 @@ The application ends with exit status `1` for these.
 - **The phone says that the Wi-Fi network has no internet.** Seen in the tested setup: the phone used its mobile data, and Android Auto ran over this network.
 - **The phone says it is connecting, but nothing happens.** Check that the application is running. See also [Need to Confirm](#need-to-confirm), item 5.
 - **The application prints nothing about a phone.** Remove the pairing on both sides and pair again while the application runs.
-- **`network sent to the phone`, then only `cannot connect`.** The phone did not reach the port. Check the firewall rule and that the access point is on 2.4 GHz.
-- **The sound breaks up.** Seen in the tested setup, where the Wi-Fi delay was long while Bluetooth was connected on the same adapter; see [Need to Confirm](#need-to-confirm), item 1.
+- **`network sent to the phone`, then only `cannot connect`.** The phone did not reach the port. Check the firewall rule, and that the phone can use the band of the access point.
+- **The sound breaks up.** Use 5 GHz if the phone has it. On 2.4 GHz, the Wi-Fi delay was long while Bluetooth was connected on the same adapter; see [Need to Confirm](#need-to-confirm), item 1.
 
 ## Need to Confirm
 
 1. Whether separate adapters for Bluetooth and the access point stop the sound breaks ([TC-939](verification.md#tc-939)). With one USB adapter for both, on 2.4 GHz, the delay to the phone was long with Bluetooth connected and short without, in one trial; that this is what breaks the sound was not checked. Try a second Bluetooth adapter.
-2. Whether an access point on 5 GHz works. In one run the phone did not join it ([TC-934](verification.md#tc-934)). Try another adapter and phone.
+2. Whether 5 GHz channels other than 36 work, and why one phone did not join on 5 GHz ([TC-934](verification.md#tc-934)). It joined on 2.4 GHz; another phone joined on 5 GHz ([TC-940](verification.md#tc-940)).
 3. Whether the setup works with another distribution, adapter or phone. Only one of each was tried.
 4. Whether the application ends with a Bluetooth message when every adapter is switched off at its start. Try with `power off` in `bluetoothctl`. An adapter switched off during a run is not noticed.
 5. Why a phone once said it was connecting and nothing followed. Keep the application's output if it happens again.
