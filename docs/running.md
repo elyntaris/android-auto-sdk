@@ -69,7 +69,7 @@ This downloads the source code and compiles the two programs used in this guide:
 | Command | What it does |
 |---|---|
 | `probe --device vvvv:pppp` | Switches the phone to accessory mode and opens it |
-| `run` | Holds projection sessions until you press Enter |
+| `run` | Holds projection sessions until you press Enter or stop it with a signal |
 
 `run` takes the certificate, the key and one link first, in this order:
 
@@ -361,11 +361,11 @@ Events go to standard output, failures to standard error. No key or phone name i
 | `cannot connect: ...` | No connection; the reason follows |
 | `connecting again in ...` | The pause before the next attempt. It grows from **0.5 to 5 seconds** until a session starts |
 
-The application ends when you press Enter or close the window, and says goodbye to the phone first. While it is connecting over USB, it ends only after that attempt, which can take more than **20 seconds** at the start, and after a session that failed or that the application ended. If its standard input is closed, only killing the process ends it.
+The application ends when you press Enter, close the window or send it a signal to stop (`SIGINT`, which Ctrl-C sends, or `SIGTERM`), and says goodbye to the phone first. While it is connecting over USB, it ends only after that attempt, which can take more than **20 seconds** at the start, and after a session that failed or that the application ended. A second signal ends it at once, without the goodbye. A closed standard input does not end it, so it can run as a service; [`android-auto.service`](android-auto.service) is a template of a systemd user unit.
 
 ## Errors
 
-The exit status is `0` after Enter, `1` for a failure and `2` for a wrong command line.
+The exit status is `0` after Enter or a signal to stop, `1` for a failure and `2` for a wrong command line.
 
 | Message | Meaning | Action |
 |---|---|---|
@@ -400,6 +400,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
 12. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
 13. Whether a phone sends `1080x1920`, and whether a touchscreen acts in the right place with `--screen`. The mouse did with one phone ([TC-951](verification.md#tc-951)). Run the application with `--screen 480x800 --resolution 1080x1920` and with a touchscreen.
+14. The systemd user unit [`android-auto.service`](android-auto.service) was not run under systemd. Install it, start and stop it with `systemctl --user`, and check the log.
 
 ## Related documents
 

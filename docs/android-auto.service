@@ -1,0 +1,27 @@
+# Purpose:     Template of a systemd user unit that runs the program as the
+#              service another application shows.
+# Responsibilities: the command line, restarting after a failure and starting
+#              at login.
+# Does not own: the certificate and key, which the integrator supplies, or the
+#              application that shows the picture.
+# Dependencies: the program built with the gstreamer feature; systemd.
+# Consumer:    ~/.config/systemd/user/android-auto.service, after editing.
+# Constraints: replace vvvv:pppp with the phone's USB id and the paths with
+#              your own. %h is the home directory, %t the runtime directory of
+#              the user.
+# Schema:      man systemd.service
+
+[Unit]
+Description=Android Auto for another application to show
+
+[Service]
+ExecStart=%h/.local/bin/aa-example run \
+    --cert %h/.config/android-auto/cert.pem \
+    --key %h/.config/android-auto/key.pem \
+    --device vvvv:pppp \
+    --web 8765 \
+    --web-token-file %t/android-auto.token
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

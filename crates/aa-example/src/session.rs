@@ -3,7 +3,7 @@
 //! Responsibilities: loading the credentials, connecting, showing the video,
 //! playing the audio, sending recorded sound, touches and keys, printing what happens, moving the
 //! audio focus as typed or as the screen says, telling the screen what happens,
-//! and stopping on an empty line or a closed window. The screen is the window or
+//! and stopping on an empty line, a signal or a closed window. The screen is the window or
 //! the UI service.
 //!
 //! Does not own: the session and reconnection (see `aa-runtime`), TLS, the
@@ -11,7 +11,7 @@
 //! service (see `aa-adapter-web`).
 //!
 //! Dependencies: `aa-runtime`, `aa-core`, `aa-tls`, `aa-platform`,
-//! `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-web`, and
+//! `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-web`, `signal-hook`, and
 //! `aa-adapter-gstreamer` with the `gstreamer` feature. The `cable` and `pages`
 //! modules and, with the `wireless` feature, the `wireless` module.
 //!
@@ -45,6 +45,8 @@ use aa_platform::{
 };
 use aa_runtime::{Attempt, Host, Options, Report, run};
 use aa_tls::TlsClient;
+use signal_hook::consts::{SIGINT, SIGTERM};
+use signal_hook::flag;
 
 use crate::cable::Cable;
 use crate::news::News;
@@ -703,13 +705,13 @@ impl Host for App {
     }
 }
 
-/// Runs sessions until a line arrives on standard input or the window closes.
-/// Without either, such as on a closed input, the process has to be killed.
+/// Runs sessions until an empty line arrives on standard input, a signal to
+/// stop arrives or the window closes.
 ///
 /// # Errors
 ///
-/// A message for the user if a credential file cannot be read or used or the
-/// window cannot open, before any connection, or if the runner gives up or the
+/// A message for the user if a credential file cannot be read or used, the
+/// window cannot open or a signal cannot be handled, before any connection, or if the runner gives up or the
 /// window ends. For a wireless run also: no network is given, the password file,
 /// an address, the listener or Bluetooth cannot be used, Bluetooth fails during
 /// the run, or the build has no `wireless` feature.
@@ -727,6 +729,7 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
         app.microphone = open_microphone(settings.pipelines.audio_in.as_deref());
     }
     let stop = Arc::clone(&app.stop);
+    stop_on_signals(&stop)?;
     if let Link::Wireless(address) = settings.link {
         let options = settings.wireless.as_ref().ok_or("no network given")?;
         app.wireless = Some(open_wireless(address, options, Arc::clone(&stop))?);
@@ -745,6 +748,24 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
         return Err(failure);
     }
     app.failure.map_or(Ok(()), Err)
+}
+
+/// Sets `stop` on `SIGTERM` and `SIGINT`, so that the session ends with a
+/// goodbye. A second one ends the program at once, should that hang.
+///
+/// # Errors
+///
+/// A message for the user if a handler cannot be set.
+///
+/// Satisfies: F-19, F-07
+fn stop_on_signals(stop: &Arc<AtomicBool>) -> Result<(), String> {
+    for signal in [SIGINT, SIGTERM] {
+        // Order matters: the first signal sets `stop`, a later one finds it set.
+        flag::register_conditional_shutdown(signal, 1, Arc::clone(stop))
+            .and_then(|_| flag::register(signal, Arc::clone(stop)))
+            .map_err(|error| format!("cannot handle signals: {error}"))?;
+    }
+    Ok(())
 }
 
 /// Returns the UI service if `pipelines` names one, or else the window. The

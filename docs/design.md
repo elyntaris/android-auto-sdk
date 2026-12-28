@@ -790,7 +790,7 @@ sequenceDiagram
     C->>C: open_shown(pipelines)
     C->>A: new(tls, link, screen)
     C->>C: open_sound and open_microphone
-    C->>C: read_input (empty line stops, words move the audio focus)
+    C->>C: stop_on_signals and read_input (a signal or an empty line stops, words move the audio focus)
     C->>R: run(app, options, stop)
 ```
 
