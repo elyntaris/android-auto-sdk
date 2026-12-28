@@ -15,6 +15,7 @@ Without a window, the session authenticates the head unit, offers the phone no s
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
 - [Run over Wi-Fi](#run-over-wi-fi)
+- [Move the audio focus](#move-the-audio-focus)
 - [Hands-free calls](#hands-free-calls)
 - [Show the video](#show-the-video)
 - [What the application prints](#what-the-application-prints)
@@ -139,6 +140,7 @@ This shows a whole session without a phone. It does not show that a real phone b
 
    ```text
    press Enter to stop
+   type lower, pause, stop or back and press Enter to move the audio focus
    VersionAgreed { major: 6, minor: 1 }
    Authenticated
    ServicesAdvertised
@@ -192,6 +194,19 @@ To take the phone over USB as well, add `--device vvvv:pppp` to that command, wi
 - Workaround: on leaving USB, the application disconnects the Bluetooth of the `--phone` phone once and connects it again, because calling a connected phone did not start Android Auto. A phone call at that moment loses the computer's speakers and microphone. Without `--phone`, turn Bluetooth of the phone off and on.
 - After 3 attempts over USB with no session started, or 60 s after the first of them, wireless is offered again, and USB is tried again only after the cable is out for 5 s or more.
 - An error that ends the program, such as a rejected certificate or a Bluetooth failure, ends a USB session too.
+
+## Move the audio focus
+
+A head unit with a sound of its own, such as a parking beep, can ask the phone to step back. During a session, type one of these words in the terminal and press `Enter`:
+
+| Word | The phone is asked to |
+|---|---|
+| `lower` | Play on, quieter |
+| `pause` | Stop for a while |
+| `stop` | Stop, and not go on by itself |
+| `back` | Go on after `lower` or `pause`. After `stop`, the music stays stopped |
+
+A phone did this ([TC-947](verification.md#tc-947)). The application plays no sound of its own for this. If the phone asks for the focus for good meanwhile, it gets it, and `back` then does nothing.
 
 ## Hands-free calls
 
