@@ -387,6 +387,10 @@ pub enum Resolution {
     R1280x720,
     /// 1920 by 1080 pixels.
     R1920x1080,
+    /// 720 by 1280 pixels, for a portrait screen.
+    R720x1280,
+    /// 1080 by 1920 pixels, for a portrait screen.
+    R1080x1920,
 }
 
 impl Resolution {
@@ -399,6 +403,8 @@ impl Resolution {
             Self::R800x480 => (800, 480),
             Self::R1280x720 => (1280, 720),
             Self::R1920x1080 => (1920, 1080),
+            Self::R720x1280 => (720, 1280),
+            Self::R1080x1920 => (1080, 1920),
         }
     }
 }
@@ -439,6 +445,23 @@ pub struct VideoConfig {
     /// Pixel density of the display, in dots per inch; the phone sizes its
     /// user interface by it.
     pub density_dpi: u16,
+    /// Columns that the phone leaves black, half on each side; below the
+    /// width of the video.
+    pub margin_width: u16,
+    /// Rows that the phone leaves black, half at the top and half at the
+    /// bottom; below the height of the video.
+    pub margin_height: u16,
+}
+
+/// What a margin is a multiple of, so that each half of it is even: decoded
+/// video can be cut only at even pixels.
+const MARGIN_STEP: u16 = 4;
+
+/// Returns how much of `size` pixels to leave black so that `used` remain,
+/// keeping at least [`MARGIN_STEP`] pixels.
+fn margin(size: u16, used: u32) -> u16 {
+    let spare = u16::try_from(u32::from(size).saturating_sub(used)).unwrap_or(0);
+    spare.min(size - MARGIN_STEP) / MARGIN_STEP * MARGIN_STEP
 }
 
 impl VideoConfig {
@@ -452,7 +475,42 @@ impl VideoConfig {
             resolution,
             frame_rate,
             density_dpi,
+            margin_width: 0,
+            margin_height: 0,
         }
+    }
+
+    /// Returns the video with margins that give what the phone draws the shape
+    /// of a screen of `width` by `height` pixels, as near as the steps of the
+    /// margins allow. A screen without pixels changes nothing.
+    ///
+    /// Satisfies: F-08
+    #[must_use]
+    pub fn fit_screen(mut self, width: u16, height: u16) -> Self {
+        if width == 0 || height == 0 {
+            return self;
+        }
+        let (video_width, video_height) = self.resolution.size();
+        // Both margins: the one of the longer side stays zero, as its
+        // subtraction saturates.
+        let used_width = u32::from(video_height) * u32::from(width) / u32::from(height);
+        let used_height = u32::from(video_width) * u32::from(height) / u32::from(width);
+        self.margin_width = margin(video_width, used_width);
+        self.margin_height = margin(video_height, used_height);
+        self
+    }
+
+    /// Returns width and height of what the phone draws, in pixels: the video
+    /// without its margins. Touches are pixels of this part.
+    ///
+    /// Satisfies: F-08, F-09
+    #[must_use]
+    pub fn content_size(self) -> (u16, u16) {
+        let (width, height) = self.resolution.size();
+        (
+            width.saturating_sub(self.margin_width),
+            height.saturating_sub(self.margin_height),
+        )
     }
 }
 

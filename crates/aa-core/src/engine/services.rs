@@ -126,6 +126,8 @@ fn video_sink(config: VideoConfig) -> MediaSink {
         Resolution::R800x480 => 1,
         Resolution::R1280x720 => 2,
         Resolution::R1920x1080 => 3,
+        Resolution::R720x1280 => 6,
+        Resolution::R1080x1920 => 7,
     };
     let frame_rate = match config.frame_rate {
         FrameRate::Fps60 => 1,
@@ -138,8 +140,8 @@ fn video_sink(config: VideoConfig) -> MediaSink {
         video: vec![VideoEntry {
             resolution: Some(resolution),
             frame_rate: Some(frame_rate),
-            margin_width: Some(0),
-            margin_height: Some(0),
+            margin_width: Some(i32::from(config.margin_width)),
+            margin_height: Some(i32::from(config.margin_height)),
             density_dpi: Some(u32::from(config.density_dpi)),
             codec: Some(CODEC_H264),
         }],

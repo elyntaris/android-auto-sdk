@@ -56,7 +56,8 @@ const USAGE: &str = "usage: aa-example probe --device vvvv:pppp
        aa-example run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port |
                   --wireless ip:port --wifi-ssid <name> --wifi-password-file <file>
                   --wifi-bssid <address> [--phone <address>] [--device vvvv:pppp])
-                  [--resolution 800x480|1280x720|1920x1080]
+                  [--resolution 800x480|1280x720|1920x1080|720x1280|1080x1920]
+                  [--screen <width>x<height>]
                   [--sink <element> | --video <pipeline>]
                   [--audio-out <pipeline>] [--audio-in <pipeline>]";
 /// Longest name of a Wi-Fi network, in bytes: the SSID limit of IEEE 802.11.
@@ -212,12 +213,24 @@ fn resolution(text: &str) -> Option<Resolution> {
         Resolution::R800x480,
         Resolution::R1280x720,
         Resolution::R1920x1080,
+        Resolution::R720x1280,
+        Resolution::R1080x1920,
     ]
     .into_iter()
     .find(|resolution| {
         let (width, height) = resolution.size();
         text == format!("{width}x{height}")
     })
+}
+
+/// Returns width and height that `text` words as `<width>x<height>`, both above
+/// zero.
+///
+/// Satisfies: F-08
+fn screen(text: &str) -> Option<(u16, u16)> {
+    let (width, height) = text.split_once('x')?;
+    let size = (width.parse().ok()?, height.parse().ok()?);
+    (size.0 > 0 && size.1 > 0).then_some(size)
 }
 
 /// Returns what the options at the end of `run` name, or `None` if an option
@@ -233,6 +246,10 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
         let slot = match name.as_str() {
             "--resolution" if pipelines.resolution.is_none() => {
                 pipelines.resolution = Some(resolution(value)?);
+                continue;
+            }
+            "--screen" if pipelines.screen.is_none() => {
+                pipelines.screen = Some(screen(value)?);
                 continue;
             }
             "--sink" => &mut pipelines.sink,
@@ -366,6 +383,7 @@ mod tests {
             sink: None,
             video: Some("c ! d".to_owned()),
             resolution: None,
+            screen: None,
             audio_out: Some("e".to_owned()),
             audio_in: Some("a ! b".to_owned()),
         };
@@ -468,6 +486,30 @@ mod tests {
             format!("{run} --resolution 800x480 --resolution 800x480"),
         ] {
             assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
+        }
+    }
+
+    /// The screen's size is taken from the command line.
+    ///
+    /// Test case: TC-383
+    /// Verifies: F-08
+    #[test]
+    fn the_screen_is_taken_from_the_command_line() {
+        let run = "run --cert c.pem --key k.pem --tcp 127.0.0.1:1";
+        let parsed = parse(&format!("{run} --screen 480x800 --resolution 1080x1920"));
+        assert!(
+            matches!(&parsed, Ok(Request::Run(s)) if s.pipelines.screen == Some((480, 800))
+                && s.pipelines.resolution == Some(Resolution::R1080x1920)),
+            "{parsed:?}"
+        );
+        for bad in [
+            "0x800",
+            "480x",
+            "480",
+            "70000x1",
+            "480x800 --screen 480x800",
+        ] {
+            assert!(parse(&format!("{run} --screen {bad}")).is_err(), "{bad:?}");
         }
     }
 }

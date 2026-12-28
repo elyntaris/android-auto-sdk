@@ -102,6 +102,8 @@ pub struct TouchTracker {
     width: u16,
     /// Height of the video, in pixels.
     height: u16,
+    /// Columns left of and rows above the video in what the window reports.
+    origin: (u16, u16),
     /// Each finger's source and state, in the order they touched.
     down: Vec<(Source, TouchPointer)>,
     /// Whether a touchscreen has been seen. Its touches also move the mouse
@@ -119,9 +121,23 @@ impl TouchTracker {
         Self {
             width,
             height,
+            origin: (0, 0),
             down: Vec::new(),
             touchscreen: false,
         }
+    }
+
+    /// Returns the tracker of the middle of the video, without `width` columns
+    /// and `height` rows of margins, half on each side. Events are still
+    /// pixels of the whole video; touches are pixels of the middle.
+    ///
+    /// Satisfies: F-09
+    #[must_use]
+    pub fn with_margins(mut self, width: u16, height: u16) -> Self {
+        self.width = self.width.saturating_sub(width);
+        self.height = self.height.saturating_sub(height);
+        self.origin = (width / 2, height / 2);
+        self
     }
 
     /// Returns the touches that `event` makes, in order; often none or one.
@@ -161,7 +177,12 @@ impl TouchTracker {
             }
         }
         let inside = |v: f64, size: u16| (0.0..f64::from(size)).contains(&v);
-        if !inside(x, self.width) || !inside(y, self.height) || self.down.len() >= MAX_FINGERS {
+        // The window reports pixels of the whole video.
+        let (left, top) = self.origin;
+        if !inside(x - f64::from(left), self.width)
+            || !inside(y - f64::from(top), self.height)
+            || self.down.len() >= MAX_FINGERS
+        {
             return None;
         }
         if self.down.iter().any(|finger| finger.0 == source) {
@@ -217,7 +238,12 @@ impl TouchTracker {
 
     /// Returns the finger `id` at the pixel of the video nearest to `x`, `y`.
     fn pointer(&self, id: u32, x: f64, y: f64) -> TouchPointer {
-        TouchPointer::new(id, pixel(x, self.width), pixel(y, self.height))
+        let (left, top) = self.origin;
+        TouchPointer::new(
+            id,
+            pixel(x - f64::from(left), self.width),
+            pixel(y - f64::from(top), self.height),
+        )
     }
 
     /// Returns `action` on the finger at `index` with every finger that is down.

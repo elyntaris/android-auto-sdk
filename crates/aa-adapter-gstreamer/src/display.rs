@@ -36,6 +36,9 @@ const MAX_WAITING_EVENTS: usize = 256;
 /// Number of the mouse button that touches: the first.
 const FIRST_BUTTON: i32 = 1;
 
+/// Name of the element of a pipeline that cuts the margins off.
+const CROP: &str = "crop";
+
 /// A window that shows the phone's video and takes touches and keys on it.
 ///
 /// Owns its pipeline and stops it when dropped. `Send`, not `Sync`.
@@ -102,7 +105,10 @@ impl GstDisplay {
             return Err(closed(format!("there is no video sink {sink}")));
         }
         Self::with_pipeline(
-            &format!("avdec_h264 name=decoder ! videoconvert ! {sink} name=screen"),
+            &format!(
+                "avdec_h264 name=decoder ! videocrop name={CROP} ! videoconvert ! \
+                 {sink} name=screen"
+            ),
             width,
             height,
         )
@@ -156,6 +162,34 @@ impl GstDisplay {
         };
         display.set_state(gst::State::Playing)?;
         Ok(display)
+    }
+
+    /// Returns the window of a video with `width` columns and `height` rows of
+    /// margins, half on each side. Touches are then pixels of what is between
+    /// them. The margins are cut off by the `videocrop` element named `crop`,
+    /// which [`new`](Self::new) has; a description without one shows them.
+    ///
+    /// Call it before the first picture.
+    ///
+    /// Satisfies: F-08, F-09, DS-11
+    #[must_use]
+    pub fn with_margins(mut self, width: u16, height: u16) -> Self {
+        if width == 0 && height == 0 {
+            return self;
+        }
+        if let Some(crop) = self.pipeline.by_name(CROP) {
+            for (side, pixels) in [
+                ("left", width),
+                ("right", width),
+                ("top", height),
+                ("bottom", height),
+            ] {
+                crop.set_property(side, i32::from(pixels / 2));
+            }
+        }
+        let tracker = std::mem::replace(&mut self.tracker, TouchTracker::new(0, 0));
+        self.tracker = tracker.with_margins(width, height);
+        self
     }
 
     /// Returns the pipeline, for a caller that embeds or watches it. Changing
