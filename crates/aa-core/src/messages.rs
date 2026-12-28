@@ -555,6 +555,14 @@ pub(crate) struct MicrophoneResponse {
     pub(crate) session_id: Option<i32>,
 }
 
+/// The phone says that a voice session starts or ends.
+#[derive(Clone, PartialEq, prost::Message)]
+pub(crate) struct VoiceSessionRequest {
+    /// 1 start, 2 end.
+    #[prost(int32, optional, tag = "1")]
+    pub(crate) session_type: Option<i32>,
+}
+
 /// The phone asks for or gives back the audio focus.
 #[derive(Clone, PartialEq, prost::Message)]
 pub(crate) struct AudioFocusRequest {

@@ -242,6 +242,7 @@ The keys of the window act as these buttons:
 | `Enter` | Select |
 | `Space` | Play or pause |
 | `n`, `p` | Next, previous track |
+| `m` | Voice button: asks the assistant to listen ([TC-946](verification.md#tc-946)) |
 | `[`, `]` | Turn the knob one step back, on |
 
 The window must have the focus, or `Enter` goes to the terminal and stops the application. A held key is one long press. Release a key before you switch to another window: the window does not see a release that happens elsewhere, and the key stays held until it is pressed and released again. Keys reach the window with `xvimagesink`, `ximagesink` and `glimagesink` on an X11 desktop ([TC-926](verification.md#tc-926)). Other sinks and Wayland were not tried. A phone acted on buttons and the knob ([TC-927](verification.md#tc-927), [TC-932](verification.md#tc-932)).
@@ -311,6 +312,7 @@ Events go to standard output, failures to standard error. No key, message conten
 | `no microphone: ...` | Recording is not possible (standard error), or the `--audio-in` pipeline cannot be used |
 | `no sound: ...` | No sound device could be opened, or the `--audio-out` pipeline cannot be used (standard error) |
 | `...; no sound until the next session` | Playing failed. The sound devices are opened again when each new session starts (standard error) |
+| `VoiceSession { active: true }` | The phone started a voice session; `false` means that it ended |
 | `Unhandled ...` | The phone sent a message that the application does not handle |
 | `...; starting a new session` | The window fell behind or could not decode the stream (standard error) |
 | `link lost: ...` | The connection failed |

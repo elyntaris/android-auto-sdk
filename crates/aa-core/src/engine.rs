@@ -35,7 +35,7 @@ use crate::AudioStream;
 use crate::liveness::Liveness;
 use crate::messages::{
     ByeByeRequest, ByeByeResponse, ChannelOpenRequest, ChannelOpenResponse, PingRequest,
-    PingResponse, ServiceDiscoveryResponse,
+    PingResponse, ServiceDiscoveryResponse, VoiceSessionRequest,
 };
 use crate::transmit::{Header, SendQueue};
 use crate::wire::{
@@ -73,6 +73,14 @@ const PING_RESPONSE: u16 = 12;
 const NAVIGATION_FOCUS_REQUEST: u16 = 13;
 /// Message ID of an audio focus request (LIVI at `85a9bd2`; unverified).
 const AUDIO_FOCUS_REQUEST: u16 = 18;
+/// The phone started or ended a voice session. Source: open-android-auto
+/// `oaa/control/VoiceSessionRequestMessage.proto` at `61eab61`, which also
+/// gives the values 1 and 2; a phone agreed (TC-946).
+const VOICE_SESSION_REQUEST: u16 = 17;
+/// [`VoiceSessionRequest`] that starts a session, and the one that ends it.
+const VOICE_SESSION_START: i32 = 1;
+/// See [`VOICE_SESSION_START`].
+const VOICE_SESSION_END: i32 = 2;
 /// Message ID of a goodbye request (LIVI; unverified).
 const GOODBYE_REQUEST: u16 = 15;
 /// Message ID of a goodbye response (LIVI; unverified).
@@ -220,6 +228,13 @@ pub enum Event {
         /// Channel of the microphone.
         channel: u8,
     },
+    /// The phone started (`active`) or ended a voice session, in which its
+    /// assistant listens or answers. Needs no answer. An application may
+    /// lower its own sound meanwhile.
+    VoiceSession {
+        /// Whether the session runs now.
+        active: bool,
+    },
     /// A message that the engine does not handle yet was ignored.
     Unhandled {
         /// Channel it arrived on.
@@ -316,6 +331,10 @@ impl fmt::Debug for Event {
             Self::MicrophoneClosed { channel } => f
                 .debug_struct("MicrophoneClosed")
                 .field("channel", channel)
+                .finish(),
+            Self::VoiceSession { active } => f
+                .debug_struct("VoiceSession")
+                .field("active", active)
                 .finish(),
             Self::Unhandled { channel, id, len } => f
                 .debug_struct("Unhandled")
@@ -794,6 +813,10 @@ impl Engine {
             (State::Discovery | State::Running, CONTROL_CHANNEL, PING_REQUEST) => {
                 self.on_ping(&body)
             }
+            (State::Running, CONTROL_CHANNEL, VOICE_SESSION_REQUEST) => {
+                self.on_voice_session(&body);
+                Ok(())
+            }
             (State::Running, CONTROL_CHANNEL, AUDIO_FOCUS_REQUEST) => {
                 self.on_audio_focus(id, &body)
             }
@@ -1025,6 +1048,18 @@ impl Engine {
         self.open_channels.remove(&channel);
         if !self.end_service(channel) {
             self.ignore(channel, CHANNEL_CLOSE, len);
+        }
+    }
+
+    /// Reports the start or end of a voice session. Anything else is reported
+    /// as not handled: the message is not proven enough to close over it.
+    ///
+    /// Satisfies: F-12, Q-01
+    fn on_voice_session(&mut self, body: &[u8]) {
+        match VoiceSessionRequest::decode(body).map(|request| request.session_type) {
+            Ok(Some(VOICE_SESSION_START)) => self.report(Event::VoiceSession { active: true }),
+            Ok(Some(VOICE_SESSION_END)) => self.report(Event::VoiceSession { active: false }),
+            _ => self.ignore(CONTROL_CHANNEL, VOICE_SESSION_REQUEST, body.len()),
         }
     }
 

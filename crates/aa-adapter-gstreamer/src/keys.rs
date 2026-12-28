@@ -35,6 +35,7 @@ pub const WINDOW_KEYS: &[Key] = &[
     Key::PlayPause,
     Key::Next,
     Key::Previous,
+    Key::Search,
     Key::Rotary,
 ];
 
@@ -52,6 +53,7 @@ fn named(name: &str) -> Option<Key> {
         "space" => Key::PlayPause,
         "n" => Key::Next,
         "p" => Key::Previous,
+        "m" => Key::Search,
         _ => return None,
     })
 }

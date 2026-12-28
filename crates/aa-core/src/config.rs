@@ -220,6 +220,10 @@ pub enum Key {
     Next = 87,
     /// Previous track.
     Previous = 88,
+    /// The voice button: asks the phone's assistant to listen. Android's
+    /// search key, which a phone took for this (TC-946). Source:
+    /// open-android-auto `oaa/av/AndroidKeycodeEnum.proto` at `61eab61`.
+    Search = 84,
     /// The knob, which is turned rather than pressed.
     Rotary = 65536,
 }

@@ -352,3 +352,30 @@ fn a_closed_channel_ends_its_media_and_opens_again() {
         [Event::ChannelOpened { channel: AUDIO }]
     );
 }
+
+/// The phone says when a voice session starts and ends; no answer is sent.
+/// Anything else in that message is reported as not handled.
+///
+/// Test case: TC-363
+/// Verifies: F-12
+#[test]
+fn a_voice_session_is_reported() {
+    let mut engine = running(Limits::default(), vec![media()]);
+    for (kind, active) in [(1, true), (2, false)] {
+        engine.receive(&frame(0, 17, &[0x08, kind]), now());
+        assert_eq!(events(&mut engine), [Event::VoiceSession { active }]);
+    }
+    for body in [&[0x08, 0x03][..], &[0xff]] {
+        engine.receive(&frame(0, 17, body), now());
+        let len = body.len();
+        assert_eq!(
+            events(&mut engine),
+            [Event::Unhandled {
+                channel: 0,
+                id: 17,
+                len
+            }]
+        );
+    }
+    assert!(sent(&mut engine).is_empty());
+}

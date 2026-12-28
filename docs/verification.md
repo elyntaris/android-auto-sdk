@@ -134,6 +134,7 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-943"></a>TC-943 | During a wireless session of a run that also names the phone's USB ID, plug the phone in. A USB session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
 | <a id="tc-944"></a>TC-944 | Then unplug it, with `--phone` naming the phone. A wireless session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
 | <a id="tc-945"></a>TC-945 | Run the application with `--resolution 1280x720` against a phone over USB. A session starts, and the window shows the phone's screen at that size. | F-08 | pass |
+| <a id="tc-946"></a>TC-946 | With a session over USB, press `m` in the window and speak a request. The assistant answers, and the application prints the start and the end of the voice session. | F-14, F-12 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -369,6 +370,14 @@ The developer ran `aa-example run` with the `gstreamer` feature against the same
 | Phone screen | Not recorded |
 | Conclusion | The phone went silent after service discovery. Why is not known; the missing audio services and video margins are the suspected causes, and [TC-905](#tc-905) followed once they were added. A later run showed that one phone needs the audio services and not the margins ([TC-917](#tc-917), [TC-918](#tc-918)) |
 
+TC-946 record. A Samsung phone with USB ID `04e8:6860` and an x86_64 computer with Linux Mint 22.3, on 2026-12-28, `aa-example run` built from commit `a08e273`:
+
+| Item | Value |
+|---|---|
+| Developer report | All worked |
+| Printed | Two voice sessions, each with `VoiceSession { active: true }`, the microphone opened and speech played. Each ended with `VoiceSession { active: false }` twice |
+| Media | Stopped for each voice session and started again after it |
+
 ## Milestone status
 
 A milestone is listed here after each of its requirements meets these conditions: design, and either code with a test or recorded evidence; no manual test case is open or failed, and no evidence has failed.
@@ -380,7 +389,6 @@ Partly verified: I-05, P-01, Q-04, F-13
 ## Need to Confirm
 
 1. Whether a certificate the phone's Android Auto app trusts can be obtained for this project on an ongoing basis, and from where. The runs in which a phone accepted the head unit used one that the developer obtained separately from the project; no certificate is shipped with the SDK or committed to the repository, and none should be. Confirm a source the project itself can rely on with the project owner.
-2. What message ID `17` on channel `0` is, and whether it needs an answer. A phone sent it twice near a voice request ([TC-932](#tc-932) record), and the SDK ignores it, so a behavior the phone expects could be missing. Check with a phone and a protocol source.
 
 ## Related documents
 

@@ -43,6 +43,7 @@ fn window_keys_are_head_unit_keys() {
         ("space", Key::PlayPause),
         ("n", Key::Next),
         ("p", Key::Previous),
+        ("m", Key::Search),
     ] {
         let pressed = keys.handle(name, true, now);
         assert_eq!(pressed, Some(key(expected, true)), "{name}");
