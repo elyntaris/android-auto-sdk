@@ -152,7 +152,7 @@ BlueZ is the Linux Bluetooth service. D-Bus is the message system that programs 
 
 Without the `gstreamer` feature, the phone is offered nothing to show or play.
 
-- **Video sink.** The default, `xvimagesink`, needs an X11 display; on a Wayland desktop that is XWayland, its X11 layer. `--sink` or `--video` names another. Touch and keys work only if the sink reports them, see [Show the video](running.md#show-the-video).
+- **Video sink.** The default, `xvimagesink`, needs an X11 display; on a Wayland desktop that is XWayland, its X11 layer. `--gs-video-sink` or `--gs-video` names another. Touch and keys work only if the sink reports them, see [Show the video](running.md#show-the-video).
 - **Wi-Fi network.** The SDK creates none. [Wireless setup](wireless-setup.md) uses NetworkManager, which is one way to make it.
 - **Calls.** PipeWire provided the hands-free service in the tested setup.
 

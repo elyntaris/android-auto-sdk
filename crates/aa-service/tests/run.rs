@@ -24,7 +24,7 @@ use rcgen::generate_simple_self_signed;
 
 /// Options that keep a program with a window off the display.
 const NO_WINDOW: &[&str] = if cfg!(feature = "gstreamer") {
-    &["--sink", "fakesink"]
+    &["--gs-video-sink", "fakesink"]
 } else {
     &[]
 };

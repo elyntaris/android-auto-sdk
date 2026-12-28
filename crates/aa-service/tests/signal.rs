@@ -22,11 +22,11 @@ use rcgen::generate_simple_self_signed;
 /// speakers.
 const NO_WINDOW: &[&str] = if cfg!(feature = "gstreamer") {
     &[
-        "--sink",
+        "--gs-video-sink",
         "fakesink",
-        "--audio-out",
+        "--gs-audio-out",
         "fakesink",
-        "--audio-in",
+        "--gs-audio-in",
         "fakesrc",
     ]
 } else {

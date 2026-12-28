@@ -57,12 +57,12 @@ use session::{Link, Pipelines, Settings, USB_TIMEOUT, Wireless, run_command};
 const USAGE: &str = "usage: aa-service probe --device vvvv:pppp
        aa-service run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port |
                   --wireless ip:port --wifi-ssid <name> --wifi-password-file <file>
-                  --wifi-bssid <address> [--phone <address>] [--device vvvv:pppp])
+                  --wifi-bssid <address> [--bt-phone <address>] [--device vvvv:pppp])
                   [--resolution 800x480|1280x720|1920x1080|720x1280|1080x1920]
                   [--screen <width>x<height>]
-                  [--sink <element> | --video <pipeline> |
-                   --web <port> --web-token-file <file>]
-                  [--audio-out <pipeline>] [--audio-in <pipeline>]";
+                  [--gs-video-sink <element> | --gs-video <pipeline> |
+                   --ws-port <port> --ws-token-file <file>]
+                  [--gs-audio-out <pipeline>] [--gs-audio-in <pipeline>]";
 /// Longest name of a Wi-Fi network, in bytes: the SSID limit of IEEE 802.11.
 const MAX_SSID_BYTES: usize = 32;
 /// Exit status for a wrong command line, as is common for Unix tools.
@@ -172,7 +172,7 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
     }
 }
 
-/// The `--wifi-*`, `--phone` and `--device` options of a wireless run, as far
+/// The `--wifi-*`, `--bt-phone` and `--device` options of a wireless run, as far
 /// as they were given.
 ///
 /// Satisfies: F-13, DS-12
@@ -184,7 +184,7 @@ struct Network {
     password_file: Option<String>,
     /// `--wifi-bssid`.
     bssid: Option<String>,
-    /// `--phone`.
+    /// `--bt-phone`.
     phone: Option<String>,
     /// `--device`, for a phone over USB as well.
     device: Option<String>,
@@ -238,8 +238,8 @@ fn screen(text: &str) -> Option<(u16, u16)> {
 
 /// Returns what the options at the end of `run` name, or `None` if an option
 /// is unknown, repeated or has no value, names a size that is not supported, or
-/// if two of `--sink`, `--video` and `--web` are given, or one of `--web` and
-/// `--web-token-file` without the other.
+/// if two of `--gs-video-sink`, `--gs-video` and `--ws-port` are given, or one of `--ws-port` and
+/// `--ws-token-file` without the other.
 fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
     let mut pipelines = Pipelines::default();
     let mut network = Network::default();
@@ -256,19 +256,19 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
                 pipelines.screen = Some(screen(value)?);
                 continue;
             }
-            "--web" if pipelines.web.is_none() => {
+            "--ws-port" if pipelines.web.is_none() => {
                 pipelines.web = Some(value.parse().ok().filter(|port| *port != 0)?);
                 continue;
             }
-            "--web-token-file" => &mut pipelines.web_token_file,
-            "--sink" => &mut pipelines.sink,
-            "--video" => &mut pipelines.video,
-            "--audio-out" => &mut pipelines.audio_out,
-            "--audio-in" => &mut pipelines.audio_in,
+            "--ws-token-file" => &mut pipelines.web_token_file,
+            "--gs-video-sink" => &mut pipelines.sink,
+            "--gs-video" => &mut pipelines.video,
+            "--gs-audio-out" => &mut pipelines.audio_out,
+            "--gs-audio-in" => &mut pipelines.audio_in,
             "--wifi-ssid" => &mut network.ssid,
             "--wifi-password-file" => &mut network.password_file,
             "--wifi-bssid" => &mut network.bssid,
-            "--phone" => &mut network.phone,
+            "--bt-phone" => &mut network.phone,
             "--device" => &mut network.device,
             _ => return None,
         };
@@ -347,7 +347,8 @@ mod tests {
             parse("run --cert c.pem --key k.pem --tcp 127.0.0.1:5277"),
             run(Link::Tcp(([127, 0, 0, 1], 5277).into()))
         );
-        let named = parse("run --cert c.pem --key k.pem --device 1234:abcd --sink ximagesink");
+        let named =
+            parse("run --cert c.pem --key k.pem --device 1234:abcd --gs-video-sink ximagesink");
         assert!(
             matches!(&named, Ok(Request::Run(settings)) if settings.pipelines.sink.as_deref() == Some("ximagesink")),
             "{named:?}"
@@ -362,7 +363,7 @@ mod tests {
             "run --cert c.pem --key k.pem",
             "run --cert c.pem --key k.pem --tcp localhost",
             "run --cert c.pem --key k.pem --serial 1",
-            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --sink",
+            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --gs-video-sink",
             "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --window ximagesink",
             "run --key k.pem --cert c.pem --tcp 127.0.0.1:5277",
         ] {
@@ -371,7 +372,7 @@ mod tests {
     }
 
     /// Each pipeline option takes its description, in any order, once, and
-    /// `--video` excludes `--sink`.
+    /// `--gs-video` excludes `--gs-video-sink`.
     ///
     /// Test case: TC-260
     /// Verifies: F-08, F-11, F-12
@@ -387,11 +388,11 @@ mod tests {
             parse_args(&args)
         };
         let all = run(&[
-            "--audio-in",
+            "--gs-audio-in",
             "a ! b",
-            "--video",
+            "--gs-video",
             "c ! d",
-            "--audio-out",
+            "--gs-audio-out",
             "e",
         ]);
         let expected = Pipelines {
@@ -409,9 +410,9 @@ mod tests {
             "{all:?}"
         );
         for bad in [
-            &["--video"][..],
-            &["--video", "a", "--video", "b"],
-            &["--video", "a", "--sink", "b"],
+            &["--gs-video"][..],
+            &["--gs-video", "a", "--gs-video", "b"],
+            &["--gs-video", "a", "--gs-video-sink", "b"],
             &["--speaker", "a"],
         ] {
             assert!(run(bad).unwrap_err().contains(USAGE), "{bad:?}");
@@ -426,7 +427,9 @@ mod tests {
     fn wireless_options_are_taken_from_the_command_line() {
         let base = "run --cert c.pem --key k.pem --wireless 10.42.0.1:5288";
         let wifi = "--wifi-ssid net --wifi-password-file p --wifi-bssid AA:BB:CC:DD:EE:FF";
-        let parsed = parse(&format!("{base} {wifi} --phone 00:11:22:33:44:55 --sink x"));
+        let parsed = parse(&format!(
+            "{base} {wifi} --bt-phone 00:11:22:33:44:55 --gs-video-sink x"
+        ));
         let Ok(Request::Run(settings)) = &parsed else {
             panic!("{parsed:?}");
         };
@@ -538,20 +541,20 @@ mod tests {
     #[test]
     fn the_ui_service_is_taken_from_the_command_line() {
         let run = "run --cert c.pem --key k.pem --tcp 127.0.0.1:1";
-        let parsed = parse(&format!("{run} --web 8765 --web-token-file t"));
+        let parsed = parse(&format!("{run} --ws-port 8765 --ws-token-file t"));
         assert!(
             matches!(&parsed, Ok(Request::Run(s)) if s.pipelines.web == Some(8765)
                 && s.pipelines.web_token_file.as_deref() == Some("t")),
             "{parsed:?}"
         );
         for bad in [
-            "--web 8765",
-            "--web-token-file t",
-            "--web 0 --web-token-file t",
-            "--web 70000 --web-token-file t",
-            "--web 1 --web-token-file t --sink fakesink",
-            "--web 1 --web-token-file t --video fakesink",
-            "--web 1 --web 2 --web-token-file t",
+            "--ws-port 8765",
+            "--ws-token-file t",
+            "--ws-port 0 --ws-token-file t",
+            "--ws-port 70000 --ws-token-file t",
+            "--ws-port 1 --ws-token-file t --gs-video-sink fakesink",
+            "--ws-port 1 --ws-token-file t --gs-video fakesink",
+            "--ws-port 1 --ws-port 2 --ws-token-file t",
         ] {
             assert!(parse(&format!("{run} {bad}")).is_err(), "{bad:?}");
         }

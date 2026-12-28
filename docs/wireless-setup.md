@@ -165,7 +165,7 @@ cargo run -p aa-service \
         --wifi-ssid aa-head-unit \
         --wifi-password-file ~/.config/aa-wifi-password \
         --wifi-bssid <access point address> \
-        --phone <phone address>
+        --bt-phone <phone address>
 ```
 
 Keep Bluetooth and Wi-Fi of the phone on. In the tested setup, Android Auto started when the phone was paired while the application ran.
@@ -176,7 +176,7 @@ Keep Bluetooth and Wi-Fi of the phone on. In the tested setup, Android Auto star
 | `--wifi-ssid` | Name of the network, at most 32 bytes |
 | `--wifi-password-file` | File with the password, 8 to 63 bytes |
 | `--wifi-bssid` | Hardware address of the access point |
-| `--phone` | Optional. The application calls this paired phone while no Bluetooth link and no session exist, **15 s** after the last call returned or the last exchange ended |
+| `--bt-phone` | Optional. The application calls this paired phone while no Bluetooth link and no session exist, **15 s** after the last call returned or the last exchange ended |
 
 The application prints these lines before a session starts:
 
@@ -185,7 +185,7 @@ The application prints these lines before a session starts:
 | `a phone opened the Bluetooth link` | The exchange started |
 | `network sent to the phone` | The phone asked for the network and got it |
 | `cannot connect: the phone has not connected` | Still waiting for the phone over Wi-Fi |
-| `cannot call the phone` | The `--phone` call failed |
+| `cannot call the phone` | The `--bt-phone` call failed |
 | `wireless start-up: ...` | The exchange failed; the reason follows |
 
 If you end Android Auto on the phone, the application calls and answers no phone until that phone's Bluetooth disconnects and connects again, or you restart the application. With `--device`, plugging the phone in over USB and unplugging it ends this too.

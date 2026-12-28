@@ -19,8 +19,8 @@ ExecStart=%h/.local/bin/aa-service run \
     --cert %h/.config/android-auto/cert.pem \
     --key %h/.config/android-auto/key.pem \
     --device vvvv:pppp \
-    --web 8765 \
-    --web-token-file %t/android-auto.token
+    --ws-port 8765 \
+    --ws-token-file %t/android-auto.token
 Restart=on-failure
 
 [Install]

@@ -449,7 +449,7 @@ pub(crate) fn start(
         .as_deref()
         .map(str::parse)
         .transpose()
-        .map_err(|error| format!("--phone: {error}"))?;
+        .map_err(|error| format!("--bt-phone: {error}"))?;
     let listener = aa_adapter_tcp::listen(address)
         .map_err(|error| format!("cannot listen on {address}: {error}; is the access point up?"))?;
     let setup = WirelessSetup::new(&options.ssid, password, bssid.to_string(), address);
