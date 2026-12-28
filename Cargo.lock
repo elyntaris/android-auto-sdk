@@ -61,6 +61,7 @@ dependencies = [
  "aa-adapter-gstreamer",
  "aa-adapter-tcp",
  "aa-adapter-usb",
+ "aa-adapter-web",
  "aa-core",
  "aa-fake-phone",
  "aa-platform",

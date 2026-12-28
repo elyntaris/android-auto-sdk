@@ -180,7 +180,10 @@ fn key(name: &str) -> Option<Key> {
 #[must_use]
 pub fn news(event: &Event) -> Option<(&'static str, String)> {
     let (kind, mut value) = match event {
-        Event::ServicesAdvertised => ("state", json!({ "state": "connected" })),
+        // Video that starts also says that the phone has the screen again.
+        Event::ServicesAdvertised | Event::VideoStarted { .. } => {
+            ("state", json!({ "state": "connected" }))
+        }
         Event::Closed(_) => ("state", json!({ "state": "waiting" })),
         Event::VideoFocusRequested { native, .. } => {
             let state = if *native {

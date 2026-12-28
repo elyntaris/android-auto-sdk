@@ -102,6 +102,7 @@ flowchart TD
     App --> Tcp
     App --> Bluez
     App --> Gst
+    App --> Web
     App --> Runtime
     App --> Tls
     Usb --> Platform

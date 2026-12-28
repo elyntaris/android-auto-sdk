@@ -2,18 +2,21 @@
 //!
 //! Responsibilities: loading the credentials, connecting, showing the video,
 //! playing the audio, sending recorded sound, touches and keys, printing what happens, moving the
-//! audio focus as typed, and stopping on an empty line or a closed window.
+//! audio focus as typed or as the screen says, telling the screen what happens,
+//! and stopping on an empty line or a closed window. The screen is the window or
+//! the UI service.
 //!
 //! Does not own: the session and reconnection (see `aa-runtime`), TLS, the
-//! transports or the window (see `aa-adapter-gstreamer`).
+//! transports, the window (see `aa-adapter-gstreamer`) or the server of the UI
+//! service (see `aa-adapter-web`).
 //!
 //! Dependencies: `aa-runtime`, `aa-core`, `aa-tls`, `aa-platform`,
-//! `aa-adapter-tcp`, `aa-adapter-usb`, and `aa-adapter-gstreamer` with the
-//! `gstreamer` feature. The `cable` module and, with the `wireless`
-//! feature, the `wireless` module.
+//! `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-web`, and
+//! `aa-adapter-gstreamer` with the `gstreamer` feature. The `cable` and `pages`
+//! modules and, with the `wireless` feature, the `wireless` module.
 //!
 //! Constraints: prints no key text, message bytes or phone identity. Without a
-//! window the phone is offered no service.
+//! screen the phone is offered no service.
 
 use std::fs;
 use std::io::{self, BufRead as _};
@@ -45,6 +48,7 @@ use aa_tls::TlsClient;
 
 use crate::cable::Cable;
 use crate::news::News;
+use crate::pages::{self, VideoFocus};
 #[cfg(feature = "gstreamer")]
 use crate::sound::Outputs;
 use crate::sound::Sound;
@@ -100,10 +104,32 @@ const KEPT_UP: Duration = Duration::from_secs(60);
 /// turns. Project default.
 const MAX_RECORDED_A_TURN: u32 = 100;
 
-/// A window: where the video goes and touches and keys come from.
-pub(crate) trait Screen: VideoOutput + TouchSource + KeySource {}
+/// A window or a UI service: where the video goes and touches and keys come
+/// from. The methods of its own are for a screen that another process shows.
+pub(crate) trait Screen: VideoOutput + TouchSource + KeySource {
+    /// Takes note of what happened.
+    fn publish(&mut self, event: &Event) {
+        let _ = event;
+    }
 
-impl<T: VideoOutput + TouchSource + KeySource> Screen for T {}
+    /// Returns how often the video was asked for and whether it is wanted, or
+    /// `None` for a screen that always shows it.
+    fn video_wanted(&mut self) -> Option<(u64, bool)> {
+        None
+    }
+
+    /// Returns the next word about the audio focus, `Some(None)` to return it.
+    #[allow(
+        clippy::option_option,
+        reason = "nothing to say differs from: return the focus"
+    )]
+    fn poll_focus(&mut self) -> Option<Option<Interruption>> {
+        None
+    }
+}
+
+#[cfg(feature = "gstreamer")]
+impl Screen for aa_adapter_gstreamer::GstDisplay {}
 
 /// Where the phone is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -193,6 +219,10 @@ pub(crate) struct Pipelines {
     pub audio_out: Option<String>,
     /// What records the microphone.
     pub audio_in: Option<String>,
+    /// Port of the UI service, which stands in for the window.
+    pub web: Option<u16>,
+    /// Where the UI service writes its token; given with `web`.
+    pub web_token_file: Option<String>,
     /// Size of the video; if not given, [`RESOLUTION`], or
     /// [`PORTRAIT_RESOLUTION`] for a portrait `screen`.
     pub resolution: Option<Resolution>,
@@ -238,7 +268,10 @@ struct App {
     next_usb_check: Option<Instant>,
     /// The video to ask the phone for.
     video: VideoConfig,
-    /// The window, if the application was built to have one.
+    /// Who has the video, for a screen that not always shows it.
+    video_focus: VideoFocus,
+    /// The window, if the application was built to have one, or the UI
+    /// service.
     screen: Option<Box<dyn Screen>>,
     /// The speakers, if the application was built to have them and they work.
     sound: Option<Sound>,
@@ -274,6 +307,7 @@ impl App {
             on_usb: false,
             next_usb_check: None,
             video: VideoConfig::new(RESOLUTION, FrameRate::Fps30, DENSITY_DPI),
+            video_focus: VideoFocus::default(),
             screen,
             sound: None,
             microphone: None,
@@ -287,13 +321,24 @@ impl App {
         }
     }
 
-    /// Takes or returns the audio focus as typed since the last call.
-    fn move_focus(&self, engine: &mut Engine) {
-        for how in self.focus.iter().flat_map(Receiver::try_iter) {
+    /// Takes or returns the audio focus as typed, or as the screen says, since
+    /// the last call.
+    fn move_focus(&mut self, engine: &mut Engine) {
+        let typed = self.focus.iter().flat_map(Receiver::try_iter);
+        let screen = &mut self.screen;
+        let asked = std::iter::from_fn(|| screen.as_mut().and_then(|s| s.poll_focus()));
+        for how in typed.chain(asked) {
             match how {
                 Some(how) => engine.take_audio_focus(how),
                 None => engine.return_audio_focus(),
             }
+        }
+    }
+
+    /// Gives the phone the video or takes it, as the screen wants it at `now`.
+    fn follow_screen(&mut self, engine: &mut Engine, now: Instant) {
+        if let Some(wanted) = self.screen.as_mut().and_then(|s| s.video_wanted()) {
+            engine.set_video_focus(self.video_focus.projected(wanted, now));
         }
     }
 
@@ -566,6 +611,7 @@ impl Host for App {
         self.watch_usb(engine, now);
         self.send_recorded(engine, now);
         self.move_focus(engine);
+        self.follow_screen(engine, now);
         let kept_up = |since| now.saturating_duration_since(since) >= KEPT_UP;
         if !self.behind && self.video_since.is_some_and(kept_up) {
             self.sessions_behind = 0;
@@ -596,6 +642,16 @@ impl Host for App {
         // `drive` does not run between sessions.
         if matches!(report, Report::Waiting(_)) {
             self.check_window();
+        }
+        if let Some(screen) = &mut self.screen {
+            match report {
+                Report::Event(event) => screen.publish(event),
+                // Such a session ends without an event.
+                Report::LinkLost(_) => {
+                    screen.publish(&Event::Closed(CloseReason::LocalShutdown));
+                }
+                _ => {}
+            }
         }
         match report {
             // Video and audio arrive many times a second, so they are not
@@ -663,7 +719,7 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
     let certificate = read(&settings.certificate)?;
     let key = read(&settings.key)?;
     let tls = TlsClient::new(&certificate, &key).map_err(|error| error.to_string())?;
-    let screen = open_screen(&settings.pipelines)?;
+    let screen = open_shown(&settings.pipelines)?;
     let mut app = App::new(tls, settings.link, screen);
     app.video = video_config(&settings.pipelines);
     if app.screen.is_some() {
@@ -689,6 +745,26 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
         return Err(failure);
     }
     app.failure.map_or(Ok(()), Err)
+}
+
+/// Returns the UI service if `pipelines` names one, or else the window. The
+/// service needs the `gstreamer` feature, for its sound and microphone.
+///
+/// # Errors
+///
+/// A message for the user if it cannot be opened.
+fn open_shown(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String> {
+    let (Some(port), Some(token_file)) = (pipelines.web, &pipelines.web_token_file) else {
+        return open_screen(pipelines);
+    };
+    // Without it the phone would be offered sound that nothing plays.
+    if !cfg!(feature = "gstreamer") {
+        return Err("the UI service needs sound; build with --features gstreamer".to_owned());
+    }
+    let size = video_config(pipelines).content_size();
+    let screen = pages::open(port, token_file, size)?;
+    say!("serving the UI on 127.0.0.1:{port}; its token is in {token_file}");
+    Ok(Some(Box::new(screen)))
 }
 
 /// Returns the services of a head unit with a window that shows `video`.
@@ -922,10 +998,33 @@ mod tests {
         resets: u32,
         /// Key events that wait.
         keys: VecDeque<KeySample>,
+        /// What it says about wanting the video.
+        wanted: Option<(u64, bool)>,
+        /// Audio focus words that wait.
+        focus: VecDeque<Option<Interruption>>,
+        /// What it was told, printed.
+        told: Vec<String>,
     }
 
     /// A stand-in for the window that the test can still read.
     struct FakeScreen(Rc<RefCell<Window>>);
+
+    impl Screen for FakeScreen {
+        /// Keeps `event`, printed.
+        fn publish(&mut self, event: &Event) {
+            self.0.borrow_mut().told.push(format!("{event:?}"));
+        }
+
+        /// Returns what the test set.
+        fn video_wanted(&mut self) -> Option<(u64, bool)> {
+            self.0.borrow().wanted
+        }
+
+        /// Returns the next waiting word.
+        fn poll_focus(&mut self) -> Option<Option<Interruption>> {
+            self.0.borrow_mut().focus.pop_front()
+        }
+    }
 
     impl VideoOutput for FakeScreen {
         /// Counts the restart.
@@ -1556,5 +1655,81 @@ mod tests {
             video_config(&Pipelines::default()).content_size(),
             (800, 480)
         );
+    }
+
+    /// The window is told what happens, also that a lost link ended the
+    /// session.
+    ///
+    /// Test case: TC-404
+    /// Verifies: F-19
+    #[test]
+    fn the_screen_is_told_of_the_session() {
+        let (mut app, _engine, _phone, window) = running();
+        app.report(Report::Event(&Event::NavigationChanged { active: true }));
+        app.report(Report::LinkLost(&TransportError::Closed));
+        let told = window.borrow().told.clone();
+        assert!(told.contains(&"ServicesAdvertised".to_owned()), "{told:?}");
+        assert!(
+            told.iter()
+                .any(|event| event.starts_with("NavigationChanged"))
+        );
+        assert_eq!(
+            told.last().map(String::as_str),
+            Some("Closed(LocalShutdown)")
+        );
+    }
+
+    /// A screen that nobody watches leaves the video with the head unit, and
+    /// gives it back when somebody does.
+    ///
+    /// Test case: TC-405
+    /// Verifies: F-19, F-08
+    #[test]
+    fn the_video_follows_who_watches() {
+        let (mut app, mut engine, mut phone, window) = running();
+        window.borrow_mut().wanted = Some((0, false));
+        app.drive(&mut engine, Instant::now());
+        // The setup of the video channel, codec H.264.
+        phone
+            .send(VIDEO_CHANNEL, 0x8000, &[0x08, 0x03])
+            .expect("setup");
+        pump(&mut app, &mut engine, &mut phone);
+        let focus = |phone: &mut FakePhone| -> Vec<u8> {
+            let got = phone.received().into_iter();
+            got.filter(|(channel, id, _)| *channel == VIDEO_CHANNEL && *id == 0x8008)
+                .map(|(_, _, body)| body[1])
+                .collect()
+        };
+        // Mode 2: the head unit has the screen.
+        assert_eq!(focus(&mut phone), [2]);
+        window.borrow_mut().wanted = Some((1, true));
+        let start = Instant::now();
+        app.drive(&mut engine, start);
+        app.drive(&mut engine, start + Duration::from_secs(1));
+        pump(&mut app, &mut engine, &mut phone);
+        // Mode 1: projected.
+        assert_eq!(focus(&mut phone), [1]);
+    }
+
+    /// A build that can play nothing refuses the UI service, which would offer
+    /// the phone sound and a microphone.
+    ///
+    /// Test case: TC-408
+    /// Verifies: F-19, I-08
+    #[test]
+    fn the_ui_service_needs_sound() {
+        // A build with `GStreamer` has both.
+        if cfg!(feature = "gstreamer") {
+            return;
+        }
+        let token = std::env::temp_dir().join("aa-example-unused-token");
+        let pipelines = Pipelines {
+            web: Some(1),
+            web_token_file: Some(token.to_string_lossy().into_owned()),
+            ..Pipelines::default()
+        };
+        let error = open_shown(&pipelines).err().expect("refused");
+        assert!(error.contains("gstreamer"), "{error}");
+        assert!(!token.exists());
     }
 }

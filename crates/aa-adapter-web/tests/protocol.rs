@@ -111,6 +111,8 @@ fn the_token_is_not_printed() {
 fn news_is_worded() {
     for (event, state) in [
         (Event::ServicesAdvertised, "connected"),
+        // The phone has the screen again once it sends video.
+        (Event::VideoStarted { channel: 3 }, "connected"),
         (Event::Closed(CloseReason::LocalShutdown), "waiting"),
     ] {
         let (kind, json) = news(&event).expect("news");

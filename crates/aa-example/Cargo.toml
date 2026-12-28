@@ -27,6 +27,7 @@ aa-adapter-bluez = { path = "../aa-adapter-bluez", optional = true }
 aa-adapter-gstreamer = { path = "../aa-adapter-gstreamer" }
 aa-adapter-tcp = { path = "../aa-adapter-tcp" }
 aa-adapter-usb = { path = "../aa-adapter-usb" }
+aa-adapter-web = { path = "../aa-adapter-web" }
 aa-core = { path = "../aa-core" }
 aa-platform = { path = "../aa-platform" }
 aa-runtime = { path = "../aa-runtime" }
