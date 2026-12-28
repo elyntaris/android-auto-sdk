@@ -141,6 +141,8 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-949"></a>TC-949 | With music playing and a route started on a phone over USB, run the application. It prints the player, the track, that navigation started, the turn and the distances. | F-17 | pass |
 | <a id="tc-950"></a>TC-950 | With a session over USB, let the phone ring. The application prints the incoming call, and that none is left when it ends. | F-17 | pass |
 | <a id="tc-951"></a>TC-951 | With a phone over USB, run the application with `--screen 480x800`, then with `--screen 1280x480 --resolution 1280x720`. The phone's picture has each shape without black bars of its own, and a click near the right and bottom edges acts where it is made. | F-08, F-09 | pass |
+| <a id="tc-952"></a>TC-952 | With a phone over USB on x86_64, run the service and open its demo page: video and touch work, music goes on after the page closes, a reload shows the video again, and `systemctl --user stop` ends the service. | F-19 | not run |
+| <a id="tc-953"></a>TC-953 | The same on a Raspberry Pi 4B, with a moving map and two fingers. | F-19 | not run |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 

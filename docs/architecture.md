@@ -18,6 +18,7 @@ The design of the Android Auto receiver SDK, for developers and integrators. Eac
 - [DS-11 Video window](#ds-11-video-window)
 - [DS-12 Wireless start-up](#ds-12-wireless-start-up)
 - [DS-13 Hands-free calls](#ds-13-hands-free-calls)
+- [DS-14 A UI in another process](#ds-14-a-ui-in-another-process)
 - [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
@@ -65,6 +66,7 @@ Work is split into milestones. [Verification](verification.md#milestone-status) 
 | M5 | Raspberry Pi 4B | Hardware video decode, replaceable pipelines | M3 and M4 scenarios pass on the board, except the voice command, which needs a microphone; T-07 |
 | M6 | Extended | Wireless, keys, sensors, Bluetooth, Yocto layer | F-13 to F-16; I-07 |
 | M7 | Hardening | Performance, soak, security review | T-01 to T-06 measured and reported; I-08 |
+| M8 | UI service | Adapter that shows the head unit in another application | F-19 on x86_64 and Raspberry Pi 4B |
 
 Credentials are the main risk, so M0 tests them first. If a phone later rejects them, only the transport and AOA parts stay usable with a real phone.
 
@@ -84,6 +86,7 @@ flowchart TD
         Tcp[aa-adapter-tcp]
         Bluez[aa-adapter-bluez]
         Gst[aa-adapter-gstreamer]
+        Web[aa-adapter-web]
     end
     subgraph sdk["Portable SDK"]
         Runtime[aa-runtime]
@@ -105,6 +108,7 @@ flowchart TD
     Tcp --> Platform
     Bluez --> Platform
     Gst --> Platform
+    Web --> Platform
     Runtime --> Platform
     Tls --> Core
     Platform --> Core
@@ -310,6 +314,29 @@ Call audio does not travel over the session. It goes between the phone and the h
 - The SDK must not handle call audio.
 
 [Hands-free calls](running.md#hands-free-calls) has the setup.
+
+## DS-14 A UI in another process
+
+Covers: F-19
+
+An application written in another language must show Android Auto inside its own layout. It cannot link to the SDK, so the head unit must run as its own process and the application must connect to it.
+
+| Approach | Trade-off |
+|---|---|
+| A new program for this | Clean, but it must copy the session, USB, wireless and sound code of the example application |
+| A server inside the example application | No copy, but no other program can use the network code and the messages |
+| An adapter crate that implements the video output, touch source and key source traits | The core does not change; the example application must be able to choose it instead of the window. **Chosen** |
+
+The connection must accept only clients on the same machine that present a secret. The adapter must not decode video: the client does. Sound and microphone must stay with the head unit.
+
+```mermaid
+flowchart LR
+    Phone[Phone] --- Head[Head unit process]
+    Head --- Adapter[aa-adapter-web]
+    Adapter ---|loopback| Client[Other application]
+```
+
+The head unit process must hold the phone session; the other application must get the video and news through the adapter.
 
 ## Need to Confirm
 

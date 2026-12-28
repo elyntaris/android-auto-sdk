@@ -23,7 +23,7 @@ None.
 
 ## Functional requirements
 
-Priority 0 (required first): F-01 to F-12 and F-18. Priority 1: F-13 to F-16. Priority 2: F-17.
+Priority 0 (required first): F-01 to F-12 and F-18. Priority 1: F-13 to F-16 and F-19. Priority 2: F-17.
 
 | ID | Requirement | Milestone |
 |---|---|---|
@@ -45,6 +45,7 @@ Priority 0 (required first): F-01 to F-12 and F-18. Priority 1: F-13 to F-16. Pr
 | <a id="f-16"></a>F-16 | The SDK must coordinate Bluetooth and telephony. | M6 |
 | <a id="f-17"></a>F-17 | The SDK must support additional displays and services. | later |
 | <a id="f-18"></a>F-18 | The SDK must not authenticate a session the phone's Android Auto app refuses, and must end it cleanly. | M2 |
+| <a id="f-19"></a>F-19 | Another application on the same machine must be able to show Android Auto and control it. | M8 |
 
 ## Interface and build requirements
 
