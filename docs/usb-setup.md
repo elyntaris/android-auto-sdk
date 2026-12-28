@@ -1,6 +1,6 @@
 # USB setup
 
-This guide explains how to give a user access to a phone over USB on Linux, and how to switch the phone to accessory mode with the example application. Accessory mode is the USB mode that Android Open Accessory (AOA) defines for connected devices such as head units. The guide is for developers and testers.
+This guide explains how to give a user access to a phone over USB on Linux, and how to switch the phone to accessory mode with the service application. Accessory mode is the USB mode that Android Open Accessory (AOA) defines for connected devices such as head units. The guide is for developers and testers.
 
 ## Table of Contents
 
@@ -75,7 +75,7 @@ To undo this, delete the file and repeat steps 2 and 3.
 3. In the repository root, run this command with the USB ID of the phone:
 
    ```bash
-   cargo run -p aa-example -- probe --device vvvv:pppp
+   cargo run -p aa-service -- probe --device vvvv:pppp
    ```
 
    If a device in accessory mode is already connected, the command opens that device and does not send the requests. Otherwise it asks the phone to switch, and then waits up to **10 seconds** for it to come back.
@@ -122,6 +122,6 @@ The command prints errors to standard error. The exit status is `1` for a USB er
 ## Related documents
 
 - [Architecture: AOA setup](architecture.md#ds-04-aoa-setup)
-- [Running the example application](running.md)
+- [Running the service application](running.md)
 - [Verification](verification.md)
 - [AOA protocol](https://source.android.com/docs/core/interaction/accessories/aoa)

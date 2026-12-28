@@ -1,4 +1,4 @@
-//! `aa-example`: the example application of the SDK.
+//! `aa-service`: the service application of the SDK.
 //!
 //! Responsibilities: the command line, and the `probe` command, which switches
 //! a phone to accessory mode and opens it. The `run` command is in `session`.
@@ -54,8 +54,8 @@ use aa_adapter_usb::{
 use session::{Link, Pipelines, Settings, USB_TIMEOUT, Wireless, run_command};
 
 /// Shown when the command line is not understood.
-const USAGE: &str = "usage: aa-example probe --device vvvv:pppp
-       aa-example run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port |
+const USAGE: &str = "usage: aa-service probe --device vvvv:pppp
+       aa-service run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port |
                   --wireless ip:port --wifi-ssid <name> --wifi-password-file <file>
                   --wifi-bssid <address> [--phone <address>] [--device vvvv:pppp])
                   [--resolution 800x480|1280x720|1920x1080|720x1280|1080x1920]

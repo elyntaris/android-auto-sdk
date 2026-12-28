@@ -1,6 +1,6 @@
 # Development setup
 
-This guide prepares a computer to build and test the Android Auto Receiver SDK. It is for developers. Use the Docker image, or install the tools on the host. It also lists what a computer or embedded board needs to run the example application.
+This guide prepares a computer to build and test the Android Auto Receiver SDK. It is for developers. Use the Docker image, or install the tools on the host. It also lists what a computer or embedded board needs to run the service application.
 
 ## Table of Contents
 
@@ -165,7 +165,7 @@ These setups were tried:
 
 ## Software to run over Wi-Fi
 
-Install these on the computer that runs the example application, beside the packages of [Install on the host](#install-on-the-host). A run over USB needs only `usbutils`, to find the phone's ID, and, for hands-free calls, `bluez` and the PipeWire packages.
+Install these on the computer that runs the service application, beside the packages of [Install on the host](#install-on-the-host). A run over USB needs only `usbutils`, to find the phone's ID, and, for hands-free calls, `bluez` and the PipeWire packages.
 
 ```bash
 sudo apt install network-manager dnsmasq-base wpasupplicant bluez \

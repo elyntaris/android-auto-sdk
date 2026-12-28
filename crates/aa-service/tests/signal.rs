@@ -4,7 +4,7 @@
 //!
 //! Does not own: the session and its goodbye (see `aa-runtime`).
 //!
-//! Dependencies: the `aa-example` program, `rcgen`, the `kill` command.
+//! Dependencies: the `aa-service` program, `rcgen`, the `kill` command.
 //!
 //! Constraints: Unix; loopback only and no display; the certificate and key are
 //! generated at run time, written to the temporary directory and removed.
@@ -56,7 +56,7 @@ fn ended(program: &mut Child) -> Option<std::process::ExitStatus> {
 /// Verifies: F-19, F-07
 #[test]
 fn a_signal_stops_the_program() {
-    let dir = std::env::temp_dir().join(format!("aa-example-signal-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("aa-service-signal-{}", std::process::id()));
     fs::create_dir_all(&dir).expect("directory");
     let own = generate_simple_self_signed(vec!["head unit".to_owned()]).expect("generate");
     let (cert, key) = (dir.join("cert.pem"), dir.join("key.pem"));
@@ -68,7 +68,7 @@ fn a_signal_stops_the_program() {
     drop(free);
 
     for signal in ["TERM", "INT"] {
-        let mut program = Command::new(env!("CARGO_BIN_EXE_aa-example"))
+        let mut program = Command::new(env!("CARGO_BIN_EXE_aa-service"))
             .args(["run", "--cert"])
             .arg(&cert)
             .arg("--key")

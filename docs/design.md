@@ -16,7 +16,7 @@ How the current code implements the [architecture](architecture.md): source file
 - [Service protocol](#service-protocol)
 - [Wireless start-up](#wireless-start-up)
 - [Runner](#runner)
-- [Example application](#example-application)
+- [Service application](#service-application)
 - [GStreamer adapter](#gstreamer-adapter)
 - [USB adapter](#usb-adapter)
 - [TCP adapter and TLS](#tcp-adapter-and-tls)
@@ -38,7 +38,7 @@ This diagram joins the types that the later sections describe one at a time. Eac
 ```mermaid
 classDiagram
     direction TB
-    namespace aa_example {
+    namespace aa_service {
         class App
         class Sound
         class Screen {
@@ -133,13 +133,13 @@ classDiagram
     TransportWriter <|.. Writer : TCP
 ```
 
-`run` is the center. It asks the `Host`, which the example application implements as `App`, for a `Transport` and an `Engine`, and then moves bytes between the two. `App` connects the events of the `Engine` to the window, the speakers and the microphone.
+`run` is the center. It asks the `Host`, which the service application implements as `App`, for a `Transport` and an `Engine`, and then moves bytes between the two. `App` connects the events of the `Engine` to the window, the speakers and the microphone.
 
 | Part of the picture | Detail |
 |---|---|
 | `Engine`, `Tls` | [Protocol core](#protocol-core) |
 | `run`, `Host` | [Runner](#runner) |
-| `App`, `Screen`, `Sound` | [Example application](#example-application) |
+| `App`, `Screen`, `Sound` | [Service application](#service-application) |
 | Traits of `aa_platform` | [Platform interfaces](#platform-interfaces) |
 | Window, speakers and microphone | [GStreamer adapter](#gstreamer-adapter) |
 | USB link | [USB adapter](#usb-adapter) |
@@ -193,13 +193,13 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`keys.rs`](../crates/aa-adapter-gstreamer/src/keys.rs) | Window keys to head unit keys |
 | | [`audio.rs`](../crates/aa-adapter-gstreamer/src/audio.rs) | Speaker and microphone |
 | | [`part.rs`](../crates/aa-adapter-gstreamer/src/part.rs) | Builds the replaceable part of a pipeline |
-| `aa-example` | [`main.rs`](../crates/aa-example/src/main.rs) | Command line |
-| | [`session.rs`](../crates/aa-example/src/session.rs) | The host of the runner |
-| | [`cable.rs`](../crates/aa-example/src/cable.rs) | When USB has the phone in a wireless run |
-| | [`news.rs`](../crates/aa-example/src/news.rs) | The lines about the player, the route and the calls |
-| | [`sound.rs`](../crates/aa-example/src/sound.rs) | Three speaker streams; lowers media while the phone speaks |
-| | [`wireless.rs`](../crates/aa-example/src/wireless.rs) | Bluetooth side of a wireless run |
-| | [`pages.rs`](../crates/aa-example/src/pages.rs) | The UI service as the screen; who has the video |
+| `aa-service` | [`main.rs`](../crates/aa-service/src/main.rs) | Command line |
+| | [`session.rs`](../crates/aa-service/src/session.rs) | The host of the runner |
+| | [`cable.rs`](../crates/aa-service/src/cable.rs) | When USB has the phone in a wireless run |
+| | [`news.rs`](../crates/aa-service/src/news.rs) | The lines about the player, the route and the calls |
+| | [`sound.rs`](../crates/aa-service/src/sound.rs) | Three speaker streams; lowers media while the phone speaks |
+| | [`wireless.rs`](../crates/aa-service/src/wireless.rs) | Bluetooth side of a wireless run |
+| | [`pages.rs`](../crates/aa-service/src/pages.rs) | The UI service as the screen; who has the video |
 | `aa-fake-phone` | [`lib.rs`](../crates/aa-fake-phone/src/lib.rs), [`projection.rs`](../crates/aa-fake-phone/src/projection.rs) | Scripted phone for tests |
 | | [`verifier.rs`](../crates/aa-fake-phone/src/verifier.rs), [`main.rs`](../crates/aa-fake-phone/src/main.rs) | Checks the head unit certificate; command line |
 
@@ -209,7 +209,7 @@ An integrator connects the SDK to a platform by implementing these interfaces.
 
 | Interface | Must be implemented | Sample implementation |
 |---|---|---|
-| `Host` | To use the runner | `App` (`aa-example`) |
+| `Host` | To use the runner | `App` (`aa-service`) |
 | `TransportReader`, `TransportWriter` | Always | `ChunkReader`, `NusbOut` (`aa-adapter-usb`); `Reader`, `Writer` (`aa-adapter-tcp`); the same names in `aa-adapter-bluez` for the Bluetooth link |
 | `Tls` | Always; `aa-tls` provides it | `Connection`, made by `TlsClient` (`aa-tls`) |
 | `VideoOutput` | For video | `GstDisplay` (`aa-adapter-gstreamer`) |
@@ -749,9 +749,9 @@ Rules:
 - It must end when the failure would repeat: an incompatible version, TLS failing **twice in a row** before any phone accepted the head unit, TLS that cannot be set up, or an engine whose inbound limit is below **32 KiB**, one read and as much again for a waiting frame.
 - After a failed session, and after one that the host ended itself, it must have the link reset and discard input that is left over: the phone may still have sent data. A closed link needs no reset. The first connection is treated as after a failure, because an earlier run may have left a session open.
 
-## Example application
+## Service application
 
-`App` is the `Host` of the example. It owns the screen, the speakers and the microphone. The screen is the window or, with `--web`, the UI service.
+`App` is the `Host` of the application. It owns the screen, the speakers and the microphone. The screen is the window or, with `--web`, the UI service.
 
 A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. USB gets it while the phone, or any phone in accessory mode, is listed on the bus. A wireless session looks every **1 s** and says goodbye when the phone appears. The Bluetooth thread is told, and neither answers nor calls the phone while USB has it. The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count. After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged; an attempt while the phone is off the bus does not count. TCP connections that waited while USB had the phone are closed. As a workaround ([#92](https://github.com/honghai25985/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--phone` phone once, then calls it: calling a phone that was still connected did not start Android Auto. These times and counts are choices of this project.
 
@@ -847,8 +847,8 @@ flowchart TD
 
 Rules:
 
-- The example application must read the credentials from file paths given on the command line or in its configuration.
-- The example application must lower media to **0.2** of its loudness while speech plays or the phone holds the focus for lowered sound.
+- The service application must read the credentials from file paths given on the command line or in its configuration.
+- The service application must lower media to **0.2** of its loudness while speech plays or the phone holds the focus for lowered sound.
 - After **three sessions in a row** that ended for the video, the program must end and say so. **A minute** of video without a failure must start the count again.
 
 Error handling:
@@ -1066,4 +1066,4 @@ Rules:
 
 - [Architecture](architecture.md): approaches and boundaries.
 - [Verification](verification.md): tests and evidence.
-- [Running the example](running.md).
+- [Running the service application](running.md).
