@@ -1,4 +1,5 @@
-//! The lines that the application prints about the phone's player and route.
+//! The lines that the application prints about the phone's player, route and
+//! calls.
 //!
 //! Responsibilities: wording each event, once per change.
 //!
@@ -14,19 +15,27 @@ use aa_core::{Distance, Event};
 /// Longest line that is printed, in characters; a choice of this application.
 const MAX_LINE_CHARS: usize = 200;
 
+/// Longest name or number of a call that is printed, in characters.
+const MAX_NAME_CHARS: usize = 40;
+
 /// Words the news of the phone, leaving out what did not change.
 #[derive(Debug, Default)]
 pub(crate) struct News {
     /// The last line of each kind of news.
-    last: [String; 5],
+    last: [String; 6],
 }
 
 impl News {
     /// Returns the line to print for `event`, or `None` if it is no news of
-    /// the player or route, or says what the last one of its kind said.
+    /// the player, route or calls, or says what the last one of its kind said.
+    /// `ServicesAdvertised` forgets the last lines and returns `None`.
     ///
     /// Satisfies: F-17
     pub(crate) fn line(&mut self, event: &Event) -> Option<String> {
+        // A new session tells everything again.
+        if matches!(event, Event::ServicesAdvertised) {
+            self.last = Default::default();
+        }
         let (kind, line) = match event {
             Event::PlaybackChanged(playback) => (
                 0,
@@ -64,6 +73,26 @@ impl News {
                     guidance.arrival
                 ),
             ),
+            Event::CallsChanged { calls } => {
+                // Without the time, which moves every second.
+                let calls: Vec<_> = calls
+                    .iter()
+                    .map(|call| {
+                        format!(
+                            "{:?} {} {}",
+                            call.state,
+                            short(&call.name),
+                            short(&call.number)
+                        )
+                    })
+                    .collect();
+                let line = if calls.is_empty() {
+                    "none".to_owned()
+                } else {
+                    calls.join(", ")
+                };
+                (5, format!("call: {line}"))
+            }
             _ => return None,
         };
         let line = tamed(&line);
@@ -82,6 +111,12 @@ pub(crate) fn tamed(text: &str) -> String {
         !c.is_control() && !matches!(c, '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
     };
     text.chars().filter(harmless).take(MAX_LINE_CHARS).collect()
+}
+
+/// Returns the start of `text`, so that one call cannot push the next one off
+/// the line.
+pub(crate) fn short(text: &str) -> String {
+    text.chars().take(MAX_NAME_CHARS).collect()
 }
 
 /// Returns `distance` as the phone words it, or a dash.

@@ -10,7 +10,9 @@
 
 mod common;
 
-use aa_core::{CloseReason, DistanceUnit, Event, HeadUnit, Limits, PlaybackState, Service};
+use aa_core::{
+    CallState, CloseReason, DistanceUnit, Event, HeadUnit, Limits, PlaybackState, Service,
+};
 use common::{
     DISCOVERY_REQUEST, HANDSHAKE_DONE, VERSION_OK, engine_at, events, frame, now, running, sent,
 };
@@ -239,4 +241,68 @@ fn route_events_are_bounded() {
             "{id:#06x}"
         );
     }
+}
+
+/// Channel of the phone status service in these tests.
+const CALLS: u8 = 10;
+
+/// The phone status service is described, its calls are reported without
+/// showing who calls, and they count against the limit of waiting events.
+///
+/// Test case: TC-375
+/// Verifies: F-17, F-06, Q-02, Q-04
+#[test]
+fn calls_are_reported() {
+    let mut head_unit = HeadUnit::default();
+    head_unit.services = vec![Service::phone_status(CALLS)];
+    let mut engine = engine_at(Limits::default(), head_unit, now());
+    engine.receive(&VERSION_OK, now());
+    engine.receive(&HANDSHAKE_DONE, now());
+    sent(&mut engine);
+    engine.receive(&DISCOVERY_REQUEST, now());
+    let response = sent(&mut engine).concat();
+    let entry = [0x0a, 0x04, 0x08, CALLS, 0x52, 0x00];
+    assert!(response.windows(entry.len()).any(|window| window == entry));
+
+    let ringing = [
+        int(1, 4),
+        int(2, 0),
+        field(3, b"555-0100"),
+        field(4, b"Ada"),
+        field(6, &[7; 40]),
+    ]
+    .concat();
+    let held = [int(1, 2), int(2, 65)].concat();
+    let update = [field(1, &ringing), field(1, &held), int(2, 3)].concat();
+    let mut engine = running(Limits::default(), vec![Service::phone_status(CALLS)]);
+    engine.receive(&frame(CALLS, 0x8001, &update), now());
+    let got = events(&mut engine);
+    let [Event::CallsChanged { calls }] = &got[..] else {
+        panic!("{got:?}");
+    };
+    assert_eq!(calls.len(), 2);
+    assert_eq!(
+        (calls[0].state, &*calls[0].number, &*calls[0].name),
+        (CallState::Incoming, "555-0100", "Ada")
+    );
+    assert_eq!((calls[1].state, calls[1].seconds), (CallState::OnHold, 65));
+    let printed = format!("{got:?}");
+    assert!(
+        !printed.contains("Ada") && !printed.contains("555"),
+        "{printed}"
+    );
+
+    // No call is news too: the last one ended.
+    engine.receive(&frame(CALLS, 0x8001, &[]), now());
+    assert_eq!(
+        events(&mut engine),
+        [Event::CallsChanged { calls: Vec::new() }]
+    );
+
+    // Empty calls take memory too.
+    let limits = Limits::default().with_max_pending_event_bytes(100);
+    let mut engine = running(limits, vec![Service::phone_status(CALLS)]);
+    let many = [&field(1, &[])[..]; 20].concat();
+    engine.receive(&frame(CALLS, 0x8001, &many), now());
+    assert_eq!(events(&mut engine), [Event::Closed(CloseReason::Overflow)]);
 }

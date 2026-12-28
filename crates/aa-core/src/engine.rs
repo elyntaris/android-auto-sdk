@@ -43,7 +43,7 @@ use crate::wire::{
     Assembler, FLAG_CONTROL, FLAG_ENCRYPTED, FLAG_LAST, Frame, FrameDecoder, Message,
 };
 use crate::{
-    CoreError, Distance, Guidance, HeadUnit, Limits, Playback, Tls, TlsError, Track, Turn,
+    Call, CoreError, Distance, Guidance, HeadUnit, Limits, Playback, Tls, TlsError, Track, Turn,
 };
 
 /// Channel of the session's own messages (LIVI, aasdk; unverified).
@@ -266,6 +266,12 @@ pub enum Event {
     TurnChanged(Turn),
     /// The distances of the route, sent about every second.
     GuidanceChanged(Guidance),
+    /// The calls of the phone changed, or their time moved on. None are left
+    /// if `calls` is empty.
+    CallsChanged {
+        /// The calls.
+        calls: Vec<Call>,
+    },
     /// A message that the engine does not handle yet was ignored.
     Unhandled {
         /// Channel it arrived on.
@@ -367,18 +373,12 @@ impl fmt::Debug for Event {
                 .debug_struct("VoiceSession")
                 .field("active", active)
                 .finish(),
-            Self::PlaybackChanged(playback) => {
-                f.debug_tuple("PlaybackChanged").field(playback).finish()
-            }
-            Self::TrackChanged(track) => f.debug_tuple("TrackChanged").field(track).finish(),
-            Self::NavigationChanged { active } => f
-                .debug_struct("NavigationChanged")
-                .field("active", active)
-                .finish(),
-            Self::TurnChanged(turn) => f.debug_tuple("TurnChanged").field(turn).finish(),
-            Self::GuidanceChanged(guidance) => {
-                f.debug_tuple("GuidanceChanged").field(guidance).finish()
-            }
+            Self::PlaybackChanged(_)
+            | Self::TrackChanged(_)
+            | Self::NavigationChanged { .. }
+            | Self::TurnChanged(_)
+            | Self::GuidanceChanged(_)
+            | Self::CallsChanged { .. } => fmt_news(self, f),
             Self::Unhandled { channel, id, len } => f
                 .debug_struct("Unhandled")
                 .field("channel", channel)
@@ -387,6 +387,35 @@ impl fmt::Debug for Event {
                 .finish(),
             Self::Closed(reason) => f.debug_tuple("Closed").field(reason).finish(),
         }
+    }
+}
+
+/// Writes an event that tells about the player, the route or the calls. Their
+/// data hides what is private.
+///
+/// # Errors
+///
+/// Those of the formatter.
+fn fmt_news(event: &Event, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match event {
+        Event::PlaybackChanged(playback) => {
+            f.debug_tuple("PlaybackChanged").field(playback).finish()
+        }
+        Event::TrackChanged(track) => f.debug_tuple("TrackChanged").field(track).finish(),
+        Event::NavigationChanged { active } => f
+            .debug_struct("NavigationChanged")
+            .field("active", active)
+            .finish(),
+        Event::TurnChanged(turn) => f.debug_tuple("TurnChanged").field(turn).finish(),
+        Event::GuidanceChanged(guidance) => {
+            f.debug_tuple("GuidanceChanged").field(guidance).finish()
+        }
+        Event::CallsChanged { calls } => f
+            .debug_struct("CallsChanged")
+            .field("calls", calls)
+            .finish(),
+        // Written by the caller.
+        _ => Ok(()),
     }
 }
 
@@ -1205,6 +1234,11 @@ fn held_bytes(event: &Event) -> usize {
             let road = |name: &String| size_of::<String>() + name.len();
             turn.instruction.len() + turn.roads.iter().map(road).sum::<usize>()
         }
+        // An empty call takes memory too.
+        Event::CallsChanged { calls } => calls
+            .iter()
+            .map(|call| size_of::<Call>() + call.number.len() + call.name.len())
+            .sum(),
         Event::GuidanceChanged(guidance) => {
             let label =
                 |distance: &Option<Distance>| distance.as_ref().map_or(0, |d| d.label.len());
