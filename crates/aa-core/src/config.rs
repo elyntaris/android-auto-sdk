@@ -94,6 +94,41 @@ impl Service {
         }
     }
 
+    /// Returns the media status service with number `id`: the phone tells what
+    /// its player plays, reported as [`Event::PlaybackChanged`] and
+    /// [`Event::TrackChanged`].
+    ///
+    /// [`Event::PlaybackChanged`]: crate::Event::PlaybackChanged
+    /// [`Event::TrackChanged`]: crate::Event::TrackChanged
+    ///
+    /// Satisfies: F-17, F-06
+    #[must_use]
+    pub fn media_status(id: u8) -> Self {
+        Self {
+            id,
+            kind: ServiceKind::MediaStatus,
+            vehicle_sensors: &[],
+        }
+    }
+
+    /// Returns the navigation service with number `id`: the phone tells about
+    /// its route, reported as [`Event::NavigationChanged`],
+    /// [`Event::TurnChanged`] and [`Event::GuidanceChanged`].
+    ///
+    /// [`Event::NavigationChanged`]: crate::Event::NavigationChanged
+    /// [`Event::TurnChanged`]: crate::Event::TurnChanged
+    /// [`Event::GuidanceChanged`]: crate::Event::GuidanceChanged
+    ///
+    /// Satisfies: F-17, F-06
+    #[must_use]
+    pub fn navigation(id: u8) -> Self {
+        Self {
+            id,
+            kind: ServiceKind::Navigation,
+            vehicle_sensors: &[],
+        }
+    }
+
     /// Returns this input service with `keys`, the buttons and the knob of the
     /// head unit, which the engine then offers to the phone. Send them with
     /// [`Engine::send_key`](crate::Engine::send_key) and
@@ -248,6 +283,10 @@ pub enum ServiceKind {
     Audio(AudioStream),
     /// A microphone, which the caller records when the phone opens it.
     Microphone,
+    /// The phone tells the state and track of its player.
+    MediaStatus,
+    /// The phone tells the next turn and distances of its route.
+    Navigation,
 }
 
 /// What an audio output plays.

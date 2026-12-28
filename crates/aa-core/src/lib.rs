@@ -4,9 +4,10 @@
 //! transport and GUI. So far: an [`Engine`] that starts a session (version,
 //! TLS handshake through [`Tls`], authentication complete, service discovery
 //! of a [`HeadUnit`], its channels, ping and goodbye) within [`Limits`], runs
-//! the video, touch, sensor, audio and microphone services (audio and
-//! microphone sound pass through the caller), does framing and reassembly in
-//! [`wire`], and runs the wireless start-up over Bluetooth ([`Bootstrap`]).
+//! the video, touch, sensor, audio, microphone, media status and navigation
+//! services (audio and microphone sound pass through the caller), does framing
+//! and reassembly in [`wire`], and runs the wireless start-up over Bluetooth
+//! ([`Bootstrap`]).
 //!
 //! Does not own: I/O, transports, decoding, rendering or hardware policy.
 //!
@@ -19,6 +20,7 @@
 mod config;
 mod engine;
 mod error;
+mod info;
 mod limits;
 mod liveness;
 mod messages;
@@ -37,6 +39,7 @@ pub use engine::{
     AudioFocus, CloseReason, Engine, Event, Interruption, SendError, TouchAction, TouchPointer,
 };
 pub use error::CoreError;
+pub use info::{Distance, DistanceUnit, Guidance, Playback, PlaybackState, Track, Turn};
 pub use limits::Limits;
 pub use tls::{Tls, TlsError};
 pub use vehicle::{Gear, Location, SensorKind, SensorValue};

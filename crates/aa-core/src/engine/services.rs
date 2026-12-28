@@ -5,11 +5,11 @@
 //! ending what a service was doing when its channel closes.
 //!
 //! Does not own: opening channels, encryption or the session (see the engine),
-//! input and sensors (see `controls`), audio (see `audio`), or decoding the
-//! media.
+//! input and sensors (see `controls`), audio (see `audio`), media status and
+//! navigation (see `info`), or decoding the media.
 //!
-//! Dependencies: the engine, its `controls` and `audio` submodules, the message bodies and
-//! the service settings.
+//! Dependencies: the engine, its `controls`, `audio` and `info` submodules, the
+//! message bodies and the service settings.
 //!
 //! Constraints: no I/O. Bodies come from the phone and are untrusted.
 //!
@@ -22,6 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use prost::Message as _;
 
+use super::info;
 use super::{CloseReason, Engine, Event, State as Step, audio, controls};
 use crate::messages::{
     MediaAck, MediaConfig, MediaSetup, MediaSink, MediaStart, ServiceEntry, VideoEntry,
@@ -107,6 +108,9 @@ pub(super) fn entry(service: Service) -> ServiceEntry {
         }
         ServiceKind::Audio(stream) => entry.media_sink = Some(audio::audio_sink(stream)),
         ServiceKind::Microphone => entry.media_source = Some(audio::microphone()),
+        ServiceKind::MediaStatus | ServiceKind::Navigation => {
+            info::describe(service.kind, &mut entry);
+        }
         ServiceKind::Opaque => {}
     }
     entry
@@ -177,6 +181,14 @@ impl Engine {
             Some(ServiceKind::Sensors) => self.on_sensor(channel, id, &body),
             Some(ServiceKind::Audio(stream)) => self.on_audio(channel, stream, id, body),
             Some(ServiceKind::Microphone) => self.on_microphone(channel, id, &body),
+            Some(ServiceKind::MediaStatus) => {
+                self.on_media_status(channel, id, &body);
+                Ok(())
+            }
+            Some(ServiceKind::Navigation) => {
+                self.on_navigation(channel, id, &body);
+                Ok(())
+            }
             Some(ServiceKind::Opaque) | None => {
                 self.report(Event::Message { channel, id, body });
                 Ok(())
@@ -207,6 +219,8 @@ impl Engine {
             Some(ServiceKind::Touch(_) | ServiceKind::Sensors) => {
                 self.services.controls.unsubscribe(channel);
             }
+            // Nothing runs on them.
+            Some(ServiceKind::MediaStatus | ServiceKind::Navigation) => {}
             Some(ServiceKind::Opaque) | None => return false,
         }
         true

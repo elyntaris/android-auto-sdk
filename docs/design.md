@@ -169,6 +169,7 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`engine/services.rs`](../crates/aa-core/src/engine/services.rs) | Service entries, dispatch and video |
 | | [`engine/audio.rs`](../crates/aa-core/src/engine/audio.rs) | Audio, microphone and focus |
 | | [`engine/controls.rs`](../crates/aa-core/src/engine/controls.rs) | Touch and sensors |
+| | [`engine/info.rs`](../crates/aa-core/src/engine/info.rs), [`info.rs`](../crates/aa-core/src/info.rs) | Media status and navigation, and their data |
 | | [`config.rs`](../crates/aa-core/src/config.rs), [`limits.rs`](../crates/aa-core/src/limits.rs) | Head unit description and buffer limits |
 | | [`vehicle.rs`](../crates/aa-core/src/vehicle.rs) | Vehicle sensor kinds and values |
 | | [`wireless.rs`](../crates/aa-core/src/wireless.rs) | Wireless start-up exchange over Bluetooth |
@@ -191,6 +192,7 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | `aa-example` | [`main.rs`](../crates/aa-example/src/main.rs) | Command line |
 | | [`session.rs`](../crates/aa-example/src/session.rs) | The host of the runner |
 | | [`cable.rs`](../crates/aa-example/src/cable.rs) | When USB has the phone in a wireless run |
+| | [`news.rs`](../crates/aa-example/src/news.rs) | The lines about the player and the route |
 | | [`sound.rs`](../crates/aa-example/src/sound.rs) | Three speaker streams; lowers media while the phone speaks |
 | | [`wireless.rs`](../crates/aa-example/src/wireless.rs) | Bluetooth side of a wireless run |
 | `aa-fake-phone` | [`lib.rs`](../crates/aa-fake-phone/src/lib.rs), [`projection.rs`](../crates/aa-fake-phone/src/projection.rs) | Scripted phone for tests |
@@ -577,6 +579,22 @@ sequenceDiagram
 - Nothing may be recorded unless the phone has the microphone open. A session that ends must stop the recording.
 
 See [Need to Confirm](architecture.md#need-to-confirm), items 9 and 10.
+
+### Media status and navigation
+
+With these two services the phone tells the head unit about its player and its route, so that an application can show them on its own displays. The head unit only listens: it sends nothing on these channels after opening them.
+
+| Service | Message of the phone | Event |
+|---|---|---|
+| Media status | `0x8001` state, application, position | `PlaybackChanged` |
+| | `0x8003` title, artist, album, cover picture | `TrackChanged` |
+| Navigation | `0x8003` active, inactive or rerouting | `NavigationChanged` |
+| | `0x8006` steps of the route; only the first is reported | `TurnChanged` |
+| | `0x8007` distances and arrival | `GuidanceChanged` |
+
+The navigation descriptor must ask for messages at most every **500 ms**, of the kind without pictures (`2`). A phone dropped the session when offered kind `1` without picture sizes ([TC-949](verification.md#tc-949)). A body that does not decode and any other message must be reported as not handled, without ending the session. The text of a track, road or instruction must not appear in the `Debug` output of an event.
+
+The manoeuvre of a turn is a number: `1` depart, `3` and `4` keep left and right, `5` to `10` slight, normal and sharp turns, `11` and `12` U-turns, `13` to `24` ramps, `25` to `28` forks and merges, `32` to `35` and `43` to `46` roundabouts, `36` straight, `39` to `42` destination, and `0` unknown. Left is the odd number of each pair from `3` to `12`. See [Need to Confirm](architecture.md#need-to-confirm), item 16.
 
 ## Wireless start-up
 
