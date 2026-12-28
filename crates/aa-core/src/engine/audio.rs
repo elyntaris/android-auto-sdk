@@ -1,7 +1,8 @@
-//! The audio outputs, the microphone and the answers to focus requests.
+//! The audio outputs, the microphone and the audio and navigation focus.
 //!
 //! Responsibilities: their descriptors and channel messages, and the audio and
-//! navigation focus answers on the control channel.
+//! navigation focus answers on the control channel, and the caller taking and
+//! returning the audio focus.
 //!
 //! Does not own: playing (the caller gets the audio) or recording (the caller
 //! records), opening channels or encryption (see the engine).
@@ -24,7 +25,7 @@ use prost::Message as _;
 use super::services::{
     ACK, CODEC_CONFIG, CONFIG, CONFIG_READY, DATA, MAX_UNACKED, SETUP, START, STOP, decode,
 };
-use super::{AudioFocus, CloseReason, Engine, Event, SendError};
+use super::{AudioFocus, CloseReason, Engine, Event, Interruption, SendError, State};
 use crate::AudioStream;
 use crate::config::MICROPHONE_RATE_HZ;
 use crate::messages::{
@@ -71,6 +72,12 @@ const FOCUS_GAIN: i32 = 1;
 const FOCUS_GAIN_TRANSIENT: i32 = 2;
 /// Audio focus state: not held.
 const FOCUS_LOSS: i32 = 3;
+/// Audio focus state: lost for a while, and the phone may play on quietly.
+/// The states 4 and 5 and their use unasked come from open-android-auto
+/// `oaa/audio/AudioFocusStateEnum.proto` at `61eab61`. Unverified.
+const FOCUS_LOSS_DUCK: i32 = 4;
+/// Audio focus state: lost for a while.
+const FOCUS_LOSS_TRANSIENT: i32 = 5;
 /// Navigation focus: the phone's navigation is the one that guides.
 const NAVIGATION_PROJECTED: u32 = 2;
 
@@ -269,10 +276,62 @@ impl Engine {
             REQUEST_DUCKING => (FOCUS_GAIN_TRANSIENT, AudioFocus::MayDuck),
             _ => (FOCUS_LOSS, AudioFocus::Released),
         };
-        let notification = AudioFocusNotification { focus_state: state };
-        self.send_encrypted(AUDIO_FOCUS_NOTIFICATION, &notification.encode_to_vec())?;
+        // A gain for good ends what the caller took: the person's action on the
+        // phone wins. A gain for a while, as for a prompt, does not, so that the
+        // caller can still give back afterwards; neither does a release.
+        if focus == AudioFocus::Gain {
+            self.services.focus_taken = false;
+        }
+        self.send_audio_focus(state)?;
         self.report(Event::AudioFocusChanged { focus });
         Ok(())
+    }
+
+    /// Takes the audio focus from the phone for the caller's own sound, as
+    /// `how` says, until [`return_audio_focus`](Self::return_audio_focus) or
+    /// until the phone asks for it for good, which is reported as
+    /// [`Event::AudioFocusChanged`]. Does nothing unless the session runs.
+    /// May allocate; never blocks. A failure to send ends the session.
+    ///
+    /// Satisfies: F-11, DS-10
+    pub fn take_audio_focus(&mut self, how: Interruption) {
+        if self.state != State::Running {
+            return;
+        }
+        self.services.focus_taken = true;
+        let state = match how {
+            Interruption::Lower => FOCUS_LOSS_DUCK,
+            Interruption::Pause => FOCUS_LOSS_TRANSIENT,
+            Interruption::Stop => FOCUS_LOSS,
+        };
+        if let Err(reason) = self.send_audio_focus(state) {
+            self.close(reason);
+        }
+    }
+
+    /// Gives the phone back the audio focus that the caller took. Does nothing
+    /// if nothing is taken or the session does not run. May allocate; never
+    /// blocks. A failure to send ends the session.
+    ///
+    /// Satisfies: F-11, DS-10
+    pub fn return_audio_focus(&mut self) {
+        if self.state != State::Running || !self.services.focus_taken {
+            return;
+        }
+        self.services.focus_taken = false;
+        if let Err(reason) = self.send_audio_focus(FOCUS_GAIN) {
+            self.close(reason);
+        }
+    }
+
+    /// Tells the phone what it holds of the audio focus.
+    ///
+    /// # Errors
+    ///
+    /// The reason to close the session.
+    fn send_audio_focus(&mut self, state: i32) -> Result<(), CloseReason> {
+        let notification = AudioFocusNotification { focus_state: state };
+        self.send_encrypted(AUDIO_FOCUS_NOTIFICATION, &notification.encode_to_vec())
     }
 
     /// Gives the navigation focus to the phone.

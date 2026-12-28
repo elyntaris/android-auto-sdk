@@ -83,6 +83,8 @@ pub(super) struct State {
     /// Whether the head unit has the screen for its own use; the phone's
     /// screen is shown otherwise.
     native: bool,
+    /// Whether the caller has taken the audio focus and not yet returned it.
+    pub(super) focus_taken: bool,
     /// Channel of the microphone while the phone has it open.
     pub(super) microphone: Option<u8>,
     /// What the sensor and input services remember.

@@ -15,6 +15,7 @@ Without a window, the session authenticates the head unit, offers the phone no s
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
 - [Run over Wi-Fi](#run-over-wi-fi)
+- [Move the audio focus](#move-the-audio-focus)
 - [Hands-free calls](#hands-free-calls)
 - [Show the video](#show-the-video)
 - [What the application prints](#what-the-application-prints)
@@ -139,6 +140,7 @@ This shows a whole session without a phone. It does not show that a real phone b
 
    ```text
    press Enter to stop
+   type lower, pause, stop or back and press Enter to move the audio focus
    VersionAgreed { major: 6, minor: 1 }
    Authenticated
    ServicesAdvertised
@@ -192,6 +194,19 @@ To take the phone over USB as well, add `--device vvvv:pppp` to that command, wi
 - Workaround: on leaving USB, the application disconnects the Bluetooth of the `--phone` phone once and connects it again, because calling a connected phone did not start Android Auto. A phone call at that moment loses the computer's speakers and microphone. Without `--phone`, turn Bluetooth of the phone off and on.
 - After 3 attempts over USB with no session started, or 60 s after the first of them, wireless is offered again, and USB is tried again only after the cable is out for 5 s or more.
 - An error that ends the program, such as a rejected certificate or a Bluetooth failure, ends a USB session too.
+
+## Move the audio focus
+
+A head unit with a sound of its own, such as a parking beep, can ask the phone to step back. During a session, type one of these words in the terminal and press `Enter`:
+
+| Word | The phone is asked to |
+|---|---|
+| `lower` | Play on, quieter |
+| `pause` | Stop for a while |
+| `stop` | Stop, and not go on by itself |
+| `back` | Go on after `lower`, `pause` or `stop` |
+
+The application plays no sound of its own for this. If the phone asks for the focus for good meanwhile, it gets it, and `back` then does nothing. See [Need to Confirm](#need-to-confirm), item 13.
 
 ## Hands-free calls
 
@@ -358,6 +373,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
 11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
 12. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
+13. Whether a phone does what the words `lower`, `pause`, `stop` and `back` ask for. None was tried with a phone. Play music, type each word and listen.
 
 ## Related documents
 

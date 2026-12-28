@@ -33,7 +33,9 @@ pub use config::{
     AudioStream, FrameRate, HeadUnit, Key, MICROPHONE_RATE_HZ, Resolution, Service, ServiceKind,
     TouchConfig, VideoConfig,
 };
-pub use engine::{AudioFocus, CloseReason, Engine, Event, SendError, TouchAction, TouchPointer};
+pub use engine::{
+    AudioFocus, CloseReason, Engine, Event, Interruption, SendError, TouchAction, TouchPointer,
+};
 pub use error::CoreError;
 pub use limits::Limits;
 pub use tls::{Tls, TlsError};

@@ -12,7 +12,9 @@ mod common;
 
 use std::time::Duration;
 
-use aa_core::{AudioFocus, AudioStream, CloseReason, Event, HeadUnit, Limits, SendError, Service};
+use aa_core::{
+    AudioFocus, AudioStream, CloseReason, Event, HeadUnit, Interruption, Limits, SendError, Service,
+};
 use common::{
     DISCOVERY_REQUEST, HANDSHAKE_DONE, VERSION_OK, engine_at, events, frame, now, running, sent,
 };
@@ -378,4 +380,47 @@ fn a_voice_session_is_reported() {
         );
     }
     assert!(sent(&mut engine).is_empty());
+}
+
+/// The caller takes the focus for its own sound and gives it back once.
+///
+/// Test case: TC-364
+/// Verifies: F-11
+#[test]
+fn the_focus_is_taken_and_returned() {
+    let mut engine = running(Limits::default(), vec![media()]);
+    for (how, state) in [
+        (Interruption::Lower, 4),
+        (Interruption::Pause, 5),
+        (Interruption::Stop, 3),
+    ] {
+        engine.take_audio_focus(how);
+        assert_eq!(sent(&mut engine), [frame(0, 19, &[0x08, state])], "{how:?}");
+        engine.return_audio_focus();
+        assert_eq!(sent(&mut engine), [frame(0, 19, &[0x08, 1])], "{how:?}");
+    }
+    engine.return_audio_focus();
+    assert!(sent(&mut engine).is_empty());
+}
+
+/// A gain for good that the phone asks for ends what the caller took; a gain
+/// for a while, as for a prompt, and a release do not. Nothing is sent outside a running session.
+///
+/// Test case: TC-365
+/// Verifies: F-11, Q-01
+#[test]
+fn the_phone_can_take_the_focus_back() {
+    let mut engine = running(Limits::default(), vec![media()]);
+    for (request, returns) in [(1, 0), (2, 1), (3, 1), (4, 1)] {
+        engine.take_audio_focus(Interruption::Pause);
+        engine.receive(&frame(0, 18, &[0x08, request]), now());
+        sent(&mut engine);
+        engine.return_audio_focus();
+        assert_eq!(sent(&mut engine).len(), returns, "request {request}");
+    }
+    let mut early = engine_at(Limits::default(), HeadUnit::default(), now());
+    sent(&mut early);
+    early.take_audio_focus(Interruption::Stop);
+    early.return_audio_focus();
+    assert!(sent(&mut early).is_empty());
 }

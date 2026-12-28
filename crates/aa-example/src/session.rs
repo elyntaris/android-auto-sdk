@@ -1,8 +1,8 @@
 //! The `run` command: projection sessions with a phone, over USB, TCP or Wi-Fi.
 //!
 //! Responsibilities: loading the credentials, connecting, showing the video,
-//! playing the audio, sending recorded sound, touches and keys, printing what happens and stopping on a line of input or a
-//! closed window.
+//! playing the audio, sending recorded sound, touches and keys, printing what happens, moving the
+//! audio focus as typed, and stopping on an empty line or a closed window.
 //!
 //! Does not own: the session and reconnection (see `aa-runtime`), TLS, the
 //! transports or the window (see `aa-adapter-gstreamer`).
@@ -16,12 +16,12 @@
 //! window the phone is offered no service.
 
 use std::fs;
-use std::io;
+use std::io::{self, BufRead as _};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -31,8 +31,8 @@ use aa_adapter_usb::{
     AccessoryIdentity, Bus, NusbBus, UsbId, is_accessory, open_accessory, recover_accessory,
 };
 use aa_core::{
-    AudioStream, CloseReason, Engine, Event, FrameRate, HeadUnit, Limits, Resolution, Service,
-    TlsError, VideoConfig,
+    AudioStream, CloseReason, Engine, Event, FrameRate, HeadUnit, Interruption, Limits, Resolution,
+    Service, TlsError, VideoConfig,
 };
 #[cfg(feature = "gstreamer")]
 use aa_platform::{AudioError, AudioOutput};
@@ -224,6 +224,9 @@ struct App {
     video_since: Option<Instant>,
     /// Why the window ended.
     failure: Option<String>,
+    /// What was typed about the audio focus: what to take it for, or `None`
+    /// to return it.
+    focus: Option<Receiver<Option<Interruption>>>,
 }
 
 impl App {
@@ -247,6 +250,17 @@ impl App {
             sessions_behind: 0,
             video_since: None,
             failure: None,
+            focus: None,
+        }
+    }
+
+    /// Takes or returns the audio focus as typed since the last call.
+    fn move_focus(&self, engine: &mut Engine) {
+        for how in self.focus.iter().flat_map(Receiver::try_iter) {
+            match how {
+                Some(how) => engine.take_audio_focus(how),
+                None => engine.return_audio_focus(),
+            }
         }
     }
 
@@ -518,6 +532,7 @@ impl Host for App {
         self.check_window();
         self.watch_usb(engine, now);
         self.send_recorded(engine, now);
+        self.move_focus(engine);
         let kept_up = |since| now.saturating_duration_since(since) >= KEPT_UP;
         if !self.behind && self.video_since.is_some_and(kept_up) {
             self.sessions_behind = 0;
@@ -617,8 +632,11 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
         app.usb = Some(phone);
         app.cable = Some(Cable::new(Box::new(move || on_the_bus(phone))));
     }
-    stop_on_input(Arc::clone(&stop));
+    let (typed_focus, focus) = channel();
+    app.focus = Some(focus);
+    read_input(Arc::clone(&stop), typed_focus);
     say!("press Enter to stop");
+    say!("type lower, pause, stop or back and press Enter to move the audio focus");
     run(&mut app, Options::default(), &stop).map_err(|error| error.to_string())?;
     if let Some(Ok(failure)) = app.wireless.as_ref().map(|w| w.failure.try_recv()) {
         return Err(failure);
@@ -782,13 +800,39 @@ pub(crate) fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|error| format!("cannot read {}: {error}", path.display()))
 }
 
-/// Sets `stop` once a line arrives on standard input. The thread ends with the
-/// process.
-fn stop_on_input(stop: Arc<AtomicBool>) {
+/// What a line on standard input asks for.
+#[derive(Debug, PartialEq)]
+enum Typed {
+    /// End the program.
+    Quit,
+    /// Take the audio focus for this, or return it.
+    Focus(Option<Interruption>),
+}
+
+/// Returns what `line` asks for, or `None` if it is not understood.
+fn typed(line: &str) -> Option<Typed> {
+    Some(match line.trim() {
+        "" => Typed::Quit,
+        "lower" => Typed::Focus(Some(Interruption::Lower)),
+        "pause" => Typed::Focus(Some(Interruption::Pause)),
+        "stop" => Typed::Focus(Some(Interruption::Stop)),
+        "back" => Typed::Focus(None),
+        _ => return None,
+    })
+}
+
+/// Reads standard input: sends what is typed about the audio focus to
+/// `focus`, and sets `stop` on an empty line. A closed input does neither. The
+/// thread ends with the process.
+fn read_input(stop: Arc<AtomicBool>, focus: Sender<Option<Interruption>>) {
     thread::spawn(move || {
-        let mut line = String::new();
-        if matches!(io::stdin().read_line(&mut line), Ok(read) if read > 0) {
-            stop.store(true, Ordering::Relaxed);
+        // Bytes, not `lines`: one that is not UTF-8 must not end the thread.
+        for line in io::stdin().lock().split(b'\n').map_while(Result::ok) {
+            match typed(&String::from_utf8_lossy(&line)) {
+                Some(Typed::Quit) => return stop.store(true, Ordering::Relaxed),
+                Some(Typed::Focus(how)) => drop(focus.send(how)),
+                None => say!("not understood"),
+            }
         }
     });
 }
@@ -1369,5 +1413,24 @@ mod tests {
         let video = VideoConfig::new(Resolution::R1280x720, FrameRate::Fps30, DENSITY_DPI);
         assert!(chosen.contains(&Service::video(VIDEO_CHANNEL, video)));
         assert!(chosen.contains(&Service::touch(TOUCH_CHANNEL, 1280, 720).with_keys(WINDOW_KEYS)));
+    }
+
+    /// An empty line quits, four words move the audio focus, and anything else
+    /// does nothing.
+    ///
+    /// Test case: TC-366
+    /// Verifies: F-11
+    #[test]
+    fn typed_lines_are_understood() {
+        for (line, meant) in [
+            ("\n", Some(Typed::Quit)),
+            ("lower\n", Some(Typed::Focus(Some(Interruption::Lower)))),
+            ("pause\n", Some(Typed::Focus(Some(Interruption::Pause)))),
+            ("stop\r\n", Some(Typed::Focus(Some(Interruption::Stop)))),
+            (" back \n", Some(Typed::Focus(None))),
+            ("louder\n", None),
+        ] {
+            assert_eq!(typed(line), meant, "{line:?}");
+        }
     }
 }

@@ -553,6 +553,8 @@ sequenceDiagram
 
 Audio focus requests are `1` gain, `2` and `3` gain for a while (`3` over lowered sound) and `4` release. The answers are `1` held, `2` held for a while and `3` not held.
 
+The caller may take the audio focus for its own sound. The engine then sends the audio focus message without a request: `4` to lower, `5` to pause or `3` to stop, and `1` to give the focus back, see [Need to Confirm](architecture.md#need-to-confirm), item 14. A request of the phone meanwhile is granted as usual. A gain for good leaves nothing to give back. A gain for a while, as for a spoken prompt, and a release do not, so the caller can still give the focus back. Nothing is sent unless the session runs.
+
 The phone reports a voice session with message `17` on the control channel, `1` for its start and `2` for its end ([TC-946](verification.md#tc-946)). It needs no answer, and the engine tells the caller. Another value or a body that does not decode is reported as not handled.
 
 ```mermaid
@@ -762,7 +764,7 @@ sequenceDiagram
     C->>C: open_screen(pipelines)
     C->>A: new(tls, link, screen)
     C->>C: open_sound and open_microphone
-    C->>C: stop_on_input (Enter stops)
+    C->>C: read_input (empty line stops, words move the audio focus)
     C->>R: run(app, options, stop)
 ```
 

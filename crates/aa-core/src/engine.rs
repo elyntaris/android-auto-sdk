@@ -117,6 +117,21 @@ pub enum AudioFocus {
     Released,
 }
 
+/// What the caller's own sound asks of the phone's, with
+/// [`Engine::take_audio_focus`].
+///
+/// Satisfies: F-11
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Interruption {
+    /// Play on, quieter.
+    Lower,
+    /// Stop for a while, and go on once the focus is returned.
+    Pause,
+    /// Stop, and do not go on by itself.
+    Stop,
+}
+
 /// Something the engine reports. Owns its data.
 ///
 /// `Debug` prints the length of a message body or of video data, never its
