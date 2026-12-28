@@ -242,6 +242,7 @@ The keys of the window act as these buttons:
 | `Enter` | Select |
 | `Space` | Play or pause |
 | `n`, `p` | Next, previous track |
+| `m` | Voice button: asks the assistant to listen |
 | `[`, `]` | Turn the knob one step back, on |
 
 The window must have the focus, or `Enter` goes to the terminal and stops the application. A held key is one long press. Release a key before you switch to another window: the window does not see a release that happens elsewhere, and the key stays held until it is pressed and released again. Keys reach the window with `xvimagesink`, `ximagesink` and `glimagesink` on an X11 desktop ([TC-926](verification.md#tc-926)). Other sinks and Wayland were not tried. A phone acted on buttons and the knob ([TC-927](verification.md#tc-927), [TC-932](verification.md#tc-932)).
@@ -311,6 +312,7 @@ Events go to standard output, failures to standard error. No key, message conten
 | `no microphone: ...` | Recording is not possible (standard error), or the `--audio-in` pipeline cannot be used |
 | `no sound: ...` | No sound device could be opened, or the `--audio-out` pipeline cannot be used (standard error) |
 | `...; no sound until the next session` | Playing failed. The sound devices are opened again when each new session starts (standard error) |
+| `VoiceSession { active: true }` | The phone started a voice session; `false` means that it ended |
 | `Unhandled ...` | The phone sent a message that the application does not handle |
 | `...; starting a new session` | The window fell behind or could not decode the stream (standard error) |
 | `link lost: ...` | The connection failed |
@@ -356,6 +358,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
 11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
 12. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
+13. Whether the voice button starts the assistant of a phone, and whether the phone then reports the voice session. Both come from another source and were not tried. Press `m` with a phone and speak a request.
 
 ## Related documents
 

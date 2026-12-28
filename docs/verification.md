@@ -380,7 +380,7 @@ Partly verified: I-05, P-01, Q-04, F-13
 ## Need to Confirm
 
 1. Whether a certificate the phone's Android Auto app trusts can be obtained for this project on an ongoing basis, and from where. The runs in which a phone accepted the head unit used one that the developer obtained separately from the project; no certificate is shipped with the SDK or committed to the repository, and none should be. Confirm a source the project itself can rely on with the project owner.
-2. What message ID `17` on channel `0` is, and whether it needs an answer. A phone sent it twice near a voice request ([TC-932](#tc-932) record), and the SDK ignores it, so a behavior the phone expects could be missing. Check with a phone and a protocol source.
+2. Whether message ID `17` on channel `0` reports the start and end of a voice session. A protocol source says so, and the SDK reports it that way without an answer. A phone sent it twice near a voice request ([TC-932](#tc-932) record). Check with a phone.
 
 ## Related documents
 

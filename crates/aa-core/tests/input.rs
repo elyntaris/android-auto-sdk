@@ -325,3 +325,18 @@ fn unoffered_key_is_refused() {
         Err(SendError::ChannelNotOpen)
     );
 }
+
+/// The voice button is Android's search key.
+///
+/// Test case: TC-362
+/// Verifies: F-14
+#[test]
+fn the_search_key_is_sent_as_code_84() {
+    let offered = vec![Service::touch(TOUCH, 800, 480).with_keys(&[Key::Search])];
+    let mut engine = running(Limits::default(), offered);
+    engine
+        .send_key(Key::Search, true, now() + Duration::from_millis(1))
+        .expect("key");
+    let key = [0x22, 0x08, 0x0a, 0x06, 0x08, 0x54, 0x10, 0x01, 0x18, 0x00];
+    assert!(sent(&mut engine)[0].ends_with(&key));
+}
