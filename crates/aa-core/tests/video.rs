@@ -64,7 +64,7 @@ fn video_setup_is_answered() {
         sent(&mut engine),
         [
             frame(VIDEO, 0x8003, &[0x08, 0x02, 0x10, 0x01, 0x18, 0x00]),
-            frame(VIDEO, 0x8008, &[0x08, 0x01, 0x10, 0x00]),
+            frame(VIDEO, 0x8008, &[0x08, 0x01, 0x10, 0x01]),
         ]
     );
     assert_eq!(events(&mut engine), []);
@@ -266,8 +266,10 @@ fn caller_decides_who_has_the_screen() {
     assert!(sent(&mut engine).is_empty());
 
     engine.receive(&frame(VIDEO, 0x8000, &[0x08, 0x03]), now());
+    // Not asked for after a setup; asked for in the answer to a request.
+    let unasked = frame(VIDEO, 0x8008, &[0x08, 0x02, 0x10, 0x01]);
     let native = frame(VIDEO, 0x8008, &[0x08, 0x02, 0x10, 0x00]);
-    assert_eq!(sent(&mut engine)[1], native);
+    assert_eq!(sent(&mut engine)[1], unasked);
 
     engine.set_video_focus(true);
     assert_eq!(

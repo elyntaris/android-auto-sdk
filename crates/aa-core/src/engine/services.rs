@@ -278,9 +278,10 @@ impl Engine {
         };
         self.send_service(channel, CONFIG, &config.encode_to_vec())?;
         self.services.video_channels.insert(channel);
-        // Unasked: one phone sent no video without it (TC-919). It is still
-        // marked as asked for: openauto reports every focus so (unverified).
-        self.send_focus(channel, false)
+        // Unasked: one phone sent no video without it (TC-919). Marked so, as a
+        // recording in open-android-auto at `61eab61` shows (unverified):
+        // `captures/idle-baseline/aa_messages_idle-baseline.jsonl`.
+        self.send_focus(channel, true)
     }
 
     /// Passes video data to the caller.
@@ -365,7 +366,7 @@ impl Engine {
     }
 
     /// Tells the phone who has the screen. `unsolicited` says that it did not
-    /// ask, and is true only for a change that the caller makes.
+    /// ask: true after a setup and for a change that the caller makes.
     ///
     /// # Errors
     ///

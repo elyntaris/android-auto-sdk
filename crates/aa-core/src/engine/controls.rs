@@ -27,7 +27,8 @@ use super::{CloseReason, Engine, SendError, State as Step};
 use crate::messages::{
     CarLocation, CurrentGear, DrivingStatus, FuelLevel, InputReport, InputSource, KeyEvent,
     KeyEvents, NightMode, Odometer, ParkingBrake, Pointer, RelativeEvent, RelativeEvents, Sensor,
-    SensorBatch, SensorRequest, SensorSource, StatusResponse, Touch, Touchscreen, VehicleSpeed,
+    SensorBatch, SensorError, SensorRequest, SensorSource, StatusResponse, Touch, Touchscreen,
+    VehicleSpeed,
 };
 use crate::{Key, SensorKind, SensorValue, ServiceKind, TouchConfig};
 
@@ -43,6 +44,12 @@ const SENSOR_REQUEST: u16 = 0x8001;
 const SENSOR_RESPONSE: u16 = 0x8002;
 /// New sensor values.
 const SENSOR_BATCH: u16 = 0x8003;
+/// A sensor has no value. Source: open-android-auto
+/// `oaa/sensor/SensorErrorMessage.proto` at `61eab61`, which also gives
+/// [`SENSOR_ERROR_TRANSIENT`]. Unverified.
+const SENSOR_ERROR: u16 = 0x8004;
+/// Status of [`SENSOR_ERROR`]: an error that may pass.
+const SENSOR_ERROR_TRANSIENT: i32 = 2;
 /// Sensor type of night mode.
 const NIGHT_MODE: i32 = 10;
 /// Sensor type of the driving status.
@@ -415,14 +422,29 @@ impl Engine {
 
     /// Forgets the value of the vehicle sensor `kind`, such as a position
     /// after the satellite fix is lost, so that a later subscription does not
-    /// get it. Does nothing if no value is kept for `kind`. Never blocks.
-    ///
-    /// The phone is not told: no message that takes back a sent value is known
-    /// (`sensor.proto` of LIVI at `85a9bd2` lists none for it; unverified).
+    /// get it. A phone that subscribed is told that the sensor has no value
+    /// for now. Does nothing if no value is kept for `kind`. May allocate;
+    /// never blocks. A failure to send ends the session.
     ///
     /// Satisfies: F-15, DS-10
     pub fn clear_sensor(&mut self, kind: SensorKind) {
-        self.services.controls.vehicle_values.remove(&(kind as i32));
+        let kind = kind as i32;
+        let controls = &mut self.services.controls;
+        if controls.vehicle_values.remove(&kind).is_none()
+            || matches!(self.state, Step::Closing | Step::Closed)
+        {
+            return;
+        }
+        let Some(&channel) = controls.vehicle_channels.get(&kind) else {
+            return;
+        };
+        let error = SensorError {
+            kind,
+            status: SENSOR_ERROR_TRANSIENT,
+        };
+        if let Err(reason) = self.send_service(channel, SENSOR_ERROR, &error.encode_to_vec()) {
+            self.close(reason);
+        }
     }
 
     /// Sends the value of the vehicle sensor `kind`, if the caller has set one.
