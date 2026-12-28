@@ -386,6 +386,10 @@ impl App {
     /// Satisfies: F-07, F-13
     fn use_usb(&mut self, now: Instant) -> bool {
         let claimed = self.cable.as_mut().is_some_and(|cable| cable.claimed(now));
+        // Before the change, so that a hold is gone when the thread sees it.
+        if self.cable.as_mut().is_some_and(Cable::take_unplugged) {
+            self.tell(Signal::Unplugged);
+        }
         if claimed != self.on_usb {
             self.on_usb = claimed;
             if !claimed {
@@ -396,9 +400,6 @@ impl App {
                 "taking the phone over {}",
                 if claimed { "USB" } else { "Wi-Fi" }
             );
-        }
-        if self.cable.as_mut().is_some_and(Cable::take_unplugged) {
-            self.tell(Signal::Unplugged);
         }
         claimed
     }
@@ -1341,7 +1342,7 @@ mod tests {
         ));
         assert_eq!(
             received.try_iter().collect::<Vec<_>>(),
-            [Signal::Usb(true), Signal::Usb(false), Signal::Unplugged]
+            [Signal::Usb(true), Signal::Unplugged, Signal::Usb(false)]
         );
     }
 }

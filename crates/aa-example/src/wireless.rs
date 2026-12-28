@@ -61,6 +61,8 @@ trait Radio {
     -> Result<Option<(Address, Transport)>, BluetoothError>;
     /// As [`Profile::connect_phone`].
     fn call(&mut self, phone: Address) -> Result<(), BluetoothError>;
+    /// As [`Profile::disconnect_phone`].
+    fn disconnect(&mut self, phone: Address) -> Result<(), BluetoothError>;
     /// As [`Profile::is_connected`].
     fn connected(&mut self, phone: Address) -> Result<bool, BluetoothError>;
 }
@@ -77,6 +79,11 @@ impl Radio for Profile {
     /// Asks `BlueZ` to connect the phone.
     fn call(&mut self, phone: Address) -> Result<(), BluetoothError> {
         self.connect_phone(phone)
+    }
+
+    /// Asks `BlueZ` to drop the phone.
+    fn disconnect(&mut self, phone: Address) -> Result<(), BluetoothError> {
+        self.disconnect_phone(phone)
     }
 
     /// Asks `BlueZ` whether the phone is connected.
@@ -286,6 +293,7 @@ impl<R: Radio> Worker<R> {
     ///
     /// Satisfies: F-13, DS-12
     fn take_signals(&mut self, now: Instant) {
+        let had_usb = self.policy.usb;
         while let Ok(signal) = self.signals.try_recv() {
             match signal {
                 Signal::Connected => {
@@ -311,6 +319,18 @@ impl<R: Radio> Worker<R> {
                 }
                 Signal::Unplugged => self.policy.unplugged(),
             }
+        }
+        // shortcut(#92): calling a phone that is still connected does not start
+        // wireless Android Auto, so its Bluetooth is dropped first, calls with
+        // it. Only a named phone, which can be called back.
+        if had_usb
+            && !self.policy.usb
+            && self.policy.hold.is_none()
+            && let Some(phone) = self.phone
+            && self.radio.disconnect(phone).is_err()
+        {
+            // Without the reason, which can quote the phone's address.
+            complain!("cannot disconnect the phone");
         }
     }
 
@@ -479,6 +499,8 @@ mod tests {
     /// What the stand-in radio will give and was asked to do.
     #[derive(Default)]
     struct State {
+        /// Phones it was asked to disconnect.
+        dropped: Vec<Address>,
         /// Links that wait to be accepted.
         links: VecDeque<Transport>,
         /// Times the phone was called.
@@ -515,6 +537,12 @@ mod tests {
                 state.call_takes
             };
             thread::sleep(takes);
+            Ok(())
+        }
+
+        /// Records whom it was asked to drop.
+        fn disconnect(&mut self, phone: Address) -> Result<(), BluetoothError> {
+            self.0.lock().expect("state").dropped.push(phone);
             Ok(())
         }
 
@@ -866,5 +894,39 @@ mod tests {
         radio.0.lock().expect("state").links.push_back(back);
         worker.step(Instant::now()).expect("radio works");
         assert!(closed(&phone));
+    }
+
+    /// A call to a phone that is still connected starts nothing, so the
+    /// connection is dropped first.
+    ///
+    /// Test case: TC-358
+    /// Verifies: F-07, F-13
+    #[test]
+    fn leaving_usb_reconnects_the_phone() {
+        let radio = FakeRadio::default();
+        let (mut worker, signals) = worker(&radio, Some(PHONE));
+        let now = Instant::now();
+        signals.send(Signal::Usb(true)).expect("worker listens");
+        worker.step(now).expect("radio works");
+        assert!(radio.0.lock().expect("state").dropped.is_empty());
+        signals.send(Signal::Usb(false)).expect("worker listens");
+        worker.step(now).expect("radio works");
+        worker.step(now).expect("radio works");
+        let state = radio.0.lock().expect("state");
+        assert_eq!(state.dropped, [PHONE.parse().expect("address")]);
+        assert_eq!(state.calls, 1);
+    }
+
+    /// Test case: TC-359
+    /// Verifies: F-13
+    #[test]
+    fn a_phone_that_the_user_sent_away_is_not_reconnected() {
+        let radio = FakeRadio::default();
+        let (mut worker, signals) = worker(&radio, Some(PHONE));
+        for signal in [Signal::Usb(true), Signal::Goodbye(1), Signal::Usb(false)] {
+            signals.send(signal).expect("worker listens");
+        }
+        worker.step(Instant::now()).expect("radio works");
+        assert!(radio.0.lock().expect("state").dropped.is_empty());
     }
 }

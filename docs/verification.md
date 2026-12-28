@@ -131,6 +131,8 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-940"></a>TC-940 | With a phone that uses 5 GHz and the access point on 5 GHz, play music over a wireless session and listen. The music plays without breaks. | F-13 | pass |
 | <a id="tc-941"></a>TC-941 | With a paired phone in a USB session, receive a phone call. The call screen comes up, both sides hear each other through the computer, and music comes back after the call. | F-16 | pass |
 | <a id="tc-942"></a>TC-942 | With a paired phone in a wireless session on 5 GHz, place and end a call from the contacts in the window. Both sides hear each other through the computer, and music comes back after the call. | F-16 | pass |
+| <a id="tc-943"></a>TC-943 | During a wireless session of a run that also names the phone's USB ID, plug the phone in. A USB session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
+| <a id="tc-944"></a>TC-944 | Then unplug it, with `--phone` naming the phone. A wireless session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -273,6 +275,14 @@ TC-941 and TC-942 record. A Samsung S26 Ultra and the computer of the [TC-934](#
 | Sound | Both sides clear. Quiet on the computer; during the USB call its speaker volume was at **39%** |
 | Call screen | Came up by itself for an incoming call. For a call dialled on the phone, only after a click on its icon (seen once) |
 | Call on 2.4 GHz | In one run the session ended with `Closed(Timeout)` when a call was made, then started again. Not seen on 5 GHz (one call) |
+
+TC-943 and TC-944 record. A Samsung S26 Ultra and the computer and adapter of the [TC-934](#tc-934) record, on 2026-12-28, `aa-example run` with `--wireless`, `--phone` and `--device`. The Android and Android Auto versions were not recorded. The results are the developer's report and the printed lines.
+
+| Item | Value |
+|---|---|
+| Plug in | `taking the phone over USB`, `Closed(LocalShutdown)`, then a session with `VideoStarted`. Passed with commit `8f88202` |
+| Unplug, first try | With commit `8f88202`: `taking the phone over Wi-Fi`, then no Bluetooth link from the phone for about 5 minutes. A session started within **7 s** of disconnecting the phone's Bluetooth by hand |
+| Unplug, with the workaround | `a phone opened the Bluetooth link`, one `cannot connect: the phone has not connected`, then a session with `VideoStarted`. Built from `8f88202` with the workaround before it was committed |
 
 TC-940 record. A Samsung S26 Ultra and the computer and adapter of the [TC-934](#tc-934) record, on 2026-12-28, the access point on 5 GHz, channel 36, and Bluetooth on the same USB adapter. `aa-example run` without `--phone`, built with the `gstreamer` and `wireless` features from commit `79eec61`.
 

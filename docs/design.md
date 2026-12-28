@@ -593,7 +593,7 @@ sequenceDiagram
     H->>P: Ping answer (9)
 ```
 
-`aa_adapter_bluez::register` offers the profile with the service UUID (universally unique identifier) `4de17a00-52cb-11e6-bdf4-0800200c9a66` on RFCOMM (serial link over Bluetooth) channel **8**. `Profile::accept` returns each phone with its link, `connect_phone` asks BlueZ to connect the hands-free gateway profile of a paired phone (see [Need to Confirm](architecture.md#need-to-confirm), item 13), and `is_connected` tells whether the phone is there. Only one program at a time **can** offer the profile. At most two connections wait, and `accept` takes the newest. After a restart of BlueZ, `accept` reports that the registration is lost.
+`aa_adapter_bluez::register` offers the profile with the service UUID (universally unique identifier) `4de17a00-52cb-11e6-bdf4-0800200c9a66` on RFCOMM (serial link over Bluetooth) channel **8**. `Profile::accept` returns each phone with its link, `connect_phone` asks BlueZ to connect the hands-free gateway profile of a paired phone (see [Need to Confirm](architecture.md#need-to-confirm), item 13), `disconnect_phone` drops every connection with it, and `is_connected` tells whether the phone is there. Only one program at a time **can** offer the profile. At most two connections wait, and `accept` takes the newest. After a restart of BlueZ, `accept` reports that the registration is lost.
 
 - The profile **must** require authentication, so that only a paired phone reaches the link.
 - Pairing and discoverability **must** be set up outside the SDK.
@@ -719,7 +719,7 @@ Rules:
 
 `App` is the `Host` of the example. It owns the window, the speakers and the microphone.
 
-A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. USB gets it while the phone, or any phone in accessory mode, is listed on the bus. A wireless session looks every **1 s** and says goodbye when the phone appears. The Bluetooth thread is told, and neither answers nor calls the phone while USB has it. The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count. After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged; an attempt while the phone is off the bus does not count. TCP connections that waited while USB had the phone are closed. These times and counts are choices of this project.
+A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. USB gets it while the phone, or any phone in accessory mode, is listed on the bus. A wireless session looks every **1 s** and says goodbye when the phone appears. The Bluetooth thread is told, and neither answers nor calls the phone while USB has it. The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count. After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged; an attempt while the phone is off the bus does not count. TCP connections that waited while USB had the phone are closed. As a workaround ([#92](https://github.com/honghai25985/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--phone` phone once, then calls it: calling a phone that was still connected did not start Android Auto. These times and counts are choices of this project.
 
 ```mermaid
 classDiagram
