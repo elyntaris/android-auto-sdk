@@ -751,9 +751,9 @@ Rules:
 
 ## Service application
 
-`App` is the `Host` of the application. It owns the screen, the speakers and the microphone. The screen is the window or, with `--web`, the UI service.
+`App` is the `Host` of the application. It owns the screen, the speakers and the microphone. The screen is the window or, with `--ws-port`, the UI service.
 
-A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. USB gets it while the phone, or any phone in accessory mode, is listed on the bus. A wireless session looks every **1 s** and says goodbye when the phone appears. The Bluetooth thread is told, and neither answers nor calls the phone while USB has it. The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count. After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged; an attempt while the phone is off the bus does not count. TCP connections that waited while USB had the phone are closed. As a workaround ([#92](https://github.com/honghai25985/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--phone` phone once, then calls it: calling a phone that was still connected did not start Android Auto. These times and counts are choices of this project.
+A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. USB gets it while the phone, or any phone in accessory mode, is listed on the bus. A wireless session looks every **1 s** and says goodbye when the phone appears. The Bluetooth thread is told, and neither answers nor calls the phone while USB has it. The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count. After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged; an attempt while the phone is off the bus does not count. TCP connections that waited while USB had the phone are closed. As a workaround ([#92](https://github.com/honghai25985/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--bt-phone` phone once, then calls it: calling a phone that was still connected did not start Android Auto. These times and counts are choices of this project.
 
 ```mermaid
 classDiagram
@@ -867,7 +867,7 @@ flowchart LR
     Window["App::report"] -->|"lost, goodbye"| Thread
 ```
 
-The thread answers each phone that opens the link, and calls the phone named with `--phone` while no link and no session exist and USB does not have the phone, **15 s** after the last call returned or the last exchange ended.
+The thread answers each phone that opens the link, and calls the phone named with `--bt-phone` while no link and no session exist and USB does not have the phone, **15 s** after the last call returned or the last exchange ended.
 
 - A lost or ended session **must** close the Bluetooth link.
 - A link that the phone opens again during a session **must** stay open: no second TCP connection follows.

@@ -75,7 +75,7 @@ The F-01 status covers the AOA setup requests and the discovery and reconnection
 
 ## Evidence
 
-Records name the application as it was called at the time of the run, which may be `aa-example`.
+Records name the application as it was called at the time of the run, which may be `aa-example`, and name its options as they were then.
 
 Record here the evidence for requirements checked by review, CI job, developer build or measurement. `Result` is `pass`, `fail` or `not run`. The rows below were checked on 2026-12-25 in the environment in [Assumptions](#assumptions), unless a row states its own date and machine. "Review" means reading the files, not a tool result.
 
@@ -102,7 +102,7 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-908"></a>TC-908 | Run `aa-service run`, built with the `gstreamer` feature, against a real phone, and play music on the phone. The music is heard. | F-11 | pass |
 | <a id="tc-909"></a>TC-909 | In such a run, play music and start navigation in Google Maps. The music gets quieter during the spoken prompts. | F-11 | pass |
 | <a id="tc-910"></a>TC-910 | In such a run, ask the phone's assistant a question by voice. The answer fits the question. | F-12 | pass |
-| <a id="tc-911"></a>TC-911 | On a Raspberry Pi 4B, run the application with a phone and `--video "v4l2h264dec ! videoconvert ! xvimagesink"`. The picture is right, touch works and music is heard. | F-08, F-09, F-11 | pass |
+| <a id="tc-911"></a>TC-911 | On a Raspberry Pi 4B, run the application with a phone and `--gs-video "v4l2h264dec ! videoconvert ! xvimagesink"`. The picture is right, touch works and music is heard. | F-08, F-09, F-11 | pass |
 | <a id="tc-912"></a>TC-912 | On a Raspberry Pi 4B, run `cargo test -p aa-adapter-gstreamer --features gstreamer --test pipeline -- --ignored`. The hardware decoder gives out one picture without waiting for the next. | F-08, Q-02 | pass |
 | <a id="tc-913"></a>TC-913 | In the run of [TC-911](#tc-911), play music and start navigation in Google Maps. The music gets quieter during the spoken directions. | F-11 | pass |
 | <a id="tc-914"></a>TC-914 | With a real phone in a running session, send pings padded so that their frame is **512 bytes**, one USB packet. Each is answered before the next message is written. | F-02 | pass |
@@ -135,7 +135,7 @@ Record here the evidence for requirements checked by review, CI job, developer b
 | <a id="tc-941"></a>TC-941 | With a paired phone in a USB session, receive a phone call. The call screen comes up, both sides hear each other through the computer, and music comes back after the call. | F-16 | pass |
 | <a id="tc-942"></a>TC-942 | With a paired phone in a wireless session on 5 GHz, place and end a call from the contacts in the window. Both sides hear each other through the computer, and music comes back after the call. | F-16 | pass |
 | <a id="tc-943"></a>TC-943 | During a wireless session of a run that also names the phone's USB ID, plug the phone in. A USB session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
-| <a id="tc-944"></a>TC-944 | Then unplug it, with `--phone` naming the phone. A wireless session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
+| <a id="tc-944"></a>TC-944 | Then unplug it, with `--bt-phone` naming the phone. A wireless session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
 | <a id="tc-945"></a>TC-945 | Run the application with `--resolution 1280x720` against a phone over USB. A session starts, and the window shows the phone's screen at that size. | F-08 | pass |
 | <a id="tc-946"></a>TC-946 | With a session over USB, press `m` in the window and speak a request. The assistant answers, and the application prints the start and the end of the voice session. | F-14, F-12 | pass |
 | <a id="tc-947"></a>TC-947 | With music playing in a session over USB, type `lower`, `pause` and `stop`, each followed by `back`. The music gets quieter, pauses or stops. It goes on after `back`, except after `stop`. | F-11 | pass |

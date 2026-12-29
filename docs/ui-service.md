@@ -54,16 +54,16 @@ cargo run -p aa-service \
         --cert <certificate file> \
         --key <key file> \
         --device vvvv:pppp \
-        --web 8765 \
-        --web-token-file "$XDG_RUNTIME_DIR/android-auto.token"
+        --ws-port 8765 \
+        --ws-token-file "$XDG_RUNTIME_DIR/android-auto.token"
 ```
 
 `vvvv:pppp` is the USB ID of the phone, see [Running the service application](running.md). Add `wireless` to `--features` for a [wireless run](wireless-setup.md).
 
 | Option | Meaning |
 |---|---|
-| `--web <port>` | Port on `127.0.0.1`. It takes the place of the window, so `--sink` and `--video` cannot be used with it |
-| `--web-token-file <file>` | Where the token is written, readable by your user only. Required with `--web` |
+| `--ws-port <port>` | Port on `127.0.0.1`. It takes the place of the window, so `--gs-video-sink` and `--gs-video` cannot be used with it |
+| `--ws-token-file <file>` | Where the token is written, readable by your user only. Required with `--ws-port` |
 
 The port stays as you chose it. The token is new at every start, so your application must read the file again after the service restarts.
 

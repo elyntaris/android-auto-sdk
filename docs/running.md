@@ -83,21 +83,23 @@ This downloads the source code and compiles the two programs used in this guide:
 
 Use one of the last three. The options below follow it, in any order, each at most once:
 
+A prefix names what an option needs: `--gs-` GStreamer (the `gstreamer` feature), `--ws-` the WebSocket [UI service](ui-service.md), `--wifi-` and `--bt-` a [wireless run](wireless-setup.md) (the `wireless` feature).
+
 | Option | Meaning | Without it |
 |---|---|---|
 | `--wifi-ssid <name>` | Name of the network. Required with `--wireless` | |
 | `--wifi-password-file <file>` | File with the password. Required with `--wireless` | |
 | `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wireless` | |
-| `--phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
+| `--bt-phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
 | `--device vvvv:pppp` | With `--wireless`: also take the phone over USB | Wi-Fi only |
-| `--web <port>` | Show the head unit in another application instead of a window, see [UI service](ui-service.md). Needs `gstreamer`; not with `--sink` or `--video` | A window |
-| `--web-token-file <file>` | Where the service writes its token. Required with `--web` | |
+| `--ws-port <port>` | Show the head unit in another application instead of a window, see [UI service](ui-service.md). Needs `gstreamer`; not with `--gs-video-sink` or `--gs-video` | A window |
+| `--ws-token-file <file>` | Where the service writes its token. Required with `--ws-port` | |
 | `--resolution <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
 | `--screen <width>x<height>` | Size of your screen, whose shape the phone draws in, see [Fit the screen](#fit-the-screen) | The shape of the video |
-| `--sink <element>` | Video sink behind the software decoder | `xvimagesink` |
-| `--video <pipeline>` | Video decoder and sink; not with `--sink` | Software decoder and the sink |
-| `--audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
-| `--audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
+| `--gs-video-sink <element>` | Video sink behind the software decoder | `xvimagesink` |
+| `--gs-video <pipeline>` | Video decoder and sink; not with `--gs-video-sink` | Software decoder and the sink |
+| `--gs-audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
+| `--gs-audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
 
 The last five options need the `gstreamer` feature. [Show the video](#show-the-video) says more about the last five; [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
 
@@ -195,7 +197,7 @@ To take the phone over USB as well, add `--device vvvv:pppp` to that command, wi
 - While the phone is on USB, the session runs over USB and wireless Android Auto is refused. Bluetooth stays connected for calls.
 - Plugging the phone in ends a wireless session, and a USB session follows.
 - After the cable is out, wireless is offered again within about 10 s. A USB attempt that is running has to end first.
-- Workaround: on leaving USB, the application disconnects the Bluetooth of the `--phone` phone once and connects it again, because calling a connected phone did not start Android Auto. A phone call at that moment loses the computer's speakers and microphone. Without `--phone`, turn Bluetooth of the phone off and on.
+- Workaround: on leaving USB, the application disconnects the Bluetooth of the `--bt-phone` phone once and connects it again, because calling a connected phone did not start Android Auto. A phone call at that moment loses the computer's speakers and microphone. Without `--bt-phone`, turn Bluetooth of the phone off and on.
 - After 3 attempts over USB with no session started, or 60 s after the first of them, wireless is offered again, and USB is tried again only after the cable is out for 5 s or more.
 - An error that ends the program, such as a rejected certificate or a Bluetooth failure, ends a USB session too.
 
@@ -266,7 +268,7 @@ The keys of the window act as these buttons:
 
 The window must have the focus, or `Enter` goes to the terminal and stops the application. A held key is one long press. Release a key before you switch to another window: the window does not see a release that happens elsewhere, and the key stays held until it is pressed and released again. Keys reach the window with `xvimagesink`, `ximagesink` and `glimagesink` on an X11 desktop ([TC-926](verification.md#tc-926)). Other sinks and Wayland were not tried. A phone acted on buttons and the knob ([TC-927](verification.md#tc-927), [TC-932](verification.md#tc-932)).
 
-`--sink <element>` at the end of the command names another GStreamer video sink; the default is `xvimagesink`. Which input a sink reports differs. This table comes from the functions that the plugins of GStreamer 1.24.2 use; see [Need to Confirm](#need-to-confirm), item 5:
+`--gs-video-sink <element>` at the end of the command names another GStreamer video sink; the default is `xvimagesink`. Which input a sink reports differs. This table comes from the functions that the plugins of GStreamer 1.24.2 use; see [Need to Confirm](#need-to-confirm), item 5:
 
 | Sink | Mouse | Touchscreen |
 |---|---|---|
@@ -284,11 +286,11 @@ Three options take a [GStreamer pipeline description](https://gstreamer.freedesk
 
 | Option | Replaces | Default | The description must |
 |---|---|---|---|
-| `--video` | Decoder and video sink | `avdec_h264 ! videocrop name=crop ! videoconvert ! xvimagesink` | Take H.264 and end in a sink |
-| `--audio-out` | Speakers | `autoaudiosink` | Take raw audio and end in a sink |
-| `--audio-in` | Microphone | `autoaudiosrc` | Start with a source and give raw audio |
+| `--gs-video` | Decoder and video sink | `avdec_h264 ! videocrop name=crop ! videoconvert ! xvimagesink` | Take H.264 and end in a sink |
+| `--gs-audio-out` | Speakers | `autoaudiosink` | Take raw audio and end in a sink |
+| `--gs-audio-in` | Microphone | `autoaudiosrc` | Start with a source and give raw audio |
 
-`--video` cannot be used with `--sink`. For example:
+`--gs-video` cannot be used with `--gs-video-sink`. For example:
 
 ```bash
 cargo run -p aa-service \
@@ -297,22 +299,22 @@ cargo run -p aa-service \
         --cert <certificate file> \
         --key <key file> \
         --device vvvv:pppp \
-        --video "avdec_h264 ! videoconvert ! glimagesink" \
-        --audio-out "audioconvert ! pulsesink" \
-        --audio-in "pulsesrc"
+        --gs-video "avdec_h264 ! videoconvert ! glimagesink" \
+        --gs-audio-out "audioconvert ! pulsesink" \
+        --gs-audio-in "pulsesrc"
 ```
 
 On a Raspberry Pi 4B this description decodes in hardware, and has run with a phone ([TC-911](verification.md#tc-911)):
 
 ```bash
---video "v4l2h264dec ! videoconvert ! xvimagesink"
+--gs-video "v4l2h264dec ! videoconvert ! xvimagesink"
 ```
 
 The parts need their GStreamer plugins. `pulsesink` and `pulsesrc` are in the good plugins.
 
-- With `--screen`, a `--video` description must hold `videocrop name=crop` after the decoder. Without it the margins show as black bars. Touches still arrive at the right place.
+- With `--screen`, a `--gs-video` description must hold `videocrop name=crop` after the decoder. Without it the margins show as black bars. Touches still arrive at the right place.
 
-- The `--audio-out` description is opened three times, once each for media, speech and system sounds. Choose a device that several streams can share. An Advanced Linux Sound Architecture (ALSA) `hw:` device accepts one stream only, so there is no sound.
+- The `--gs-audio-out` description is opened three times, once each for media, speech and system sounds. Choose a device that several streams can share. An Advanced Linux Sound Architecture (ALSA) `hw:` device accepts one stream only, so there is no sound.
 - A hardware video decoder can hold each picture until the next one arrives. The screen then stays one picture behind when it stops changing.
 - Touch works only if the video sink reports it (see the table above).
 
@@ -349,8 +351,8 @@ Events go to standard output, failures to standard error. No key or phone name i
 | `AudioStarted ...`, `AudioStopped ...` | The phone started or stopped an audio stream |
 | `AudioFocusChanged ...` | The phone took or gave back the audio focus |
 | `MicrophoneOpened ...`, `MicrophoneClosed ...` | The phone started or stopped listening |
-| `no microphone: ...` | Recording is not possible (standard error), or the `--audio-in` pipeline cannot be used |
-| `no sound: ...` | No sound device could be opened, or the `--audio-out` pipeline cannot be used (standard error) |
+| `no microphone: ...` | Recording is not possible (standard error), or the `--gs-audio-in` pipeline cannot be used |
+| `no sound: ...` | No sound device could be opened, or the `--gs-audio-out` pipeline cannot be used (standard error) |
 | `...; no sound until the next session` | Playing failed. The sound devices are opened again when each new session starts (standard error) |
 | `player: ...`, `track: ...` | The phone's player, printed when it changes |
 | `navigation: ...`, `turn: ...`, `distance: ...` | The route that the phone follows, printed when it changes |
@@ -374,10 +376,10 @@ The exit status is `0` after Enter or a signal to stop, `1` for a failure and `2
 | `cannot read <file>: ...` | A certificate or key file cannot be read. Nothing was connected. | Check the path and the access rights. |
 | A message about the certificate or private key | A file holds no usable PEM data. | Check the format of both files. |
 | `the phone rejects the protocol version (...)` | The phone does not accept version `6.1`. | Report the phone model and the version. |
-| `the video output ended: ...` | The window could not open, or was closed | Check the sink name or `--video` description and the graphical session |
+| `the video output ended: ...` | The window could not open, or was closed | Check the sink name or `--gs-video` description and the graphical session |
 | `..., in 3 sessions in a row; ...` | The window could not keep up with, or could not decode, the video | Run on a faster machine, or check the video stream |
-| `the UI service needs sound; ...` | `--web` was given without the `gstreamer` feature | Build with the feature |
-| `this build has no window or sound; ...` | `--sink`, `--video`, `--audio-out` or `--audio-in` was given without the `gstreamer` feature | Build with the feature |
+| `the UI service needs sound; ...` | `--ws-port` was given without the `gstreamer` feature | Build with the feature |
+| `this build has no window or sound; ...` | `--gs-video-sink`, `--gs-video`, `--gs-audio-out` or `--gs-audio-in` was given without the `gstreamer` feature | Build with the feature |
 | `TLS failed before the phone accepted: ...` | TLS failed **twice in a row** and no session had started. The phone may refuse the certificate. | Check that the certificate and key belong together and are accepted by phones. |
 
 The application gives up after `the phone rejects the protocol version` and `TLS failed before the phone accepted`, because connecting again would not help.
@@ -398,7 +400,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 6. Whether a sink other than the default reports a closed window while no video arrives. The default and `ximagesink` do ([TC-924](verification.md#tc-924)); `glimagesink` does not. Close the window of the sink you use.
 7. Whether other phones send exactly one picture in each video message, as the window assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
 8. Whether spoken guidance and system sounds are heard in full. Music was lowered under navigation prompts with a phone ([TC-909](verification.md#tc-909), [TC-913](verification.md#tc-913)). No confirmed source gives the byte order of the samples; music was heard with little-endian ([TC-908](verification.md#tc-908)). Listen with a phone.
-9. Whether the pipelines of `--video`, `--audio-out` and `--audio-in` work with other devices. A hardware `--video` pipeline has run on a Raspberry Pi 4B ([TC-911](verification.md#tc-911), [TC-912](verification.md#tc-912)). Video started with a phone on x86_64 when `--video` used `glimagesink` and the audio options named `pulsesink` and `pulsesrc`; no sound or recording was checked. Try each with its device.
+9. Whether the pipelines of `--gs-video`, `--gs-audio-out` and `--gs-audio-in` work with other devices. A hardware `--gs-video` pipeline has run on a Raspberry Pi 4B ([TC-911](verification.md#tc-911), [TC-912](verification.md#tc-912)). Video started with a phone on x86_64 when `--gs-video` used `glimagesink` and the audio options named `pulsesink` and `pulsesrc`; no sound or recording was checked. Try each with its device.
 10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
 11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
 12. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
