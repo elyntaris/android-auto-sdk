@@ -1165,7 +1165,7 @@ classDiagram
 
 `open_accessory` switches the phone only when no accessory is present yet. `recover_accessory` resets an accessory before that, when the runner asks for a recovery. The runner asks after a session that failed or that the host ended, and on the first connection.
 
-`open_any_accessory` does the same without a named phone. It asks each of `Bus::candidates` until one accepts, and counts the failures in the `Refusals` of the caller, by the device's place on the bus. `candidates` leaves out devices by their USB class, and its default lists none.
+`open_any_accessory` does the same without a named phone. It asks each of `Bus::candidates` until one accepts, and counts the failures in the `Refusals` of the caller, by the device's place on the bus. It counts denied devices instead of blaming them: see `AoaError::NoPhone`. `candidates` leaves out devices by their USB class, and its default lists none.
 
 ```mermaid
 sequenceDiagram

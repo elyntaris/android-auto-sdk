@@ -265,7 +265,7 @@ cargo run -p aa-service \
 
 Not verified: detection with real phones. See [issue #135](https://github.com/honghai25985/android-auto-sdk/issues/135).
 
-Your user needs access to the phone. The [udev rule](usb-setup.md#allow-access-to-the-phone) covers one vendor, so add a line for each phone brand. `cannot connect: USB permission denied` can also come from another device that your user cannot open, while no phone is connected.
+Your user needs access to the phone. The [udev rule](usb-setup.md#allow-access-to-the-phone) covers one vendor, so add a line for each phone brand. `cannot connect: no phone found; ... could not be opened` counts the devices that the application asked and your user cannot open. They need not be phones.
 
 ## Run over Wi-Fi
 
