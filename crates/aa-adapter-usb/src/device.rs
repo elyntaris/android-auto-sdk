@@ -395,7 +395,8 @@ impl Refusals {
 /// # Errors
 ///
 /// [`AoaError::NoDevice`] if no candidate accepted; the error of a candidate
-/// that may work later, such as [`AoaError::PermissionDenied`];
+/// that may work later; [`AoaError::NoPhone`] if the only such errors were
+/// denied access;
 /// [`AoaError::InvalidString`] for a bad `identity`; otherwise as
 /// [`open_accessory`].
 ///
@@ -443,7 +444,8 @@ fn start_any(
     identity: &AccessoryIdentity<'_>,
     refused: &mut Refusals,
 ) -> Result<Candidate, AoaError> {
-    let mut failure = AoaError::NoDevice;
+    let mut failure = None;
+    let mut denied = 0;
     for device in bus.candidates()? {
         if refused.given_up(device) {
             continue;
@@ -451,27 +453,24 @@ fn start_any(
         match bus.start(device.id, identity) {
             Ok(()) => return Ok(device),
             Err(error @ AoaError::InvalidString { .. }) => return Err(error),
-            // The access rights may not be set yet, or the device just left.
-            Err(
-                error @ (AoaError::PermissionDenied
-                | AoaError::NoDevice
-                | AoaError::Transport(TransportError::Closed)),
-            ) => {
-                // Kept: the one failure that the user can put right.
-                if !matches!(failure, AoaError::PermissionDenied) {
-                    failure = error;
-                }
+            // The access rights may not be set yet. Counted, not reported: on a
+            // desktop, devices that are no phone are denied too.
+            Err(AoaError::PermissionDenied) => denied += 1,
+            // The device just left.
+            Err(error @ (AoaError::NoDevice | AoaError::Transport(TransportError::Closed))) => {
+                failure = Some(error);
             }
             Err(AoaError::Unsupported) => refused.count(device, MAX_FAILURES),
             Err(error) => {
                 refused.count(device, 1);
-                if !matches!(failure, AoaError::PermissionDenied) {
-                    failure = error;
-                }
+                failure = Some(error);
             }
         }
     }
-    Err(failure)
+    Err(failure.unwrap_or(match denied {
+        0 => AoaError::NoDevice,
+        _ => AoaError::NoPhone { denied },
+    }))
 }
 
 /// Opens the accessory once it is listed.

@@ -562,26 +562,44 @@ fn a_denied_device_is_not_given_up() {
     for _ in 0..5 {
         let result = any(&bus, &mut refused, TIMEOUT);
         assert!(
-            matches!(result, Err(AoaError::PermissionDenied)),
+            matches!(result, Err(AoaError::NoPhone { denied: 1 })),
             "{result:?}"
         );
     }
     assert_eq!(starts(&bus), 5);
 }
 
-/// A denial is what the user can act on, so another device's later failure does
-/// not hide it.
+/// A denied device is often not a phone, so it is reported as no phone found,
+/// with how many devices could not be opened, and the failure of a device that
+/// could be asked goes first.
 ///
 /// Test case: TC-442
 /// Verifies: F-01
 #[test]
-fn a_denial_is_not_hidden_by_a_later_failure() {
+fn denied_devices_are_counted_not_blamed() {
+    let third = UsbId {
+        vendor: 0xABCD,
+        product: 2,
+    };
+    let mut bus = phones(&[PHONE, third]);
+    bus.start_error = Some(|| TransportError::PermissionDenied);
+    let result = any(&bus, &mut Refusals::default(), TIMEOUT);
+    let text = result.map_err(|error| error.to_string());
+    assert_eq!(
+        text,
+        Err(
+            "no phone found; 2 USB devices could not be opened: if one is \
+             your phone, check its udev rule"
+                .to_owned()
+        )
+    );
+
     let mut bus = phones(&[PHONE, DEAF]);
     bus.locked = Some(PHONE);
     bus.start_error = Some(|| TransportError::Timeout);
     let result = any(&bus, &mut Refusals::default(), TIMEOUT);
     assert!(
-        matches!(result, Err(AoaError::PermissionDenied)),
+        matches!(result, Err(AoaError::Transport(TransportError::Timeout))),
         "{result:?}"
     );
 }

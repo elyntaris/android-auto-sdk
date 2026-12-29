@@ -167,6 +167,12 @@ pub enum AoaError {
     Transport(TransportError),
     /// No suitable USB device is connected.
     NoDevice,
+    /// No phone was found among the candidates, and some of them could not be
+    /// opened. Those need not be phones.
+    NoPhone {
+        /// Candidates that the platform denied access to, at least 1.
+        denied: usize,
+    },
     /// The phone did not come back in accessory mode in time.
     ReenumerationTimeout,
     /// The platform denied access to the USB device node.
@@ -189,6 +195,11 @@ impl fmt::Display for AoaError {
             }
             Self::Transport(error) => write!(f, "USB operation failed: {error}"),
             Self::NoDevice => f.write_str("no USB device found"),
+            Self::NoPhone { denied } => write!(
+                f,
+                "no phone found; {denied} USB devices could not be opened: \
+                 if one is your phone, check its udev rule"
+            ),
             Self::ReenumerationTimeout => {
                 f.write_str("phone did not reconnect in accessory mode in time")
             }
