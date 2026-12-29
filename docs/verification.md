@@ -89,7 +89,7 @@ Record here the evidence for requirements checked by review, CI job, developer b
 
 ## Manual test cases
 
-The window is made with SDL2. The results below for the window, touch and keys were recorded with the window that `GStreamer` made before, and name its video sinks. They have not been repeated with the SDL2 window. [TC-911](#tc-911) names the description of that window; with this one it is `--gs-video v4l2h264dec`. See item 5 of [Need to Confirm in Running](running.md#need-to-confirm).
+The window is made with SDL2. The results below for the window, touch and keys were recorded with the window that `GStreamer` made before, and name its video sinks. Only what the record of 2026-12-29 below names has been repeated with the SDL2 window. [TC-911](#tc-911) names the description of that window; with this one it is `--gs-video v4l2h264dec`. See item 5 of [Need to Confirm in Running](running.md#need-to-confirm).
 
 | ID | Test case | Verifies | Result |
 |---|---|---|---|
@@ -222,6 +222,8 @@ TC-911 record:
 | Printed at start | `v4l2h264dec0: 1 initial frames were not dequeued: bug in decoder`; the session went on |
 | Decoder alone | In a separate measurement without a phone, `v4l2h264dec` gave out each of three pictures before the next was pushed |
 | Processor use | Without a phone, against the fake phone at 800 by 480 with a still picture: 30 percent of one core with the default pipeline, 17 percent with `v4l2h264dec` |
+
+SDL2 window record, 2026-12-29, one phone over USB: on x86_64 the picture appeared and touch worked (as in [TC-905](#tc-905) and [TC-906](#tc-906)); on a Raspberry Pi 4B with `--gs-video v4l2h264dec` the video was shown and touch worked. Two fingers, keys, sound, resizing and closing the window were not reported.
 
 TC-912 record: the test passed on a Raspberry Pi 4B with GStreamer 1.26.2, and again on 2026-12-29 after it moved to `tests/decoder.rs`.
 
