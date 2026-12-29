@@ -360,19 +360,30 @@ impl Window {
         {
             self.fail(reason);
         }
+        self.note_held();
+        true
+    }
+
+    /// Says how much video waits inside the decoder.
+    fn note_held(&self) {
         self.shared
             .held
             .store(self.decoder.waiting(), Ordering::Relaxed);
-        true
     }
 
     /// Does what `command` asks. Returns false if it asks to close.
     fn obey(&mut self, command: Command) -> bool {
         match command {
-            Command::Data(stream, data) => self.decode(stream, &data),
+            Command::Data(stream, data) => {
+                self.decode(stream, &data);
+                self.note_held();
+            }
             Command::Reset(done) => {
                 self.broken = false;
-                let _ = done.send(self.decoder.reset());
+                let reset = self.decoder.reset();
+                // Before the answer: the caller pushes as soon as it has it.
+                self.note_held();
+                let _ = done.send(reset);
                 // What the old stream left is not shown.
                 self.picture();
             }
@@ -477,8 +488,14 @@ impl Window {
                 }
             }
             WindowEvent::Exposed => self.redraw = true,
-            // A release after this goes to another window.
-            WindowEvent::FocusLost => self.shared.keys_lost.store(true, Ordering::Relaxed),
+            // A release after this goes to another window, and a desktop that
+            // takes a touch away sends none.
+            WindowEvent::FocusLost => {
+                self.shared.keys_lost.store(true, Ordering::Relaxed);
+                if self.pointers.try_send(PointerEvent::Cancel).is_err() {
+                    self.shared.pointers_lost.store(true, Ordering::Relaxed);
+                }
+            }
             _ => {}
         }
     }

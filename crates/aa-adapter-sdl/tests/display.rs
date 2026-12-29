@@ -30,6 +30,9 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// Coded size of the video of the tests, in pixels.
 const CODED: (u16, u16) = (800, 480);
 
+/// More bytes than the window lets wait.
+const BACKLOG: usize = 5 * 1024 * 1024;
+
 /// What the fake decoder was given.
 #[derive(Debug, PartialEq)]
 enum Call {
@@ -56,6 +59,8 @@ struct Fake {
     fed: bool,
     /// Whether looks are noted.
     looks: bool,
+    /// Bytes said to wait inside, from `b"backlog"` until a reset.
+    waits: usize,
 }
 
 impl Decoder for Fake {
@@ -63,6 +68,9 @@ impl Decoder for Fake {
     fn decode(&mut self, data: &[u8]) -> Result<(), String> {
         self.fed = true;
         self.looks |= data.starts_with(b"stall");
+        if data == b"backlog" {
+            self.waits = BACKLOG;
+        }
         let _ = self.calls.send(Call::Data(data.to_vec()));
         if data.starts_with(b"stall") {
             let _ = self.stall.recv_timeout(PATIENCE);
@@ -76,8 +84,14 @@ impl Decoder for Fake {
 
     /// Notes the reset.
     fn reset(&mut self) -> Result<(), String> {
+        self.waits = 0;
         let _ = self.calls.send(Call::Reset);
         Ok(())
+    }
+
+    /// The bytes said to wait.
+    fn waiting(&self) -> usize {
+        self.waits
     }
 
     /// Notes a look that follows video, once a test has stalled the decoder.
@@ -140,6 +154,7 @@ fn window(margins: (u16, u16)) -> Window {
                 stall,
                 fed: false,
                 looks: false,
+                waits: 0,
             }))
         })
         .expect("window");
@@ -436,4 +451,50 @@ fn dropping_the_handle_closes_the_window() {
     } = window((0, 0));
     drop(display);
     assert_eq!(calls.try_recv(), Ok(Call::Dropped));
+}
+
+/// A restart empties the backlog before it returns, so that the first video of
+/// the new session is taken.
+///
+/// Test case: TC-435
+/// Verifies: Q-02, F-07, F-08
+#[test]
+fn video_is_taken_at_once_after_a_restart() {
+    let mut window = window((0, 0));
+    for _ in 0..50 {
+        window.display.push(b"backlog", None).expect("push");
+        wait_until(|| window.display.push(b"more", None).is_err());
+        window.display.restart().expect("restart");
+        window.display.push(b"new", None).expect("push");
+        window.display.restart().expect("restart");
+    }
+}
+
+/// A finger whose release the window may never see is lifted when the window
+/// loses the focus.
+///
+/// Test case: TC-436
+/// Verifies: F-09
+#[test]
+fn a_finger_is_lifted_when_the_window_loses_the_focus() {
+    let mut window = window((0, 0));
+    window.display.push(b"a", None).expect("push");
+    window.calls.recv_timeout(PATIENCE).expect("call");
+    window.display.inject(mouse(true, 100, 100));
+    let mut samples = Vec::new();
+    wait_until(|| {
+        samples.extend(window.display.poll_touch());
+        !samples.is_empty()
+    });
+    window.display.inject(Event::Window {
+        timestamp: 0,
+        window_id: 0,
+        win_event: WindowEvent::FocusLost,
+    });
+    wait_until(|| {
+        samples.extend(window.display.poll_touch());
+        samples.len() > 1
+    });
+    assert_eq!(samples.len(), 2);
+    assert_ne!(samples[0], samples[1]);
 }

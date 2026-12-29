@@ -499,7 +499,7 @@ The head unit must offer the audio outputs and the microphone: without them one 
 
 ### Video
 
-H.264 baseline, in one size and frame rate that the caller chooses. Both margins are 0 unless the caller fits the video to a screen with `VideoConfig::fit_screen`; the message definition requires both fields, and one phone did not need margins ([TC-918](verification.md#tc-918)). A margin is the total of two equal black bars that the phone leaves, and a multiple of 4, so that each bar is an even number of pixels. `content_size` is what remains, and the touch service is declared in it. `GstDisplay::with_margins` sets the `videocrop` element named `crop`, and `TouchTracker` takes the bar off each pointer position. The sizes `720x1280` and `1080x1920` are numbers `6` and `7`. See [Need to Confirm](architecture.md#need-to-confirm), item 18.
+H.264 baseline, in one size and frame rate that the caller chooses. Both margins are 0 unless the caller fits the video to a screen with `VideoConfig::fit_screen`; the message definition requires both fields, and one phone did not need margins ([TC-918](verification.md#tc-918)). A margin is the total of two equal black bars that the phone leaves, and a multiple of 4, so that each bar is an even number of pixels. `content_size` is what remains, and the touch service is declared in it. `SdlDisplay` draws only the part of the picture inside the margins, and `TouchTracker` takes the bar off each pointer position. The sizes `720x1280` and `1080x1920` are numbers `6` and `7`. See [Need to Confirm](architecture.md#need-to-confirm), item 18.
 
 ```mermaid
 sequenceDiagram
@@ -954,7 +954,7 @@ Rules:
 - A new stream must reset the decoder, drop the video that waits and keep the window. A closed window must be noticed without video, also between sessions.
 - A new session must start with no finger down. At most **ten fingers** are followed, with small numbers that stay while they touch. A touch that begins outside the video is ignored, and one that leaves it stays at its edge.
 - Once a touchscreen is seen, the mouse pointer that follows it must not count.
-- A window key is known by its X11 key symbol name. A release must be held back **20 ms** and dropped if the same key is pressed again, which hides the auto-repeat of a keyboard. A release without a press must be ignored. When a key event was dropped, or the window lost the focus, every held key must be released. A new session must start with no key held.
+- A window key is known by its X11 key symbol name. A release must be held back **20 ms** and dropped if the same key is pressed again, which hides the auto-repeat of a keyboard. A release without a press must be ignored. When a key event was dropped, or the window lost the focus, every held key must be released. When the window loses the focus, every finger must be lifted too. A new session must start with no key held.
 - The SDL bindings must be behind a cargo feature that is off by default, so that the crate cross-compiles without SDL libraries.
 
 ## GStreamer adapter
