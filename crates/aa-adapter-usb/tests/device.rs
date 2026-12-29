@@ -13,7 +13,8 @@ use std::cell::{Cell, RefCell};
 use std::time::{Duration, Instant};
 
 use aa_adapter_usb::{
-    AccessoryIdentity, AoaError, Bus, UsbId, is_accessory, open_accessory, recover_accessory,
+    AccessoryIdentity, AoaError, Bus, Candidate, Refusals, UsbId, is_accessory, open_accessory,
+    open_any_accessory, recover_accessory,
 };
 use aa_platform::{Transport, TransportError, TransportReader, TransportWriter};
 
@@ -62,6 +63,12 @@ struct FakeBus {
     reset_error: Option<fn() -> TransportError>,
     /// Number of `open` calls that are denied before one succeeds.
     denied_opens: Cell<usize>,
+    /// Devices that could be a phone, each with its place on the bus.
+    candidates: Vec<Candidate>,
+    /// The device that answers the start request with "not supported".
+    deaf: Option<UsbId>,
+    /// The device whose start request is denied.
+    locked: Option<UsbId>,
     /// Start and open calls so far.
     calls: RefCell<Vec<Call>>,
 }
@@ -75,6 +82,9 @@ impl FakeBus {
             start_error: None,
             reset_error: None,
             denied_opens: Cell::new(0),
+            candidates: Vec::new(),
+            deaf: None,
+            locked: None,
             calls: RefCell::default(),
         }
     }
@@ -101,6 +111,15 @@ impl Bus for FakeBus {
         Ok(self.listings[index.min(self.listings.len() - 1)].clone())
     }
 
+    /// Returns the scripted candidates.
+    ///
+    /// # Errors
+    ///
+    /// None.
+    fn candidates(&self) -> Result<Vec<Candidate>, AoaError> {
+        Ok(self.candidates.clone())
+    }
+
     /// Records the request.
     ///
     /// # Errors
@@ -108,6 +127,12 @@ impl Bus for FakeBus {
     /// The scripted `start_error`, converted to [`AoaError`].
     fn start(&self, id: UsbId, _: &AccessoryIdentity<'_>) -> Result<(), AoaError> {
         self.calls.borrow_mut().push(Call::Start(id));
+        if self.deaf == Some(id) {
+            return Err(AoaError::Unsupported);
+        }
+        if self.locked == Some(id) {
+            return Err(AoaError::PermissionDenied);
+        }
         self.start_error.map_or(Ok(()), |error| Err(error().into()))
     }
 
@@ -428,4 +453,135 @@ fn entry_of_a_dropped_device_is_not_its_return() {
     };
     recover_accessory(&bus, TIMEOUT).unwrap();
     assert_eq!(bus.listed.get(), 4);
+}
+
+/// A device that is a candidate but does not speak accessory mode.
+const DEAF: UsbId = UsbId {
+    vendor: 0xABCD,
+    product: 1,
+};
+
+/// Opens whatever phone `bus` has, remembering what `refused` holds.
+fn any(bus: &FakeBus, refused: &mut Refusals, timeout: Duration) -> Result<(), AoaError> {
+    let identity = AccessoryIdentity::default();
+    open_any_accessory(bus, &identity, refused, timeout).map(drop)
+}
+
+/// A device as a candidate, at `place` on the bus.
+fn at(id: UsbId, place: u16) -> Candidate {
+    Candidate { id, place }
+}
+
+/// A bus that lists `devices`, each of them a candidate at its own place.
+fn phones(devices: &[UsbId]) -> FakeBus {
+    let mut bus = FakeBus::new(vec![devices.to_vec()]);
+    bus.candidates = (1..).zip(devices).map(|(n, id)| at(*id, n)).collect();
+    bus
+}
+
+/// Returns how often `bus` was asked to start a device.
+fn starts(bus: &FakeBus) -> usize {
+    let calls = bus.calls.borrow();
+    calls.iter().filter(|c| matches!(c, Call::Start(_))).count()
+}
+
+/// A device that is no candidate gets nothing; a candidate that says it does
+/// not support accessory mode is asked once.
+///
+/// Test case: TC-437
+/// Verifies: F-01
+#[test]
+fn any_phone_is_found_and_a_refusal_is_remembered() {
+    let hub = UsbId {
+        vendor: 0x1D6B,
+        product: 2,
+    };
+    let mut bus = FakeBus::new(vec![vec![hub, DEAF, PHONE], vec![ACCESSORY]]);
+    bus.candidates = vec![at(DEAF, 1), at(PHONE, 2)];
+    bus.deaf = Some(DEAF);
+    let mut refused = Refusals::default();
+    any(&bus, &mut refused, TIMEOUT).unwrap();
+    assert_eq!(
+        bus.calls.into_inner(),
+        [Call::Start(DEAF), Call::Start(PHONE), Call::Open(ACCESSORY)]
+    );
+
+    let mut bus = phones(&[DEAF]);
+    bus.deaf = Some(DEAF);
+    let result = any(&bus, &mut refused, TIMEOUT);
+    assert!(matches!(result, Err(AoaError::NoDevice)), "{result:?}");
+    assert_eq!(starts(&bus), 0);
+}
+
+/// A device that was plugged in again has another place, so it is asked again
+/// even if the bus was never seen without it.
+///
+/// Test case: TC-441
+/// Verifies: F-01
+#[test]
+fn a_replugged_device_is_asked_again() {
+    let mut bus = phones(&[DEAF]);
+    bus.deaf = Some(DEAF);
+    let mut refused = Refusals::default();
+    assert!(any(&bus, &mut refused, TIMEOUT).is_err());
+    bus.candidates = vec![at(DEAF, 2)];
+    assert!(any(&bus, &mut refused, TIMEOUT).is_err());
+    assert_eq!(starts(&bus), 2);
+}
+
+/// A request that fails may only be early, so it is tried three times. The
+/// same holds for a device that never comes back as an accessory, which then
+/// cannot keep a phone behind it from being found.
+///
+/// Test case: TC-438
+/// Verifies: F-01
+#[test]
+fn a_failing_device_is_given_up_after_three_tries() {
+    let mut timing_out = phones(&[PHONE]);
+    timing_out.start_error = Some(|| TransportError::Timeout);
+    let never_back = phones(&[PHONE]);
+    for bus in [timing_out, never_back] {
+        let mut refused = Refusals::default();
+        for _ in 0..5 {
+            assert!(any(&bus, &mut refused, SHORT).is_err());
+        }
+        assert_eq!(starts(&bus), 3);
+    }
+}
+
+/// A denied device is tried again without limit: the access rights of a phone
+/// that was just plugged in may not be set yet.
+///
+/// Test case: TC-439
+/// Verifies: F-01
+#[test]
+fn a_denied_device_is_not_given_up() {
+    let mut bus = phones(&[PHONE]);
+    bus.start_error = Some(|| TransportError::PermissionDenied);
+    let mut refused = Refusals::default();
+    for _ in 0..5 {
+        let result = any(&bus, &mut refused, TIMEOUT);
+        assert!(
+            matches!(result, Err(AoaError::PermissionDenied)),
+            "{result:?}"
+        );
+    }
+    assert_eq!(starts(&bus), 5);
+}
+
+/// A denial is what the user can act on, so another device's later failure does
+/// not hide it.
+///
+/// Test case: TC-442
+/// Verifies: F-01
+#[test]
+fn a_denial_is_not_hidden_by_a_later_failure() {
+    let mut bus = phones(&[PHONE, DEAF]);
+    bus.locked = Some(PHONE);
+    bus.start_error = Some(|| TransportError::Timeout);
+    let result = any(&bus, &mut Refusals::default(), TIMEOUT);
+    assert!(
+        matches!(result, Err(AoaError::PermissionDenied)),
+        "{result:?}"
+    );
 }

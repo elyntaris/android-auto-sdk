@@ -22,6 +22,7 @@ The application records from the default microphone only while the phone has it 
 - [Arguments of the application](#arguments-of-the-application)
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
+- [Run with any phone](#run-with-any-phone)
 - [Run over Wi-Fi](#run-over-wi-fi)
 - [Move the audio focus](#move-the-audio-focus)
 - [Hands-free calls](#hands-free-calls)
@@ -85,40 +86,64 @@ This downloads the source code and compiles the two programs used in this guide:
 | `probe --usb-device vvvv:pppp` | Switches the phone to accessory mode and opens it |
 | `run` | Holds projection sessions until you press Enter or stop it with a signal |
 
-`run` takes the certificate, the key and one link first, in this order:
+`run` takes these arguments in this order:
 
-| Argument | Meaning |
+1. `--cert <file>`: the certificate chain of the head unit, PEM.
+2. `--key <file>`: its private key, PEM.
+3. At most one [link](#choose-the-link). It can be left out.
+4. [Options](#options), in any order.
+
+### Choose the link
+
+The link decides where the application finds the phone.
+
+| Link arguments | The application takes |
 |---|---|
-| `--cert <file>` | Certificate chain of the head unit, PEM |
-| `--key <file>` | Its private key, PEM |
-| `--usb-device vvvv:pppp` | Link over USB: the ID of the phone |
-| `--tcp-connect <ip>:<port>` | Link over TCP: the address to connect to |
-| `--wifi-listen <ip>:<port>` | Link over Wi-Fi: the address to listen on. Needs the `wireless` feature |
+| None | [Whichever phone is on USB](#run-with-any-phone) |
+| `--usb-device vvvv:pppp` | The named phone on USB |
+| `--tcp-connect <ip>:<port>` | The phone or stand-in that listens on that address |
+| `--wifi-listen <ip>:<port>` | A phone over Wi-Fi, and none on USB |
+| `--wifi-listen <ip>:<port>` with the option `--usb-device vvvv:pppp` | A phone over Wi-Fi, or the named phone on USB |
 
-Use one of the last three. The options below follow it, in any order, each at most once:
+A wireless run takes a USB phone only if you name it.
 
-A prefix names what an option needs:
+### Combine arguments
 
-- `--gs-`: GStreamer (the `gstreamer` feature);
-- `--ws-`: the WebSocket [UI service](ui-service.md);
-- `--wifi-` and `--bt-`: a [wireless run](wireless-setup.md) (the `wireless` feature).
+The application refuses a command line that breaks one of these rules. It prints its usage and ends with exit status `2`.
+
+| Arguments | Rule |
+|---|---|
+| `--usb-device`, `--tcp-connect`, `--wifi-listen` as the link | Choose at most one |
+| `--usb-device` among the options | Only with `--wifi-listen` |
+| `--wifi-ssid`, `--wifi-password-file`, `--wifi-bssid` | All three with `--wifi-listen`, none without it |
+| `--bt-phone` | Only with `--wifi-listen` |
+| `--ws-port`, `--ws-token-file` | Both or neither |
+| `--ws-port` and `--gs-video` | Not together: the UI service replaces the window |
+| Any option | At most once |
+
+Some arguments also need a Cargo feature:
+
+- `gstreamer`, on by default: `--ws-port`, `--ws-token-file`, `--video-size`, `--screen` and the `--gs-` options;
+- `wireless`: `--wifi-listen`, for a [wireless run](wireless-setup.md).
+
+### Options
 
 | Option | Meaning | Without it |
 |---|---|---|
-| `--wifi-ssid <name>` | Name of the network. Required with `--wifi-listen` | |
-| `--wifi-password-file <file>` | File with the password. Required with `--wifi-listen` | |
-| `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wifi-listen` | |
-| `--bt-phone <address>` | With `--wifi-listen`: paired phone to call | The application waits for the phone |
-| `--usb-device vvvv:pppp` | With `--wifi-listen`: also take the phone over USB | Wi-Fi only |
-| `--ws-port <port>` | Show the head unit in another application instead of a window, see [UI service](ui-service.md). Needs `gstreamer`; not with `--gs-video` | A window |
-| `--ws-token-file <file>` | Where the service writes its token. Required with `--ws-port` | |
+| `--wifi-ssid <name>` | Name of the network | |
+| `--wifi-password-file <file>` | File with the password | |
+| `--wifi-bssid <address>` | Hardware address of the access point | |
+| `--bt-phone <address>` | Paired phone to call | The application waits for the phone |
+| `--usb-device vvvv:pppp` | Phone that a wireless run also takes over USB | No phone on USB |
+| `--ws-port <port>` | Show the head unit in another application, see [UI service](ui-service.md) | A window |
+| `--ws-token-file <file>` | Where the service writes its token | |
 | `--video-size <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
 | `--screen <width>x<height>` | Size of your screen, whose shape the phone draws in, see [Fit the screen](#fit-the-screen) | The shape of the video |
 | `--gs-video <pipeline>` | Video decoder | Software decoder |
 | `--gs-audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
 | `--gs-audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
 
-The last four options need the `gstreamer` feature. [Show the video](#show-the-video) says more about them. [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
+[Show the video](#show-the-video) says more about the video and sound options. [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
 
 ## Run against the fake phone
 
@@ -217,6 +242,30 @@ To see how the application recovers, add `--script` to the command of step 2:
 To connect to the developer head unit server of a phone instead, use `--tcp-connect` with the address that reaches it.
 
 The application does not check the certificate of the phone. See [Architecture: Credentials](architecture.md#ds-07-credentials).
+
+## Run with any phone
+
+Leave out the link to let the application find the phone:
+
+> [!WARNING]
+> In this mode the application sends the accessory version request to USB devices that you did not name. A device that answers it also gets the identification strings and the request to start accessory mode. Name the phone with `--usb-device` if a connected device must not receive these.
+
+```bash
+cargo run -p aa-service \
+    -- run \
+        --cert <certificate file> \
+        --key <key file>
+```
+
+- The application skips hubs, and devices with an audio, keyboard or mouse, printer, storage, smart card, video or Bluetooth interface.
+- A device that does not support accessory mode is not asked again until you plug it in again.
+- A device that fails in another way is given up after 3 tries.
+- A new phone is found within about 5 seconds.
+- A phone that offers one of the skipped interfaces is skipped too. Change its USB mode to charging or file transfer.
+
+Not verified: detection with real phones. See [issue #135](https://github.com/honghai25985/android-auto-sdk/issues/135).
+
+Your user needs access to the phone. The [udev rule](usb-setup.md#allow-access-to-the-phone) covers one vendor, so add a line for each phone brand. `cannot connect: USB permission denied` can also come from another device that your user cannot open, while no phone is connected.
 
 ## Run over Wi-Fi
 
@@ -416,6 +465,7 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 ## Troubleshooting
 
 - **It repeats `cannot connect: no USB device found`.**
+  - Without `--usb-device`, unplug the phone and plug it in again, so that it is asked again.
   - The ID changes with the USB mode of the phone. [Find it](usb-setup.md#find-the-usb-id-of-the-phone) again.
 - **It repeats `cannot connect: ... Connection refused`.**
   - Nothing listens on the address. Start the fake phone or the head unit server first.

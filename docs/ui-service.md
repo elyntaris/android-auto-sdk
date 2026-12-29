@@ -63,7 +63,7 @@ cargo run -p aa-service \
         --ws-token-file "$XDG_RUNTIME_DIR/android-auto.token"
 ```
 
-`vvvv:pppp` is the USB ID of the phone. See [Running the service application](running.md). For a [wireless run](wireless-setup.md), also add `--features wireless` before `--`.
+`vvvv:pppp` is the USB ID of the phone. Leave out `--usb-device` to take [whichever phone is on USB](running.md#run-with-any-phone). See [Running the service application](running.md). For a [wireless run](wireless-setup.md), also add `--features wireless` before `--`.
 
 | Option | Meaning |
 |---|---|

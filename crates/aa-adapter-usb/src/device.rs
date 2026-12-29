@@ -9,7 +9,8 @@
 //! Dependencies: `nusb` for USB, `aa-platform` for the transport types.
 //!
 //! Constraints: blocking calls; tried with one phone only, without bulk data.
-//! Only the device that the caller names receives vendor requests.
+//! Vendor requests go only to the device that the caller names, or, with
+//! `open_any_accessory`, to each candidate.
 //!
 //! Protocol source (AOA):
 //! <https://source.android.com/docs/core/interaction/accessories/aoa>.
@@ -34,6 +35,14 @@ const ACCESSORY_VENDOR: u16 = 0x18D1;
 const ACCESSORY_PRODUCTS: [u16; 2] = [0x2D00, 0x2D01];
 /// Interface that carries accessory data; the ADB interface follows it (AOA).
 const ACCESSORY_INTERFACE: u8 = 0;
+/// USB class of a hub.
+const CLASS_HUB: u8 = 0x09;
+/// Interface classes that no phone shows while it can enter accessory mode:
+/// audio, human interface, printer, mass storage, hub, smart card and video.
+const NOT_PHONE_CLASSES: [u8; 7] = [0x01, 0x03, 0x07, 0x08, CLASS_HUB, 0x0B, 0x0E];
+/// Class, subclass and protocol of a Bluetooth adapter. The class alone is not
+/// enough: a phone that shares its network over USB can show it too.
+const BLUETOOTH: (u8, u8, u8) = (0xE0, 0x01, 0x01);
 /// Pause between two looks at the bus. Project default: short for a person,
 /// long enough to keep the load low.
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
@@ -202,6 +211,21 @@ pub trait Bus {
     /// See the trait.
     fn devices(&self) -> Result<Vec<UsbId>, AoaError>;
 
+    /// Lists the devices that could be a phone, for
+    /// [`open_any_accessory`]. The caller owns the list. The default lists
+    /// none, so that an implementation is never asked to probe by surprise.
+    ///
+    /// Must send nothing to any device. Must not wait for a device.
+    ///
+    /// # Errors
+    ///
+    /// See the trait.
+    ///
+    /// Satisfies: F-01, DS-04
+    fn candidates(&self) -> Result<Vec<Candidate>, AoaError> {
+        Ok(Vec::new())
+    }
+
     /// Asks the first device with this ID to restart in accessory mode, as
     /// [`start_accessory`] does. Does not wait for the restart.
     ///
@@ -301,7 +325,162 @@ pub fn open_accessory(
         }
         bus.start(phone, identity)?;
     }
+    wait_for_accessory(bus, timeout)
+}
 
+/// A device that could be a phone.
+///
+/// Satisfies: F-01, DS-04
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Candidate {
+    /// Its USB ID.
+    pub id: UsbId,
+    /// Where it sits on the bus. It changes when the device is plugged in
+    /// again; on Linux it is the bus number and the device address.
+    pub place: u16,
+}
+
+/// The failures of one candidate until it is given up. Project default: enough
+/// for a phone that is still starting.
+const MAX_FAILURES: u8 = 3;
+
+/// What [`open_any_accessory`] learnt about devices that are no phone. Keep one
+/// between calls; start with the default, which holds nothing.
+///
+/// Satisfies: F-01, DS-04
+#[derive(Debug, Default)]
+pub struct Refusals(Vec<(Candidate, u8)>);
+
+impl Refusals {
+    /// Forgets the devices that are not among `candidates`.
+    fn keep(&mut self, candidates: &[Candidate]) {
+        self.0.retain(|(device, _)| candidates.contains(device));
+    }
+
+    /// Returns whether `device` is no longer asked.
+    fn given_up(&self, device: Candidate) -> bool {
+        self.0
+            .iter()
+            .any(|&(known, failures)| known == device && failures >= MAX_FAILURES)
+    }
+
+    /// Counts `failures` more for `device`.
+    fn count(&mut self, device: Candidate, failures: u8) {
+        match self.0.iter_mut().find(|(known, _)| *known == device) {
+            Some((_, total)) => *total = total.saturating_add(failures),
+            None => self.0.push((device, failures)),
+        }
+    }
+}
+
+/// Connects to whichever phone is on the bus and returns the data link, which
+/// the caller owns.
+///
+/// An accessory that is already listed is opened. Otherwise each of
+/// [`Bus::candidates`] is asked to enter accessory mode until one accepts. So
+/// devices that the user did not name get the AOA version request. A device
+/// that does not support accessory mode is not asked again until it is plugged
+/// in again. One that fails in another way, or never comes back as an
+/// accessory, is given up after three tries. `refused` keeps this between calls.
+///
+/// # Blocking and cancellation
+///
+/// Blocks for the calls to `bus`, then for at most `timeout` while the phone
+/// restarts; there is no other cancellation.
+///
+/// # Thread safety
+///
+/// Keeps no state of its own. Do not use one bus from two threads.
+///
+/// # Errors
+///
+/// [`AoaError::NoDevice`] if no candidate accepted; the error of a candidate
+/// that may work later, such as [`AoaError::PermissionDenied`];
+/// [`AoaError::InvalidString`] for a bad `identity`; otherwise as
+/// [`open_accessory`].
+///
+/// # Examples
+///
+/// ```no_run
+/// use aa_adapter_usb::{AccessoryIdentity, NusbBus, open_any_accessory};
+/// use std::time::Duration;
+///
+/// let mut refused = aa_adapter_usb::Refusals::default();
+/// let identity = AccessoryIdentity::default();
+/// let link = open_any_accessory(&NusbBus, &identity, &mut refused, Duration::from_secs(10))?;
+/// # drop(link);
+/// # Ok::<(), aa_adapter_usb::AoaError>(())
+/// ```
+///
+/// Satisfies: F-01, DS-04
+pub fn open_any_accessory(
+    bus: &impl Bus,
+    identity: &AccessoryIdentity<'_>,
+    refused: &mut Refusals,
+    timeout: Duration,
+) -> Result<Transport, AoaError> {
+    let devices = bus.devices()?;
+    refused.keep(&bus.candidates()?);
+    let started = match find_accessory(&devices) {
+        Some(_) => None,
+        None => Some(start_any(bus, identity, refused)?),
+    };
+    let link = wait_for_accessory(bus, timeout);
+    if let (Err(AoaError::ReenumerationTimeout), Some(device)) = (&link, started) {
+        refused.count(device, 1);
+    }
+    link
+}
+
+/// Returns the first candidate that accepts the request to enter accessory
+/// mode, and counts the failures of the others in `refused`.
+///
+/// # Errors
+///
+/// As [`open_any_accessory`], without the wait.
+fn start_any(
+    bus: &impl Bus,
+    identity: &AccessoryIdentity<'_>,
+    refused: &mut Refusals,
+) -> Result<Candidate, AoaError> {
+    let mut failure = AoaError::NoDevice;
+    for device in bus.candidates()? {
+        if refused.given_up(device) {
+            continue;
+        }
+        match bus.start(device.id, identity) {
+            Ok(()) => return Ok(device),
+            Err(error @ AoaError::InvalidString { .. }) => return Err(error),
+            // The access rights may not be set yet, or the device just left.
+            Err(
+                error @ (AoaError::PermissionDenied
+                | AoaError::NoDevice
+                | AoaError::Transport(TransportError::Closed)),
+            ) => {
+                // Kept: the one failure that the user can put right.
+                if !matches!(failure, AoaError::PermissionDenied) {
+                    failure = error;
+                }
+            }
+            Err(AoaError::Unsupported) => refused.count(device, MAX_FAILURES),
+            Err(error) => {
+                refused.count(device, 1);
+                if !matches!(failure, AoaError::PermissionDenied) {
+                    failure = error;
+                }
+            }
+        }
+    }
+    Err(failure)
+}
+
+/// Opens the accessory once it is listed.
+///
+/// # Errors
+///
+/// [`AoaError::ReenumerationTimeout`] if none appears within `timeout`, the
+/// error of the last attempt to open one, or that of [`Bus::devices`].
+fn wait_for_accessory(bus: &impl Bus, timeout: Duration) -> Result<Transport, AoaError> {
     let start = Instant::now();
     let mut failure = AoaError::ReenumerationTimeout;
     loop {
@@ -436,6 +615,30 @@ impl Bus for NusbBus {
         Ok(list()?.map(|info| id_of(&info)).collect())
     }
 
+    /// See [`Bus::candidates`]. Leaves out devices whose USB class shows that
+    /// they are no phone, as far as the operating system has cached it.
+    ///
+    /// # Errors
+    ///
+    /// As specified by the trait.
+    ///
+    /// Satisfies: F-01, DS-04
+    fn candidates(&self) -> Result<Vec<Candidate>, AoaError> {
+        Ok(list()?
+            .filter(|info| {
+                let interfaces: Vec<_> = info
+                    .interfaces()
+                    .map(|i| (i.class(), i.subclass(), i.protocol()))
+                    .collect();
+                could_be_phone(info.class(), &interfaces)
+            })
+            .map(|info| Candidate {
+                id: id_of(&info),
+                place: u16::from_be_bytes([info.busnum(), info.device_address()]),
+            })
+            .collect())
+    }
+
     /// See [`Bus::start`].
     ///
     /// # Errors
@@ -478,6 +681,17 @@ impl Bus for NusbBus {
         // A reset cleared a killed session with one phone (TC-920).
         device.reset().wait().map_err(platform_error)
     }
+}
+
+/// Returns whether a device of class `class` with these interfaces, each as
+/// class, subclass and protocol, could be a phone.
+///
+/// Satisfies: F-01, DS-04
+fn could_be_phone(class: u8, interfaces: &[(u8, u8, u8)]) -> bool {
+    class != CLASS_HUB
+        && !interfaces
+            .iter()
+            .any(|&i| NOT_PHONE_CLASSES.contains(&i.0) || i == BLUETOOTH)
 }
 
 /// Lists the connected devices from the operating system's records.
@@ -649,5 +863,22 @@ mod tests {
             map(io::ErrorKind::ResourceBusy),
             AoaError::Transport(TransportError::Io(_))
         ));
+    }
+
+    /// Hubs, keyboards, storage and Bluetooth adapters are left alone; vendor
+    /// specific, still image and network sharing interfaces are not.
+    ///
+    /// Test case: TC-440
+    /// Verifies: F-01
+    #[test]
+    fn only_possible_phones_are_candidates() {
+        assert!(!super::could_be_phone(0x09, &[]));
+        for no in [(0x03, 1, 1), (0x08, 6, 0x50), (0x01, 1, 0), (0xE0, 1, 1)] {
+            assert!(!super::could_be_phone(0, &[(0xFF, 0, 0), no]), "{no:?}");
+        }
+        for yes in [(0xFF, 0xFF, 0), (0x06, 1, 1), (0xE0, 1, 3), (0x02, 2, 1)] {
+            assert!(super::could_be_phone(0, &[yes]), "{yes:?}");
+        }
+        assert!(super::could_be_phone(0, &[]));
     }
 }

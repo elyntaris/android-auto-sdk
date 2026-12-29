@@ -27,6 +27,8 @@ This guide explains how to give a user access to a phone over USB on Linux. It a
 
 ## Find the USB ID of the phone
 
+The `run` command can also [find the phone itself](running.md#run-with-any-phone). You still need the vendor ID for the access rule below.
+
 A USB ID has the form `vvvv:pppp`: the vendor ID and the product ID, each with four hexadecimal digits.
 
 1. Disconnect the phone and run:

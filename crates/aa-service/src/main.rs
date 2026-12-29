@@ -10,8 +10,9 @@
 //! and, with the `wireless` feature, the `wireless` module over
 //! `aa-adapter-bluez`.
 //!
-//! Constraints: sends USB requests only to the device given on the command
-//! line, or to a phone that is already in accessory mode.
+//! Constraints: sends USB requests to the device given on the command line or
+//! to a phone that is already in accessory mode. `run` without a link also
+//! sends them to each device that could be a phone.
 
 #![forbid(unsafe_code)]
 
@@ -55,9 +56,9 @@ use session::{Link, Pipelines, Settings, USB_TIMEOUT, Wireless, run_command};
 
 /// Shown when the command line is not understood.
 const USAGE: &str = "usage: aa-service probe --usb-device vvvv:pppp
-       aa-service run --cert <file> --key <file> (--usb-device vvvv:pppp | --tcp-connect ip:port |
+       aa-service run --cert <file> --key <file> [--usb-device vvvv:pppp | --tcp-connect ip:port |
                   --wifi-listen ip:port --wifi-ssid <name> --wifi-password-file <file>
-                  --wifi-bssid <address> [--bt-phone <address>] [--usb-device vvvv:pppp])
+                  --wifi-bssid <address> [--bt-phone <address>] [--usb-device vvvv:pppp]]
                   [--video-size 800x480|1280x720|1920x1080|720x1280|1080x1920]
                   [--screen <width>x<height>]
                   [--gs-video <decoder> |
@@ -118,39 +119,24 @@ fn main() -> ExitCode {
 /// A message for the user if `args` is not a valid command.
 fn parse_args(args: &[String]) -> Result<Request, String> {
     let usage = || USAGE.to_owned();
-    let id = |text: &str| text.parse().map_err(|error| format!("{error}\n{USAGE}"));
     match args {
         [command, option, phone] if command == "probe" && option == "--usb-device" => {
-            id(phone).map(Request::Probe)
+            parse_id(phone).map(Request::Probe)
         }
-        [
-            command,
-            cert,
-            certificate,
-            key,
-            key_file,
-            link,
-            target,
-            rest @ ..,
-        ] if command == "run" && cert == "--cert" && key == "--key" => {
-            let (pipelines, mut network) = parse_options(rest).ok_or_else(usage)?;
-            let link = match link.as_str() {
-                "--usb-device" => Link::Usb(id(target)?),
-                "--tcp-connect" => Link::Tcp(target.parse().map_err(|_| usage())?),
-                // The phone is told this address, so it must name one.
-                "--wifi-listen" => Link::Wireless(
-                    target
-                        .parse()
-                        .ok()
-                        .filter(|a: &SocketAddr| !a.ip().is_unspecified() && a.port() != 0)
-                        .ok_or_else(usage)?,
-                ),
-                _ => return Err(usage()),
+        [command, cert, certificate, key, key_file, rest @ ..]
+            if command == "run" && cert == "--cert" && key == "--key" =>
+        {
+            let (link, rest) = match rest {
+                [link, target, rest @ ..] if LINKS.contains(&link.as_str()) => {
+                    (parse_link(link, target)?, rest)
+                }
+                _ => (Link::AnyUsb, rest),
             };
+            let (pipelines, mut network) = parse_options(rest).ok_or_else(usage)?;
             // Only a wireless run takes a phone over USB as well.
             let usb = match network.device.take() {
                 Some(_) if !matches!(link, Link::Wireless(_)) => return Err(usage()),
-                device => device.as_deref().map(id).transpose()?,
+                device => device.as_deref().map(parse_id).transpose()?,
             };
             let wireless = if matches!(link, Link::Wireless(_)) {
                 Some(Box::new(network.complete().ok_or_else(usage)?))
@@ -170,6 +156,39 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
         }
         _ => Err(usage()),
     }
+}
+
+/// The options of `run` that name a link, each followed by its value.
+const LINKS: [&str; 3] = ["--usb-device", "--tcp-connect", "--wifi-listen"];
+
+/// Returns the USB ID that `text` names.
+///
+/// # Errors
+///
+/// A message for the user if `text` is not of the form `vvvv:pppp`.
+fn parse_id(text: &str) -> Result<UsbId, String> {
+    text.parse().map_err(|error| format!("{error}\n{USAGE}"))
+}
+
+/// Returns the link that `option`, one of [`LINKS`], and its `target` name.
+///
+/// # Errors
+///
+/// A message for the user if `target` does not fit the option.
+fn parse_link(option: &str, target: &str) -> Result<Link, String> {
+    let usage = || USAGE.to_owned();
+    Ok(match option {
+        "--usb-device" => Link::Usb(parse_id(target)?),
+        "--tcp-connect" => Link::Tcp(target.parse().map_err(|_| usage())?),
+        // The phone is told this address, so it must name one.
+        _ => Link::Wireless(
+            target
+                .parse()
+                .ok()
+                .filter(|a: &SocketAddr| !a.ip().is_unspecified() && a.port() != 0)
+                .ok_or_else(usage)?,
+        ),
+    })
 }
 
 /// The `--wifi-*`, `--bt-phone` and `--usb-device` options of a wireless run, as far
@@ -340,6 +359,8 @@ mod tests {
             parse("run --cert c.pem --key k.pem --usb-device 1234:abcd"),
             run(Link::Usb(phone))
         );
+        // Without a link, any phone on USB.
+        assert_eq!(parse("run --cert c.pem --key k.pem"), run(Link::AnyUsb));
         assert_eq!(
             parse("run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:5277"),
             run(Link::Tcp(([127, 0, 0, 1], 5277).into()))
@@ -362,7 +383,8 @@ mod tests {
             "run --cert c.pem --key k.pem --device 1234:abcd",
             "probe --usb-device 1234:abcd extra",
             "scan --usb-device 1234:abcd",
-            "run --cert c.pem --key k.pem",
+            "run --cert c.pem --key k.pem --gs-video a --usb-device 1234:abcd",
+            "run --cert c.pem --key k.pem --wifi-ssid net",
             "run --cert c.pem --key k.pem --tcp-connect localhost",
             "run --cert c.pem --key k.pem --serial 1",
             "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:5277 --gs-video",

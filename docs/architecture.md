@@ -188,6 +188,7 @@ Covers: F-01
 
 The USB adapter must discover USB devices, switch the phone to accessory mode, and then hand a connected transport to the runner.
 
+- When the caller names no phone, the adapter must ask only devices that could be a phone. It must leave one that refused alone until it is plugged in again. It must give up a failing one only after several tries.
 - A phone that is already in accessory mode must be reset before it is used in these cases:
   - after a failed session or one that the application ended;
   - at the start of the application.
