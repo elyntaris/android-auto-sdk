@@ -27,12 +27,12 @@ Without a window or the [UI service](ui-service.md), the session authenticates t
 
 ## Prerequisites
 
-- A host or development container with the tools that build the repository: Git and the Rust toolchain. Either follow the [setup guide](setup.md), which also offers a ready-made container, or install Git and [Rust](https://www.rust-lang.org/tools/install) yourself. No prior knowledge of the Rust language is needed to follow this guide.
+- A host or development container with the tools that build the repository: Git and the Rust toolchain. Either follow the [setup guide](setup.md), which also offers a ready-made container, or install Git, [Rust](https://www.rust-lang.org/tools/install) and the GStreamer packages listed below yourself. No prior knowledge of the Rust language is needed to follow this guide.
 - For the fake phone: the `openssl` command, to make a throwaway certificate.
 - For a real phone: a head unit certificate and private key in PEM format that you are allowed to use. The project provides none and no tool to obtain one.
 - For a real phone over USB: access to the phone, as in [USB setup](usb-setup.md).
 - For a real phone over Wi-Fi: an access point, a firewall rule and a paired phone, as in [Wireless setup](wireless-setup.md).
-- For the video window: GStreamer 1.22 or later with its base, good, bad, libav and X11 (`gstreamer1.0-x`, which holds the default sink) plugins and its development packages (see [Install on the host](setup.md#install-on-the-host)), and a graphical session. For voice requests, also a microphone. For sound, also a sound device and the plugin that reaches it, such as `gstreamer1.0-alsa`.
+- To build the programs, and for the video window: GStreamer 1.22 or later with its base, good, bad, libav and X11 (`gstreamer1.0-x`, which holds the default sink) plugins and its development packages (see [Install on the host](setup.md#install-on-the-host)), and a graphical session. For voice requests, also a microphone. For sound, also a sound device and the plugin that reaches it, such as `gstreamer1.0-alsa`.
 
 ## Assumptions
 
@@ -52,7 +52,7 @@ This downloads the source code and compiles the two programs used in this guide:
    cargo build --workspace
    ```
 
-   `cargo` is Rust's build tool; `--workspace` builds every program and library in the repository, not only these two.
+   `cargo` is Rust's build tool; `--workspace` builds every program and library in the repository, not only these two. The `gstreamer` feature of `aa-service` is on by default. Without the GStreamer development packages, add `--no-default-features` to this and to every later `cargo` command; the application then has no window or sound.
 
 3. Check that it finished without an error. The last line names the duration, such as:
 
@@ -132,10 +132,11 @@ This shows a whole session without a phone. It does not show that a real phone b
 
    It prints `listening on 127.0.0.1:5277` and serves one connection after another until you stop it with Ctrl-C.
 
-3. In a second terminal, run the application:
+3. In a second terminal, run the application. `--no-default-features` leaves out the window and sound, so that this needs no graphical session:
 
    ```bash
    cargo run -p aa-service \
+       --no-default-features \
        -- run \
            --cert /tmp/aa-try/cert.pem \
            --key /tmp/aa-try/key.pem \
@@ -229,13 +230,12 @@ Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session ended during a 
 
 ## Show the video
 
-The window is built only when asked for, with the `gstreamer` feature. It shows the phone's screen at **800 by 480 pixels**, or as `--resolution` and `--screen` say, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. One real phone has been shown in the window and has taken touch ([TC-905 and TC-906](verification.md#manual-test-cases)).
+The window is part of the `gstreamer` feature, which is on by default. It shows the phone's screen at **800 by 480 pixels**, or as `--resolution` and `--screen` say, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. One real phone has been shown in the window and has taken touch ([TC-905 and TC-906](verification.md#manual-test-cases)).
 
 Run the application with your files and the ID of the phone:
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer \
     -- run \
         --cert <certificate file> \
         --key <key file> \
@@ -244,7 +244,7 @@ cargo run -p aa-service \
 
 The window opens with the first picture. Close the window or press Enter to stop. With `glimagesink`, a window closed while no video arrives is not noticed; press Enter.
 
-To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone), add `--video crates/aa-fake-phone/data/checkers.h264` to the command of step 2, and add `--features gstreamer` before `--` in the command of step 3. The window shows a checkerboard. Each click or touch on it prints a line in the terminal of the fake phone, such as:
+To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone), add `--video crates/aa-fake-phone/data/checkers.h264` to the command of step 2, and remove `--no-default-features` from the command of step 3. The window shows a checkerboard. Each click or touch on it prints a line in the terminal of the fake phone, such as:
 
 ```text
 input: down 0 at 412,230
@@ -294,7 +294,6 @@ Three options take a [GStreamer pipeline description](https://gstreamer.freedesk
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer \
     -- run \
         --cert <certificate file> \
         --key <key file> \
@@ -324,7 +323,6 @@ The video has one of a few fixed sizes. `--screen` names the size of your screen
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer \
     -- run \
         --cert <certificate file> \
         --key <key file> \
@@ -378,8 +376,8 @@ The exit status is `0` after Enter or a signal to stop, `1` for a failure and `2
 | `the phone rejects the protocol version (...)` | The phone does not accept version `6.1`. | Report the phone model and the version. |
 | `the video output ended: ...` | The window could not open, or was closed | Check the sink name or `--gs-video` description and the graphical session |
 | `..., in 3 sessions in a row; ...` | The window could not keep up with, or could not decode, the video | Run on a faster machine, or check the video stream |
-| `the UI service needs sound; ...` | `--ws-port` was given without the `gstreamer` feature | Build with the feature |
-| `this build has no window or sound; ...` | `--gs-video-sink`, `--gs-video`, `--gs-audio-out` or `--gs-audio-in` was given without the `gstreamer` feature | Build with the feature |
+| `the UI service needs sound; ...` | `--ws-port` was given to a build without the `gstreamer` feature | Build without `--no-default-features` |
+| `this build has no window or sound; ...` | `--gs-video-sink`, `--gs-video`, `--gs-audio-out` or `--gs-audio-in` was given to a build without the `gstreamer` feature | Build without `--no-default-features` |
 | `TLS failed before the phone accepted: ...` | TLS failed **twice in a row** and no session had started. The phone may refuse the certificate. | Check that the certificate and key belong together and are accepted by phones. |
 
 The application gives up after `the phone rejects the protocol version` and `TLS failed before the phone accepted`, because connecting again would not help.

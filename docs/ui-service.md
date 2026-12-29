@@ -49,7 +49,6 @@ In the repository root:
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer \
     -- run \
         --cert <certificate file> \
         --key <key file> \
@@ -78,8 +77,7 @@ The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token
 1. Build the program:
 
    ```bash
-   cargo build --release -p aa-service \
-       --features gstreamer
+   cargo build --release -p aa-service
    ```
 
 2. Install the program, the certificate, the key and the unit where the unit expects them. Keep the key readable by your user only.

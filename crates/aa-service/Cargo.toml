@@ -4,7 +4,7 @@
 # Does not own: USB, TCP or Bluetooth access, which the adapters implement, or the session,
 #              which aa-runtime runs.
 # Dependencies: the SDK crates; signal-hook; aa-fake-phone and rcgen for tests; GStreamer
-#              with the `gstreamer` feature; aa-adapter-bluez with `wireless`.
+#              unless built without the default `gstreamer` feature; aa-adapter-bluez with `wireless`.
 # Consumer:    cargo.
 # Constraints: an application, not a library; nothing depends on it.
 # Schema:      https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -17,6 +17,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [features]
+default = ["gstreamer"]
 # Shows the video in a window and takes touches on it. Needs GStreamer.
 gstreamer = ["aa-adapter-gstreamer/gstreamer"]
 # Projection over Wi-Fi, started over Bluetooth; needs Linux with BlueZ.

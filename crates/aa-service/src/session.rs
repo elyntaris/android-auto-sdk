@@ -780,7 +780,7 @@ fn open_shown(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String> 
     };
     // Without it the phone would be offered sound that nothing plays.
     if !cfg!(feature = "gstreamer") {
-        return Err("the UI service needs sound; build with --features gstreamer".to_owned());
+        return Err("the UI service needs sound; build with the gstreamer feature, which --no-default-features leaves out".to_owned());
     }
     let size = video_config(pipelines).content_size();
     let screen = pages::open(port, token_file, size)?;
@@ -840,7 +840,7 @@ fn open_screen(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String>
     if *pipelines == Pipelines::default() {
         return Ok(None);
     }
-    Err("this build has no window or sound; build with --features gstreamer".to_owned())
+    Err("this build has no window or sound; build with the gstreamer feature, which --no-default-features leaves out".to_owned())
 }
 
 /// Opens the speakers that `pipeline` describes, `autoaudiosink` if none, or

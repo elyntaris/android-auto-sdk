@@ -150,7 +150,7 @@ BlueZ is the Linux Bluetooth service. D-Bus is the message system that programs 
 | Wi-Fi | `wireless` | Nothing more | BlueZ on the system D-Bus, a Bluetooth adapter and a Wi-Fi network for the phone |
 | Hands-free calls | None | Nothing | BlueZ, a Bluetooth adapter, a hands-free service, a paired phone, speakers and a microphone |
 
-Without the `gstreamer` feature, the phone is offered nothing to show or play.
+The `gstreamer` feature of `aa-service` is on by default; `cargo build --no-default-features` leaves it out. The phone is then offered nothing to show or play.
 
 - **Video sink.** The default, `xvimagesink`, needs an X11 display; on a Wayland desktop that is XWayland, its X11 layer. `--gs-video-sink` or `--gs-video` names another. Touch and keys work only if the sink reports them, see [Show the video](running.md#show-the-video).
 - **Wi-Fi network.** The SDK creates none. [Wireless setup](wireless-setup.md) uses NetworkManager, which is one way to make it.
