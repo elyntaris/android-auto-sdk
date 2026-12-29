@@ -456,11 +456,18 @@ fn start_any(
                 error @ (AoaError::PermissionDenied
                 | AoaError::NoDevice
                 | AoaError::Transport(TransportError::Closed)),
-            ) => failure = error,
+            ) => {
+                // Kept: the one failure that the user can put right.
+                if !matches!(failure, AoaError::PermissionDenied) {
+                    failure = error;
+                }
+            }
             Err(AoaError::Unsupported) => refused.count(device, MAX_FAILURES),
             Err(error) => {
                 refused.count(device, 1);
-                failure = error;
+                if !matches!(failure, AoaError::PermissionDenied) {
+                    failure = error;
+                }
             }
         }
     }

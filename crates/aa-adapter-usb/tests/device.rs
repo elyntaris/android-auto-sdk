@@ -67,6 +67,8 @@ struct FakeBus {
     candidates: Vec<Candidate>,
     /// The device that answers the start request with "not supported".
     deaf: Option<UsbId>,
+    /// The device whose start request is denied.
+    locked: Option<UsbId>,
     /// Start and open calls so far.
     calls: RefCell<Vec<Call>>,
 }
@@ -82,6 +84,7 @@ impl FakeBus {
             denied_opens: Cell::new(0),
             candidates: Vec::new(),
             deaf: None,
+            locked: None,
             calls: RefCell::default(),
         }
     }
@@ -126,6 +129,9 @@ impl Bus for FakeBus {
         self.calls.borrow_mut().push(Call::Start(id));
         if self.deaf == Some(id) {
             return Err(AoaError::Unsupported);
+        }
+        if self.locked == Some(id) {
+            return Err(AoaError::PermissionDenied);
         }
         self.start_error.map_or(Ok(()), |error| Err(error().into()))
     }
@@ -561,4 +567,21 @@ fn a_denied_device_is_not_given_up() {
         );
     }
     assert_eq!(starts(&bus), 5);
+}
+
+/// A denial is what the user can act on, so another device's later failure does
+/// not hide it.
+///
+/// Test case: TC-442
+/// Verifies: F-01
+#[test]
+fn a_denial_is_not_hidden_by_a_later_failure() {
+    let mut bus = phones(&[PHONE, DEAF]);
+    bus.locked = Some(PHONE);
+    bus.start_error = Some(|| TransportError::Timeout);
+    let result = any(&bus, &mut Refusals::default(), TIMEOUT);
+    assert!(
+        matches!(result, Err(AoaError::PermissionDenied)),
+        "{result:?}"
+    );
 }
