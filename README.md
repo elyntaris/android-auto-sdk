@@ -13,74 +13,78 @@ The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is t
 
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
+- [Architecture overview](#architecture-overview)
 - [Service application](#service-application)
-- [Build and test](#build-and-test)
 - [License](#license)
 - [Related documents](#related-documents)
 
 ## Prerequisites
 
-A host that is set up with the [setup guide](docs/setup.md): either a Docker image or a direct installation on Ubuntu 26.04.
+See the [setup guide](docs/setup.md#prerequisites).
 
 ## Assumptions
 
-The commands in this document run on Linux x86_64. See the [setup guide](docs/setup.md#assumptions) for the supported versions.
+See the [setup guide](docs/setup.md#assumptions).
+
+## Architecture overview
+
+The diagram shows the three layers. An arrow points from a layer to what it depends on.
+
+```mermaid
+flowchart TD
+    subgraph app["Application"]
+        Service[aa-service]
+    end
+    subgraph adapters["Adapters: depend on the operating system and board"]
+        Usb[aa-adapter-usb]
+        Tcp[aa-adapter-tcp]
+        Bluez[aa-adapter-bluez]
+        Gst[aa-adapter-gstreamer]
+        Sdl[aa-adapter-sdl]
+        Web[aa-adapter-websocket]
+    end
+    subgraph sdk["Portable SDK: platform independent"]
+        Runtime[aa-runtime]
+        Tls[aa-tls]
+        Platform[aa-platform]
+        Core((aa-core))
+    end
+
+    app --> adapters
+    app --> sdk
+    adapters --> sdk
+```
+
+- `aa-service` chooses the adapters and connects them to the SDK.
+- The adapters do the USB, network, Bluetooth, media and window work.
+- `aa-core` holds the protocol and does no input or output. `aa-platform` defines the interfaces that the adapters implement.
+- To support another platform, you write adapters. The core does not change.
+
+[Crates and dependency rule](docs/architecture.md#ds-01-crates-and-dependency-rule) shows each dependency.
 
 ## Service application
 
 `aa-service` is the application that comes with the SDK. It turns a Linux computer or board into a head unit, and shows how to use the SDK.
 
-It has these features:
+Its features:
 
-- It connects to the phone over USB, Wi-Fi or TCP.
-- It shows the phone's screen in a window, or gives it to another application through the [UI service](docs/ui-service.md).
-- It takes touch and the keyboard as the input of a head unit.
-- It plays the phone's audio and records the microphone when the phone asks.
-- It lets you lower, pause, stop and return the phone's audio.
-- It connects again after a failure.
-- It can switch a phone to USB accessory mode as a separate check, with the `probe` command.
+- projection over [USB](docs/running.md#run-with-any-phone), [Wi-Fi](docs/wireless-setup.md) or TCP;
+- video, touch, keyboard, audio and microphone, see [Running the service application](docs/running.md);
+- a [UI service](docs/ui-service.md) that gives the screen to another application.
 
-[Running the service application](docs/running.md) explains how to build and use it.
-
-## Build and test
-
-Run these commands in the repository root, on the host or in the [development container](docs/setup.md#use-the-docker-image). None of them needs a phone.
-
-1. Build the workspace:
-
-   It needs the GStreamer and SDL2 development packages of the [setup guide](docs/setup.md#install-on-the-host). To leave them out, add `--no-default-features` here and in step 2.
-
-   ```bash
-   cargo build --workspace
-   ```
-
-2. Run the tests:
-
-   ```bash
-   cargo test --workspace
-   ```
-
-3. Run all quality gates (automated checks that must all pass), which include the tests, lints and the ARM64 cross build:
-
-   ```bash
-   sh scripts/ci.sh
-   ```
-
-Each command ends with exit status 0 on success. On failure, fix the first reported error and run the command again.
-
-For the slower checks of a milestone or release, see [Release checks](docs/process.md#release-checks).
+To start, follow the [setup guide](docs/setup.md), then [run the application](docs/running.md).
 
 ## License
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
 
-Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
+This project refers to LIVI by Lasse Heitgres (https://github.com/f-io/LIVI), GPL-3.0. Parts of the protocol code and message definitions are based on it.
 
 Protocol details are also taken from open-android-auto by its contributors (https://github.com/mrmees/open-android-auto), GPL-3.0.
 
 ## Related documents
 
-- [Setup guide](docs/setup.md): development image and host installation
+- [Setup guide](docs/setup.md): development image, host installation, build and tests
 - [Requirements](docs/requirements.md)
 - [Architecture](docs/architecture.md)
 - [Design](docs/design.md): modules, types, call sequences and the protocol.
