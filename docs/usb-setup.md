@@ -75,7 +75,7 @@ To undo this, delete the file and repeat steps 2 and 3.
 3. In the repository root, run this command with the USB ID of the phone:
 
    ```bash
-   cargo run -p aa-service --no-default-features -- probe --device vvvv:pppp
+   cargo run -p aa-service --no-default-features -- probe --usb-device vvvv:pppp
    ```
 
    If a device in accessory mode is already connected, the command opens that device and does not send the requests. Otherwise it asks the phone to switch, and then waits up to **10 seconds** for it to come back.

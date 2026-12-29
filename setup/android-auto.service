@@ -18,7 +18,7 @@ Description=Android Auto for another application to show
 ExecStart=%h/.local/bin/aa-service run \
     --cert %h/.config/android-auto/cert.pem \
     --key %h/.config/android-auto/key.pem \
-    --device vvvv:pppp \
+    --usb-device vvvv:pppp \
     --ws-port 8765 \
     --ws-token-file %t/android-auto.token
 Restart=on-failure

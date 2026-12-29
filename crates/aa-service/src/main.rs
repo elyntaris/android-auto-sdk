@@ -54,11 +54,11 @@ use aa_adapter_usb::{
 use session::{Link, Pipelines, Settings, USB_TIMEOUT, Wireless, run_command};
 
 /// Shown when the command line is not understood.
-const USAGE: &str = "usage: aa-service probe --device vvvv:pppp
-       aa-service run --cert <file> --key <file> (--device vvvv:pppp | --tcp ip:port |
-                  --wireless ip:port --wifi-ssid <name> --wifi-password-file <file>
-                  --wifi-bssid <address> [--bt-phone <address>] [--device vvvv:pppp])
-                  [--resolution 800x480|1280x720|1920x1080|720x1280|1080x1920]
+const USAGE: &str = "usage: aa-service probe --usb-device vvvv:pppp
+       aa-service run --cert <file> --key <file> (--usb-device vvvv:pppp | --tcp-connect ip:port |
+                  --wifi-listen ip:port --wifi-ssid <name> --wifi-password-file <file>
+                  --wifi-bssid <address> [--bt-phone <address>] [--usb-device vvvv:pppp])
+                  [--video-size 800x480|1280x720|1920x1080|720x1280|1080x1920]
                   [--screen <width>x<height>]
                   [--gs-video <decoder> |
                    --ws-port <port> --ws-token-file <file>]
@@ -120,7 +120,7 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
     let usage = || USAGE.to_owned();
     let id = |text: &str| text.parse().map_err(|error| format!("{error}\n{USAGE}"));
     match args {
-        [command, option, phone] if command == "probe" && option == "--device" => {
+        [command, option, phone] if command == "probe" && option == "--usb-device" => {
             id(phone).map(Request::Probe)
         }
         [
@@ -135,10 +135,10 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
         ] if command == "run" && cert == "--cert" && key == "--key" => {
             let (pipelines, mut network) = parse_options(rest).ok_or_else(usage)?;
             let link = match link.as_str() {
-                "--device" => Link::Usb(id(target)?),
-                "--tcp" => Link::Tcp(target.parse().map_err(|_| usage())?),
+                "--usb-device" => Link::Usb(id(target)?),
+                "--tcp-connect" => Link::Tcp(target.parse().map_err(|_| usage())?),
                 // The phone is told this address, so it must name one.
-                "--wireless" => Link::Wireless(
+                "--wifi-listen" => Link::Wireless(
                     target
                         .parse()
                         .ok()
@@ -172,7 +172,7 @@ fn parse_args(args: &[String]) -> Result<Request, String> {
     }
 }
 
-/// The `--wifi-*`, `--bt-phone` and `--device` options of a wireless run, as far
+/// The `--wifi-*`, `--bt-phone` and `--usb-device` options of a wireless run, as far
 /// as they were given.
 ///
 /// Satisfies: F-13, DS-12
@@ -186,7 +186,7 @@ struct Network {
     bssid: Option<String>,
     /// `--bt-phone`.
     phone: Option<String>,
-    /// `--device`, for a phone over USB as well.
+    /// `--usb-device`, for a phone over USB as well.
     device: Option<String>,
 }
 
@@ -248,7 +248,7 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
             return None;
         };
         let slot = match name.as_str() {
-            "--resolution" if pipelines.resolution.is_none() => {
+            "--video-size" if pipelines.resolution.is_none() => {
                 pipelines.resolution = Some(resolution(value)?);
                 continue;
             }
@@ -268,7 +268,7 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
             "--wifi-password-file" => &mut network.password_file,
             "--wifi-bssid" => &mut network.bssid,
             "--bt-phone" => &mut network.phone,
-            "--device" => &mut network.device,
+            "--usb-device" => &mut network.device,
             _ => return None,
         };
         if slot.replace(value.clone()).is_some() {
@@ -322,7 +322,10 @@ mod tests {
             vendor: 0x1234,
             product: 0xABCD,
         };
-        assert_eq!(parse("probe --device 1234:abcd"), Ok(Request::Probe(phone)));
+        assert_eq!(
+            parse("probe --usb-device 1234:abcd"),
+            Ok(Request::Probe(phone))
+        );
         let run = |link| {
             Ok(Request::Run(Box::new(Settings {
                 certificate: "c.pem".into(),
@@ -334,14 +337,15 @@ mod tests {
             })))
         };
         assert_eq!(
-            parse("run --cert c.pem --key k.pem --device 1234:abcd"),
+            parse("run --cert c.pem --key k.pem --usb-device 1234:abcd"),
             run(Link::Usb(phone))
         );
         assert_eq!(
-            parse("run --cert c.pem --key k.pem --tcp 127.0.0.1:5277"),
+            parse("run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:5277"),
             run(Link::Tcp(([127, 0, 0, 1], 5277).into()))
         );
-        let named = parse("run --cert c.pem --key k.pem --device 1234:abcd --gs-video vah264dec");
+        let named =
+            parse("run --cert c.pem --key k.pem --usb-device 1234:abcd --gs-video vah264dec");
         assert!(
             matches!(&named, Ok(Request::Run(settings)) if settings.pipelines.video.as_deref() == Some("vah264dec")),
             "{named:?}"
@@ -349,17 +353,22 @@ mod tests {
         for bad in [
             "",
             "probe",
-            "probe --device",
-            "probe --device phone",
-            "probe --device 1234:abcd extra",
-            "scan --device 1234:abcd",
+            "probe --usb-device",
+            "probe --usb-device phone",
+            "probe --device 1234:abcd",
+            "run --cert c.pem --key k.pem --usb-device 1234:abcd --resolution 800x480",
+            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277",
+            "run --cert c.pem --key k.pem --wireless 10.42.0.1:5288",
+            "run --cert c.pem --key k.pem --device 1234:abcd",
+            "probe --usb-device 1234:abcd extra",
+            "scan --usb-device 1234:abcd",
             "run --cert c.pem --key k.pem",
-            "run --cert c.pem --key k.pem --tcp localhost",
+            "run --cert c.pem --key k.pem --tcp-connect localhost",
             "run --cert c.pem --key k.pem --serial 1",
-            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --gs-video",
-            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --gs-video-sink ximagesink",
-            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --window ximagesink",
-            "run --key k.pem --cert c.pem --tcp 127.0.0.1:5277",
+            "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:5277 --gs-video",
+            "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:5277 --gs-video-sink ximagesink",
+            "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:5277 --window ximagesink",
+            "run --key k.pem --cert c.pem --tcp-connect 127.0.0.1:5277",
         ] {
             assert!(parse(bad).unwrap_err().contains(USAGE), "{bad:?}");
         }
@@ -372,7 +381,7 @@ mod tests {
     /// Verifies: F-08, F-11, F-12
     #[test]
     fn pipelines_are_taken_from_the_command_line() {
-        let line = "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277";
+        let line = "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:5277";
         let run = |options: &[&str]| {
             let args: Vec<String> = line
                 .split(' ')
@@ -412,13 +421,13 @@ mod tests {
         }
     }
     /// A wireless run needs the network's name, password file and access
-    /// point; they mean nothing without `--wireless`.
+    /// point; they mean nothing without `--wifi-listen`.
     ///
     /// Test case: TC-328
     /// Verifies: F-13
     #[test]
     fn wireless_options_are_taken_from_the_command_line() {
-        let base = "run --cert c.pem --key k.pem --wireless 10.42.0.1:5288";
+        let base = "run --cert c.pem --key k.pem --wifi-listen 10.42.0.1:5288";
         let wifi = "--wifi-ssid net --wifi-password-file p --wifi-bssid AA:BB:CC:DD:EE:FF";
         let parsed = parse(&format!(
             "{base} {wifi} --bt-phone 00:11:22:33:44:55 --gs-video x"
@@ -445,34 +454,35 @@ mod tests {
             format!(
                 "{base} --wifi-ssid {long} --wifi-password-file p --wifi-bssid AA:BB:CC:DD:EE:FF"
             ),
-            format!("run --cert c.pem --key k.pem --tcp 127.0.0.1:1 {wifi}"),
-            format!("run --cert c.pem --key k.pem --wireless 0.0.0.0:5288 {wifi}"),
-            format!("run --cert c.pem --key k.pem --wireless 10.42.0.1:0 {wifi}"),
+            format!("run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:1 {wifi}"),
+            format!("run --cert c.pem --key k.pem --wifi-listen 0.0.0.0:5288 {wifi}"),
+            format!("run --cert c.pem --key k.pem --wifi-listen 10.42.0.1:0 {wifi}"),
         ] {
             assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
         }
     }
 
-    /// A wireless run can also take the phone over USB; `--device` means
+    /// A wireless run can also take the phone over USB; `--usb-device` means
     /// nothing among the options of another run.
     ///
     /// Test case: TC-344
     /// Verifies: F-07, F-13
     #[test]
     fn a_wireless_run_takes_a_usb_phone_too() {
-        let base = "run --cert c.pem --key k.pem --wireless 10.42.0.1:5288";
+        let base = "run --cert c.pem --key k.pem --wifi-listen 10.42.0.1:5288";
         let wifi = "--wifi-ssid net --wifi-password-file p --wifi-bssid AA:BB:CC:DD:EE:FF";
-        let parsed = parse(&format!("{base} {wifi} --device 04e8:6860"));
+        let parsed = parse(&format!("{base} {wifi} --usb-device 04e8:6860"));
         let Ok(Request::Run(settings)) = &parsed else {
             panic!("{parsed:?}");
         };
         assert!(matches!(settings.link, Link::Wireless(_)));
         assert_eq!(settings.usb, "04e8:6860".parse().ok());
         for bad in [
-            format!("{base} {wifi} --device 04e8:6860 --device 04e8:6860"),
-            format!("{base} {wifi} --device phone"),
-            "run --cert c.pem --key k.pem --tcp 127.0.0.1:1 --device 04e8:6860".to_owned(),
-            "run --cert c.pem --key k.pem --device 04e8:6860 --device 04e8:6860".to_owned(),
+            format!("{base} {wifi} --usb-device 04e8:6860 --usb-device 04e8:6860"),
+            format!("{base} {wifi} --usb-device phone"),
+            "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:1 --usb-device 04e8:6860"
+                .to_owned(),
+            "run --cert c.pem --key k.pem --usb-device 04e8:6860 --usb-device 04e8:6860".to_owned(),
         ] {
             assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
         }
@@ -482,21 +492,21 @@ mod tests {
     /// Verifies: F-08
     #[test]
     fn the_resolution_is_taken_from_the_command_line() {
-        let run = "run --cert c.pem --key k.pem --tcp 127.0.0.1:1";
+        let run = "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:1";
         for (text, expected) in [
             ("800x480", Resolution::R800x480),
             ("1280x720", Resolution::R1280x720),
             ("1920x1080", Resolution::R1920x1080),
         ] {
-            let parsed = parse(&format!("{run} --resolution {text}"));
+            let parsed = parse(&format!("{run} --video-size {text}"));
             assert!(
                 matches!(&parsed, Ok(Request::Run(s)) if s.pipelines.resolution == Some(expected)),
                 "{parsed:?}"
             );
         }
         for bad in [
-            format!("{run} --resolution 640x480"),
-            format!("{run} --resolution 800x480 --resolution 800x480"),
+            format!("{run} --video-size 640x480"),
+            format!("{run} --video-size 800x480 --video-size 800x480"),
         ] {
             assert!(parse(&bad).unwrap_err().contains(USAGE), "{bad:?}");
         }
@@ -508,8 +518,8 @@ mod tests {
     /// Verifies: F-08
     #[test]
     fn the_screen_is_taken_from_the_command_line() {
-        let run = "run --cert c.pem --key k.pem --tcp 127.0.0.1:1";
-        let parsed = parse(&format!("{run} --screen 480x800 --resolution 1080x1920"));
+        let run = "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:1";
+        let parsed = parse(&format!("{run} --screen 480x800 --video-size 1080x1920"));
         assert!(
             matches!(&parsed, Ok(Request::Run(s)) if s.pipelines.screen == Some((480, 800))
                 && s.pipelines.resolution == Some(Resolution::R1080x1920)),
@@ -533,7 +543,7 @@ mod tests {
     /// Verifies: F-19
     #[test]
     fn the_ui_service_is_taken_from_the_command_line() {
-        let run = "run --cert c.pem --key k.pem --tcp 127.0.0.1:1";
+        let run = "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:1";
         let parsed = parse(&format!("{run} --ws-port 8765 --ws-token-file t"));
         assert!(
             matches!(&parsed, Ok(Request::Run(s)) if s.pipelines.web == Some(8765)

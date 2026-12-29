@@ -88,7 +88,7 @@ fn runs_a_session_until_enter() {
         cert.to_str().expect("path"),
         "--key",
         key.to_str().expect("path"),
-        "--tcp",
+        "--tcp-connect",
         &address,
     ];
     let mut program = start(&args);
@@ -145,7 +145,15 @@ fn bad_credentials_connect_to_nothing() {
         (good, missing, "missing.pem"),
         (good, secret, "key"),
     ] {
-        let mut program = start(&["run", "--cert", cert, "--key", key, "--tcp", &address]);
+        let mut program = start(&[
+            "run",
+            "--cert",
+            cert,
+            "--key",
+            key,
+            "--tcp-connect",
+            &address,
+        ]);
         let mut error = String::new();
         program
             .stderr
@@ -180,7 +188,7 @@ fn a_closed_output_does_not_end_the_program() {
         .args(["run", "--cert", cert.to_str().expect("path")])
         .args(["--key", key.to_str().expect("path")])
         // Nothing listens there; no phone is needed.
-        .args(["--tcp", "127.0.0.1:1"])
+        .args(["--tcp-connect", "127.0.0.1:1"])
         .env(NO_DISPLAY.0, NO_DISPLAY.1)
         .stdin(Stdio::piped())
         .stdout(writer.try_clone().expect("pipe"))

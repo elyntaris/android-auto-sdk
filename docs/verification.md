@@ -209,13 +209,13 @@ Only what the record of 2026-12-29 below names has been repeated with the SDL2 w
 | <a id="tc-942"></a>TC-942 | With a paired phone in a wireless session on 5 GHz, place and end a call from the contacts in the window. Both sides hear each other through the computer, and music comes back after the call. | F-16 | pass |
 | <a id="tc-943"></a>TC-943 | During a wireless session of a run that also names the phone's USB ID, plug the phone in. A USB session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
 | <a id="tc-944"></a>TC-944 | Then unplug it, with `--bt-phone` naming the phone. A wireless session follows without a step on the phone, and shows video. | F-07, F-13 | pass |
-| <a id="tc-945"></a>TC-945 | Run the application with `--resolution 1280x720` against a phone over USB. A session starts, and the window shows the phone's screen at that size. | F-08 | pass |
+| <a id="tc-945"></a>TC-945 | Run the application with `--video-size 1280x720` against a phone over USB. A session starts, and the window shows the phone's screen at that size. | F-08 | pass |
 | <a id="tc-946"></a>TC-946 | With a session over USB, press `m` in the window and speak a request. The assistant answers, and the application prints the start and the end of the voice session. | F-14, F-12 | pass |
 | <a id="tc-947"></a>TC-947 | With music playing in a session over USB, type `lower`, `pause` and `stop`, each followed by `back`. The music gets quieter, pauses or stops. It goes on after `back`, except after `stop`. | F-11 | pass |
 | <a id="tc-948"></a>TC-948 | With a phone over USB, the video focus after the setup is marked as not asked for. Record whether video arrives. | F-08 | pass |
 | <a id="tc-949"></a>TC-949 | With music playing and a route started on a phone over USB, run the application. It prints the player, the track, that navigation started, the turn and the distances. | F-17 | pass |
 | <a id="tc-950"></a>TC-950 | With a session over USB, let the phone ring. The application prints the incoming call, and that none is left when it ends. | F-17 | pass |
-| <a id="tc-951"></a>TC-951 | With a phone over USB, run the application with `--screen 480x800`, then with `--screen 1280x480 --resolution 1280x720`. The phone's picture has each shape without black bars of its own. A click near the right and bottom edges acts where it is made. | F-08, F-09 | pass |
+| <a id="tc-951"></a>TC-951 | With a phone over USB, run the application with `--screen 480x800`, then with `--screen 1280x480 --video-size 1280x720`. The phone's picture has each shape without black bars of its own. A click near the right and bottom edges acts where it is made. | F-08, F-09 | pass |
 | <a id="tc-952"></a>TC-952 | With a phone over USB on x86_64, run the service and open its demo page. Video and touch work, music goes on after the page closes, and a reload shows the video again. `systemctl --user stop` ends the service. | F-19 | not run |
 | <a id="tc-953"></a>TC-953 | The same on a Raspberry Pi 4B, with a moving map and two fingers. | F-19 | pass |
 

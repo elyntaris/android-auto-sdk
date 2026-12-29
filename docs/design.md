@@ -858,7 +858,7 @@ Rules:
 
 `App` is the `Host` of the application. It owns the screen, the speakers and the microphone. The screen is the window or, with `--ws-port`, the UI service.
 
-A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. The times and counts below are choices of this project.
+A wireless run with `--usb-device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. The times and counts below are choices of this project.
 
 - USB gets the phone while the phone, or any phone in accessory mode, is listed on the bus.
 - A wireless session looks every **1 s** and says goodbye when the phone appears.
@@ -993,7 +993,7 @@ The thread answers each phone that opens the link. It also calls the phone named
 - After a goodbye with reason **1** (the user's choice), the phone **must** be neither called nor answered until one of these happens:
   - it has disconnected and connected again;
   - the program is restarted;
-  - with `--device`, the phone has been plugged in and unplugged.
+  - with `--usb-device`, the phone has been plugged in and unplugged.
 - The password **must** come from a file and hold **8 to 63 bytes**. Neither it nor the phone's address **must** be printed.
 - If Bluetooth fails during a run, the program **must** end and say why.
 

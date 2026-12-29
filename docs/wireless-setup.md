@@ -77,7 +77,7 @@ The application does not check the certificate of the phone, so anyone on the Wi
    cat /sys/class/net/<adapter>/address
    ```
 
-5. Read the address of the computer on this network. The application listens on it, as the first part of `--wireless`:
+5. Read the address of the computer on this network. The application listens on it, as the first part of `--wifi-listen`:
 
    ```bash
    nmcli -g IP4.ADDRESS device show <adapter>
@@ -171,7 +171,7 @@ cargo run -p aa-service \
     -- run \
         --cert <certificate file> \
         --key <key file> \
-        --wireless 10.42.0.1:5288 \
+        --wifi-listen 10.42.0.1:5288 \
         --wifi-ssid aa-head-unit \
         --wifi-password-file ~/.config/aa-wifi-password \
         --wifi-bssid <access point address> \
@@ -182,7 +182,7 @@ Keep Bluetooth and Wi-Fi of the phone on. If Android Auto does not start, pair t
 
 | Option | Meaning |
 |---|---|
-| `--wireless` | Address and port to listen on; the phone is told both |
+| `--wifi-listen` | Address and port to listen on; the phone is told both |
 | `--wifi-ssid` | Name of the network, at most 32 bytes |
 | `--wifi-password-file` | File with the password, 8 to 63 bytes |
 | `--wifi-bssid` | Hardware address of the access point |
@@ -204,7 +204,7 @@ If you end Android Auto on the phone, the application calls and answers no phone
 
 - that phone's Bluetooth disconnects and connects again;
 - you restart the application;
-- with `--device`, you plug the phone in over USB and unplug it.
+- with `--usb-device`, you plug the phone in over USB and unplug it.
 
 ## Undo the setup
 

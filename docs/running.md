@@ -82,7 +82,7 @@ This downloads the source code and compiles the two programs used in this guide:
 
 | Command | What it does |
 |---|---|
-| `probe --device vvvv:pppp` | Switches the phone to accessory mode and opens it |
+| `probe --usb-device vvvv:pppp` | Switches the phone to accessory mode and opens it |
 | `run` | Holds projection sessions until you press Enter or stop it with a signal |
 
 `run` takes the certificate, the key and one link first, in this order:
@@ -91,9 +91,9 @@ This downloads the source code and compiles the two programs used in this guide:
 |---|---|
 | `--cert <file>` | Certificate chain of the head unit, PEM |
 | `--key <file>` | Its private key, PEM |
-| `--device vvvv:pppp` | Link over USB: the ID of the phone |
-| `--tcp <ip>:<port>` | Link over TCP: the address to connect to |
-| `--wireless <ip>:<port>` | Link over Wi-Fi: the address to listen on. Needs the `wireless` feature |
+| `--usb-device vvvv:pppp` | Link over USB: the ID of the phone |
+| `--tcp-connect <ip>:<port>` | Link over TCP: the address to connect to |
+| `--wifi-listen <ip>:<port>` | Link over Wi-Fi: the address to listen on. Needs the `wireless` feature |
 
 Use one of the last three. The options below follow it, in any order, each at most once:
 
@@ -105,14 +105,14 @@ A prefix names what an option needs:
 
 | Option | Meaning | Without it |
 |---|---|---|
-| `--wifi-ssid <name>` | Name of the network. Required with `--wireless` | |
-| `--wifi-password-file <file>` | File with the password. Required with `--wireless` | |
-| `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wireless` | |
-| `--bt-phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
-| `--device vvvv:pppp` | With `--wireless`: also take the phone over USB | Wi-Fi only |
+| `--wifi-ssid <name>` | Name of the network. Required with `--wifi-listen` | |
+| `--wifi-password-file <file>` | File with the password. Required with `--wifi-listen` | |
+| `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wifi-listen` | |
+| `--bt-phone <address>` | With `--wifi-listen`: paired phone to call | The application waits for the phone |
+| `--usb-device vvvv:pppp` | With `--wifi-listen`: also take the phone over USB | Wi-Fi only |
 | `--ws-port <port>` | Show the head unit in another application instead of a window, see [UI service](ui-service.md). Needs `gstreamer`; not with `--gs-video` | A window |
 | `--ws-token-file <file>` | Where the service writes its token. Required with `--ws-port` | |
-| `--resolution <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
+| `--video-size <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
 | `--screen <width>x<height>` | Size of your screen, whose shape the phone draws in, see [Fit the screen](#fit-the-screen) | The shape of the video |
 | `--gs-video <pipeline>` | Video decoder | Software decoder |
 | `--gs-audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
@@ -157,7 +157,7 @@ This shows a whole session without a phone. It does not show that a real phone b
        -- run \
            --cert /tmp/aa-try/cert.pem \
            --key /tmp/aa-try/key.pem \
-           --tcp 127.0.0.1:5277
+           --tcp-connect 127.0.0.1:5277
    ```
 
 4. Check that it prints:
@@ -209,12 +209,12 @@ To see how the application recovers, add `--script` to the command of step 2:
        -- run \
            --cert <certificate file> \
            --key <key file> \
-           --device vvvv:pppp
+           --usb-device vvvv:pppp
    ```
 
 3. Keep the phone unlocked. A working session prints the lines of step 4 of [Run against the fake phone](#run-against-the-fake-phone).
 
-To connect to the developer head unit server of a phone instead, use `--tcp` with the address that reaches it.
+To connect to the developer head unit server of a phone instead, use `--tcp-connect` with the address that reaches it.
 
 The application does not check the certificate of the phone. See [Architecture: Credentials](architecture.md#ds-07-credentials).
 
@@ -222,7 +222,7 @@ The application does not check the certificate of the phone. See [Architecture: 
 
 Wi-Fi and Bluetooth **must** be configured first. Follow [Wireless setup](wireless-setup.md), which has the command, the lines that the application prints and the errors.
 
-To take the phone over USB as well, add `--device vvvv:pppp` to that command, with the phone's ID as in [Run with a phone](#run-with-a-phone). USB setup must be done too, see [USB setup](usb-setup.md).
+To take the phone over USB as well, add `--usb-device vvvv:pppp` to that command, with the phone's ID as in [Run with a phone](#run-with-a-phone). USB setup must be done too, see [USB setup](usb-setup.md).
 
 - While the phone is on USB, the session runs over USB and wireless Android Auto is refused. Bluetooth stays connected for calls.
 - Plugging the phone in ends a wireless session, and a USB session follows.
@@ -262,7 +262,7 @@ Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session can end during 
 
 ## Show the video
 
-The window is part of the `gstreamer` feature, which is on by default. It shows the phone's screen at **800 by 480 pixels**, or as `--resolution` and `--screen` say. It takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
+The window is part of the `gstreamer` feature, which is on by default. It shows the phone's screen at **800 by 480 pixels**, or as `--video-size` and `--screen` say. It takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
 
 Run the application with your files and the ID of the phone:
 
@@ -271,7 +271,7 @@ cargo run -p aa-service \
     -- run \
         --cert <certificate file> \
         --key <key file> \
-        --device vvvv:pppp
+        --usb-device vvvv:pppp
 ```
 
 The window opens with the first picture. Close the window or press Enter to stop. It needs a graphical session: without a display the application ends at once and says so.
@@ -325,7 +325,7 @@ cargo run -p aa-service \
     -- run \
         --cert <certificate file> \
         --key <key file> \
-        --device vvvv:pppp \
+        --usb-device vvvv:pppp \
         --gs-video "v4l2h264dec" \
         --gs-audio-out "audioconvert ! pulsesink" \
         --gs-audio-in "pulsesrc"
@@ -347,15 +347,15 @@ cargo run -p aa-service \
     -- run \
         --cert <certificate file> \
         --key <key file> \
-        --device vvvv:pppp \
+        --usb-device vvvv:pppp \
         --screen 480x800
 ```
 
-- The margins take pixels away from the phone. With too few left, its icons can overlap: name a larger `--resolution`.
-  - For example, `--screen 1280x480` may need `--resolution 1280x720` instead of `800x480`.
+- The margins take pixels away from the phone. With too few left, its icons can overlap: name a larger `--video-size`.
+  - For example, `--screen 1280x480` may need `--video-size 1280x720` instead of `800x480`.
 - A window larger than the monitor is shrunk, and shows black bars that do not react to touch.
 
-A screen higher than wide gets `720x1280` unless `--resolution` names a size. See [issue #108](https://github.com/honghai25985/android-auto-sdk/issues/108).
+A screen higher than wide gets `720x1280` unless `--video-size` names a size. See [issue #108](https://github.com/honghai25985/android-auto-sdk/issues/108).
 
 ## What the application prints
 

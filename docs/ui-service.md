@@ -58,7 +58,7 @@ cargo run -p aa-service \
     -- run \
         --cert <certificate file> \
         --key <key file> \
-        --device vvvv:pppp \
+        --usb-device vvvv:pppp \
         --ws-port 8765 \
         --ws-token-file "$XDG_RUNTIME_DIR/android-auto.token"
 ```
@@ -72,7 +72,7 @@ cargo run -p aa-service \
 
 The port stays as you chose it. The token is new at every start, so your application must read the file again after the service restarts.
 
-`--resolution` and `--screen` set the shape of the video, as for the window.
+`--video-size` and `--screen` set the shape of the video, as for the window.
 
 The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token is in` followed by the file. It prints `ServicesAdvertised` once a phone session is up.
 
