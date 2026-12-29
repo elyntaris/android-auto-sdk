@@ -7,12 +7,12 @@
 //! the UI service.
 //!
 //! Does not own: the session and reconnection (see `aa-runtime`), TLS, the
-//! transports, the window (see `aa-adapter-gstreamer`) or the server of the UI
+//! transports, the window (see `aa-adapter-sdl`) or the server of the UI
 //! service (see `aa-adapter-websocket`).
 //!
 //! Dependencies: `aa-runtime`, `aa-core`, `aa-tls`, `aa-platform`,
 //! `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-websocket`, `signal-hook`, and
-//! `aa-adapter-gstreamer` with the `gstreamer` feature. The `cable` and `pages`
+//! `aa-adapter-gstreamer` and `aa-adapter-sdl` with the `gstreamer` feature. The `cable` and `pages`
 //! modules and, with the `wireless` feature, the `wireless` module.
 //!
 //! Constraints: prints no key text, message bytes or phone identity. Without a
@@ -28,7 +28,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use aa_adapter_gstreamer::WINDOW_KEYS;
+use aa_adapter_sdl::WINDOW_KEYS;
 use aa_adapter_tcp::Listener;
 use aa_adapter_usb::{
     AccessoryIdentity, Bus, NusbBus, UsbId, is_accessory, open_accessory, recover_accessory,
@@ -131,7 +131,7 @@ pub(crate) trait Screen: VideoOutput + TouchSource + KeySource {
 }
 
 #[cfg(feature = "gstreamer")]
-impl Screen for aa_adapter_gstreamer::GstDisplay {}
+impl Screen for aa_adapter_sdl::SdlDisplay {}
 
 /// Where the phone is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -213,9 +213,7 @@ pub(crate) struct Settings {
 /// `None` for the default.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Pipelines {
-    /// Video sink element, behind the software decoder.
-    pub sink: Option<String>,
-    /// Decoder and sink of the video, instead of `sink`.
+    /// Decoder of the video, instead of the default one.
     pub video: Option<String>,
     /// Where each audio stream is played.
     pub audio_out: Option<String>,
@@ -780,7 +778,7 @@ fn open_shown(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String> 
     };
     // Without it the phone would be offered sound that nothing plays.
     if !cfg!(feature = "gstreamer") {
-        return Err("the UI service needs sound; build with --features gstreamer".to_owned());
+        return Err("the UI service needs sound; build with the gstreamer feature, which --no-default-features leaves out".to_owned());
     }
     let size = video_config(pipelines).content_size();
     let screen = pages::open(port, token_file, size)?;
@@ -807,26 +805,30 @@ fn window_services(video: VideoConfig) -> Vec<Service> {
     ]
 }
 
-/// Opens a window: with the video pipeline of `pipelines`, or else in its video
-/// sink, `xvimagesink` if none is named.
+/// Opens a window that shows what the decoder of `pipelines`, or else the
+/// default one, gives.
 ///
 /// # Errors
 ///
-/// A message for the user if `GStreamer` cannot open it.
+/// A message for the user if there is no display or `GStreamer` cannot decode.
 #[cfg(feature = "gstreamer")]
 fn open_screen(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String> {
-    use aa_adapter_gstreamer::GstDisplay;
+    use aa_adapter_gstreamer::GstDecoder;
+    use aa_adapter_sdl::{Decoder, Sdl};
 
     let video = video_config(pipelines);
-    let (width, height) = video.resolution.size();
-    let sink = pipelines.sink.as_deref().unwrap_or("xvimagesink");
-    let display = match &pipelines.video {
-        Some(video) => GstDisplay::with_pipeline(video, width, height),
-        None => GstDisplay::new(sink, width, height),
-    };
-    let display = display
-        .map_err(|error| error.to_string())?
-        .with_margins(video.margin_width, video.margin_height);
+    let decoder = pipelines.video.clone();
+    let display = Sdl::start()
+        .map_err(|error| format!("no window: {error}"))?
+        .display(
+            video.resolution.size(),
+            (video.margin_width, video.margin_height),
+            move |pictures| {
+                let decoder = GstDecoder::new(decoder.as_deref(), pictures)?;
+                Ok(Box::new(decoder) as Box<dyn Decoder>)
+            },
+        )
+        .map_err(|error| error.to_string())?;
     Ok(Some(Box::new(display)))
 }
 
@@ -840,7 +842,7 @@ fn open_screen(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String>
     if *pipelines == Pipelines::default() {
         return Ok(None);
     }
-    Err("this build has no window or sound; build with --features gstreamer".to_owned())
+    Err("this build has no window or sound; build with the gstreamer feature, which --no-default-features leaves out".to_owned())
 }
 
 /// Opens the speakers that `pipeline` describes, `autoaudiosink` if none, or

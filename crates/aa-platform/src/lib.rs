@@ -2,7 +2,8 @@
 //!
 //! Responsibilities: the byte transport traits and their error, implemented by
 //! `aa-adapter-tcp` and `aa-adapter-usb`, and the video output, audio output,
-//! audio input, touch source and key source traits, implemented by `aa-adapter-gstreamer`.
+//! audio input, touch source and key source traits; video, touch and keys are
+//! implemented by `aa-adapter-sdl`, audio by `aa-adapter-gstreamer`.
 //!
 //! Does not own: any I/O, protocol parsing or reconnection policy.
 //!

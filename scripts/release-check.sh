@@ -37,8 +37,10 @@ if [ -z "${host_triple}" ]; then
   echo "release-check: could not read the host triple from rustc +nightly" >&2
   exit 1
 fi
+# Without GStreamer: its C libraries are not built with the sanitizer, and
+# this check covers our code.
 RUSTFLAGS="-Zsanitizer=address" RUSTDOCFLAGS="-Zsanitizer=address" \
-  cargo +nightly test --workspace --locked --target "${host_triple}"
+  cargo +nightly test --workspace --no-default-features --locked --target "${host_triple}"
 
 for target in engine_receive wire_decode; do
   cargo +nightly fuzz run "${target}" -- "-max_total_time=${FUZZ_SECONDS}"

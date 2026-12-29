@@ -27,18 +27,18 @@ Without a window or the [UI service](ui-service.md), the session authenticates t
 
 ## Prerequisites
 
-- A host or development container with the tools that build the repository: Git and the Rust toolchain. Either follow the [setup guide](setup.md), which also offers a ready-made container, or install Git and [Rust](https://www.rust-lang.org/tools/install) yourself. No prior knowledge of the Rust language is needed to follow this guide.
+- A host or development container with the tools that build the repository: Git and the Rust toolchain. Either follow the [setup guide](setup.md), which also offers a ready-made container, or install Git, [Rust](https://www.rust-lang.org/tools/install) and the GStreamer and SDL2 packages listed below yourself. No prior knowledge of the Rust language is needed to follow this guide.
 - For the fake phone: the `openssl` command, to make a throwaway certificate.
 - For a real phone: a head unit certificate and private key in PEM format that you are allowed to use. The project provides none and no tool to obtain one.
 - For a real phone over USB: access to the phone, as in [USB setup](usb-setup.md).
 - For a real phone over Wi-Fi: an access point, a firewall rule and a paired phone, as in [Wireless setup](wireless-setup.md).
-- For the video window: GStreamer 1.22 or later with its base, good, bad, libav and X11 (`gstreamer1.0-x`, which holds the default sink) plugins and its development packages (see [Install on the host](setup.md#install-on-the-host)), and a graphical session. For voice requests, also a microphone. For sound, also a sound device and the plugin that reaches it, such as `gstreamer1.0-alsa`.
+- To build the programs, and for the video window: GStreamer 1.22 or later with its base, good, bad and libav plugins and its development packages, SDL2 and its development files (`libsdl2-dev`) (see [Install on the host](setup.md#install-on-the-host)), and a graphical session. For voice requests, also a microphone. For sound, also a sound device and the plugin that reaches it, such as `gstreamer1.0-alsa`.
 
 ## Assumptions
 
 - The computer runs Linux.
 - The fake phone procedure was run with OpenSSL 3.0.13 on a Debian-based distribution.
-- The application has run against one real phone over USB. With a certificate it does not trust, accessory mode, the USB transport and reconnection work, but authentication does not ([TC-902 and TC-903](verification.md#manual-test-cases)). With a certificate it trusts, authentication and service discovery also succeed, including reconnection after a lost link and after a physical USB unplug and replug ([TC-901 and TC-904](verification.md#manual-test-cases)); see [Need to Confirm](#need-to-confirm) for where that certificate came from. The phone's screen has also been shown in the window, without sound ([TC-905](verification.md#tc-905)).
+- The application has run against one real phone over USB. With a certificate it does not trust, accessory mode, the USB transport and reconnection work, but authentication does not ([TC-902 and TC-903](verification.md#manual-test-cases)). With a certificate it trusts, authentication and service discovery also succeed, including reconnection after a lost link and after a physical USB unplug and replug ([TC-901 and TC-904](verification.md#manual-test-cases)); see [Need to Confirm](#need-to-confirm) for where that certificate came from. The phone's screen has also been shown in a window, without sound ([TC-905](verification.md#tc-905)); that window was made by `GStreamer`, not SDL2.
 
 ## Get and build the code
 
@@ -52,7 +52,7 @@ This downloads the source code and compiles the two programs used in this guide:
    cargo build --workspace
    ```
 
-   `cargo` is Rust's build tool; `--workspace` builds every program and library in the repository, not only these two.
+   `cargo` is Rust's build tool; `--workspace` builds every program and library in the repository, not only these two. The `gstreamer` feature of `aa-service` is on by default. Without the GStreamer and SDL2 development packages, add `--no-default-features` to this and to every later `cargo` command; the application then has no window or sound.
 
 3. Check that it finished without an error. The last line names the duration, such as:
 
@@ -92,16 +92,15 @@ A prefix names what an option needs: `--gs-` GStreamer (the `gstreamer` feature)
 | `--wifi-bssid <address>` | Hardware address of the access point. Required with `--wireless` | |
 | `--bt-phone <address>` | With `--wireless`: paired phone to call | The application waits for the phone |
 | `--device vvvv:pppp` | With `--wireless`: also take the phone over USB | Wi-Fi only |
-| `--ws-port <port>` | Show the head unit in another application instead of a window, see [UI service](ui-service.md). Needs `gstreamer`; not with `--gs-video-sink` or `--gs-video` | A window |
+| `--ws-port <port>` | Show the head unit in another application instead of a window, see [UI service](ui-service.md). Needs `gstreamer`; not with `--gs-video` | A window |
 | `--ws-token-file <file>` | Where the service writes its token. Required with `--ws-port` | |
 | `--resolution <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
 | `--screen <width>x<height>` | Size of your screen, whose shape the phone draws in, see [Fit the screen](#fit-the-screen) | The shape of the video |
-| `--gs-video-sink <element>` | Video sink behind the software decoder | `xvimagesink` |
-| `--gs-video <pipeline>` | Video decoder and sink; not with `--gs-video-sink` | Software decoder and the sink |
+| `--gs-video <pipeline>` | Video decoder | Software decoder |
 | `--gs-audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
 | `--gs-audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
 
-The last five options need the `gstreamer` feature. [Show the video](#show-the-video) says more about the last five; [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
+The last four options need the `gstreamer` feature. [Show the video](#show-the-video) says more about them; [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
 
 ## Run against the fake phone
 
@@ -132,10 +131,11 @@ This shows a whole session without a phone. It does not show that a real phone b
 
    It prints `listening on 127.0.0.1:5277` and serves one connection after another until you stop it with Ctrl-C.
 
-3. In a second terminal, run the application:
+3. In a second terminal, run the application. `--no-default-features` leaves out the window and sound, so that this needs no graphical session:
 
    ```bash
    cargo run -p aa-service \
+       --no-default-features \
        -- run \
            --cert /tmp/aa-try/cert.pem \
            --key /tmp/aa-try/key.pem \
@@ -229,22 +229,21 @@ Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session ended during a 
 
 ## Show the video
 
-The window is built only when asked for, with the `gstreamer` feature. It shows the phone's screen at **800 by 480 pixels**, or as `--resolution` and `--screen` say, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. One real phone has been shown in the window and has taken touch ([TC-905 and TC-906](verification.md#manual-test-cases)).
+The window is part of the `gstreamer` feature, which is on by default. It shows the phone's screen at **800 by 480 pixels**, or as `--resolution` and `--screen` say, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. See [Need to Confirm](#need-to-confirm), item 5, for what has not been tried with a phone.
 
 Run the application with your files and the ID of the phone:
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer \
     -- run \
         --cert <certificate file> \
         --key <key file> \
         --device vvvv:pppp
 ```
 
-The window opens with the first picture. Close the window or press Enter to stop. With `glimagesink`, a window closed while no video arrives is not noticed; press Enter.
+The window opens with the first picture. Close the window or press Enter to stop. It needs a graphical session: without a display the application ends at once and says so.
 
-To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone), add `--video crates/aa-fake-phone/data/checkers.h264` to the command of step 2, and add `--features gstreamer` before `--` in the command of step 3. The window shows a checkerboard. Each click or touch on it prints a line in the terminal of the fake phone, such as:
+To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone), add `--video crates/aa-fake-phone/data/checkers.h264` to the command of step 2, and remove `--no-default-features` from the command of step 3. The window shows a checkerboard. Each click or touch on it prints a line in the terminal of the fake phone, such as:
 
 ```text
 input: down 0 at 412,230
@@ -266,57 +265,40 @@ The keys of the window act as these buttons:
 | `m` | Voice button: asks the assistant to listen ([TC-946](verification.md#tc-946)) |
 | `[`, `]` | Turn the knob one step back, on |
 
-The window must have the focus, or `Enter` goes to the terminal and stops the application. A held key is one long press. Release a key before you switch to another window: the window does not see a release that happens elsewhere, and the key stays held until it is pressed and released again. Keys reach the window with `xvimagesink`, `ximagesink` and `glimagesink` on an X11 desktop ([TC-926](verification.md#tc-926)). Other sinks and Wayland were not tried. A phone acted on buttons and the knob ([TC-927](verification.md#tc-927), [TC-932](verification.md#tc-932)).
+The window must have the focus, or `Enter` goes to the terminal and stops the application. A held key is one long press. Release a key before you switch to another window: the window does not see a release that happens elsewhere, and the key stays held until it is pressed and released again. A phone acted on buttons and the knob ([TC-927](verification.md#tc-927), [TC-932](verification.md#tc-932)).
 
-`--gs-video-sink <element>` at the end of the command names another GStreamer video sink; the default is `xvimagesink`. Which input a sink reports differs. This table comes from the functions that the plugins of GStreamer 1.24.2 use; see [Need to Confirm](#need-to-confirm), item 5:
-
-| Sink | Mouse | Touchscreen |
-|---|---|---|
-| `xvimagesink`, `ximagesink` | yes | yes |
-| `glimagesink` | yes | no |
-| `waylandsink` | no | no |
-
-`xvimagesink` and `ximagesink` are in the `gstreamer1.0-x` package, and `glimagesink` is in `gstreamer1.0-gl`. A sink that needs a user interface loop of its own, such as `gtksink`, does not work: the application runs none.
+The window is made with SDL2 (Simple DirectMedia Layer), a library for windows and input, which picks X11 or Wayland from the desktop. `GStreamer` only decodes. The window scales with the video's shape kept when you resize it. See [Need to Confirm](#need-to-confirm), item 5, for what was not tried.
 
 The pictures that the window cannot decode in time are not skipped. If more than **4 MiB** wait, or the stream cannot be decoded, the application ends the session, and the next session starts a new stream. After **three such sessions** in a row it stops: the window could not keep up with, or could not decode, the video. A minute of video without such a failure starts the count again.
 
-### Replace the decoder, the sinks or the microphone
+### Replace the decoder, the speakers or the microphone
 
 Three options take a [GStreamer pipeline description](https://gstreamer.freedesktop.org/documentation/tools/gst-launch.html), the syntax of `gst-launch-1.0`. Quote each description. It may name any element, so only the person who runs the application must write it.
 
 | Option | Replaces | Default | The description must |
 |---|---|---|---|
-| `--gs-video` | Decoder and video sink | `avdec_h264 ! videocrop name=crop ! videoconvert ! xvimagesink` | Take H.264 and end in a sink |
+| `--gs-video` | Video decoder | `avdec_h264` | Take H.264 and give raw video, without a sink |
 | `--gs-audio-out` | Speakers | `autoaudiosink` | Take raw audio and end in a sink |
 | `--gs-audio-in` | Microphone | `autoaudiosrc` | Start with a source and give raw audio |
 
-`--gs-video` cannot be used with `--gs-video-sink`. For example:
+For example:
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer \
     -- run \
         --cert <certificate file> \
         --key <key file> \
         --device vvvv:pppp \
-        --gs-video "avdec_h264 ! videoconvert ! glimagesink" \
+        --gs-video "v4l2h264dec" \
         --gs-audio-out "audioconvert ! pulsesink" \
         --gs-audio-in "pulsesrc"
 ```
 
-On a Raspberry Pi 4B this description decodes in hardware, and has run with a phone ([TC-911](verification.md#tc-911)):
+`v4l2h264dec` is the hardware decoder of a Raspberry Pi 4B. The parts need their GStreamer plugins. `pulsesink` and `pulsesrc` are in the good plugins.
 
-```bash
---gs-video "v4l2h264dec ! videoconvert ! xvimagesink"
-```
-
-The parts need their GStreamer plugins. `pulsesink` and `pulsesrc` are in the good plugins.
-
-- With `--screen`, a `--gs-video` description must hold `videocrop name=crop` after the decoder. Without it the margins show as black bars. Touches still arrive at the right place.
-
+- The window cuts off the margins of `--screen`, so a description needs no cropping.
 - The `--gs-audio-out` description is opened three times, once each for media, speech and system sounds. Choose a device that several streams can share. An Advanced Linux Sound Architecture (ALSA) `hw:` device accepts one stream only, so there is no sound.
 - A hardware video decoder can hold each picture until the next one arrives. The screen then stays one picture behind when it stops changing.
-- Touch works only if the video sink reports it (see the table above).
 
 ## Fit the screen
 
@@ -324,7 +306,6 @@ The video has one of a few fixed sizes. `--screen` names the size of your screen
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer \
     -- run \
         --cert <certificate file> \
         --key <key file> \
@@ -335,7 +316,7 @@ cargo run -p aa-service \
 - The margins take pixels away from the phone. With too few left, its icons can overlap: name a larger `--resolution`. One phone overlapped them with `--screen 1280x480` at `800x480`, and not at `1280x720`.
 - A window larger than the monitor is shrunk, and shows black bars that do not react to touch.
 
-A screen higher than wide gets `720x1280` unless `--resolution` names a size. See [Need to Confirm](#need-to-confirm), item 13.
+A screen higher than wide gets `720x1280` unless `--resolution` names a size. See [Need to Confirm](#need-to-confirm), item 14.
 
 ## What the application prints
 
@@ -376,10 +357,11 @@ The exit status is `0` after Enter or a signal to stop, `1` for a failure and `2
 | `cannot read <file>: ...` | A certificate or key file cannot be read. Nothing was connected. | Check the path and the access rights. |
 | A message about the certificate or private key | A file holds no usable PEM data. | Check the format of both files. |
 | `the phone rejects the protocol version (...)` | The phone does not accept version `6.1`. | Report the phone model and the version. |
-| `the video output ended: ...` | The window could not open, or was closed | Check the sink name or `--gs-video` description and the graphical session |
+| `no window: ...` | SDL found no display it can use. Nothing was connected. | Run in a graphical session |
+| `the video output ended: ...` | The window could not open, or was closed | Check the graphical session |
 | `..., in 3 sessions in a row; ...` | The window could not keep up with, or could not decode, the video | Run on a faster machine, or check the video stream |
-| `the UI service needs sound; ...` | `--ws-port` was given without the `gstreamer` feature | Build with the feature |
-| `this build has no window or sound; ...` | `--gs-video-sink`, `--gs-video`, `--gs-audio-out` or `--gs-audio-in` was given without the `gstreamer` feature | Build with the feature |
+| `the UI service needs sound; ...` | `--ws-port` was given to a build without the `gstreamer` feature | Build without `--no-default-features` |
+| `this build has no window or sound; ...` | `--gs-video`, `--gs-audio-out` or `--gs-audio-in` was given to a build without the `gstreamer` feature | Build without `--no-default-features` |
 | `TLS failed before the phone accepted: ...` | TLS failed **twice in a row** and no session had started. The phone may refuse the certificate. | Check that the certificate and key belong together and are accepted by phones. |
 
 The application gives up after `the phone rejects the protocol version` and `TLS failed before the phone accepted`, because connecting again would not help.
@@ -396,15 +378,16 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 2. Whether the `--tcp` procedure works with the developer head unit server of a phone. It was not tried.
 3. Whether the phone must be unlocked for a session, and whether unlocking it and reconnecting the cable ends a repeating `Closed(Timeout)`. Both are suggestions that no run with a phone supports. Try them with a phone.
 4. Whether a certificate the phone's Android Auto app trusts can be obtained for this project on an ongoing basis, and from where. The developer obtained the certificate that a phone accepted separately from the project; no certificate is shipped with the SDK or committed to the repository, and none should be. See [Need to Confirm](verification.md#need-to-confirm) in Verification.
-5. Whether each video sink reports a touchscreen as the table in [Show the video](#show-the-video) says. The mouse was checked with three sinks ([TC-923](verification.md#tc-923)). A touchscreen worked with `xvimagesink` on a Raspberry Pi 4B ([TC-907](verification.md#tc-907)). Check each sink with a touchscreen.
-6. Whether a sink other than the default reports a closed window while no video arrives. The default and `ximagesink` do ([TC-924](verification.md#tc-924)); `glimagesink` does not. Close the window of the sink you use.
-7. Whether other phones send exactly one picture in each video message, as the window assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
-8. Whether spoken guidance and system sounds are heard in full. Music was lowered under navigation prompts with a phone ([TC-909](verification.md#tc-909), [TC-913](verification.md#tc-913)). No confirmed source gives the byte order of the samples; music was heard with little-endian ([TC-908](verification.md#tc-908)). Listen with a phone.
-9. Whether the pipelines of `--gs-video`, `--gs-audio-out` and `--gs-audio-in` work with other devices. A hardware `--gs-video` pipeline has run on a Raspberry Pi 4B ([TC-911](verification.md#tc-911), [TC-912](verification.md#tc-912)). Video started with a phone on x86_64 when `--gs-video` used `glimagesink` and the audio options named `pulsesink` and `pulsesrc`; no sound or recording was checked. Try each with its device.
-10. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
-11. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
-12. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
-13. Whether a phone sends `1080x1920`, and whether a touchscreen acts in the right place with `--screen`. The mouse did with one phone ([TC-951](verification.md#tc-951)). Run the application with `--screen 480x800 --resolution 1080x1920` and with a touchscreen.
+5. Whether the SDL window works alike on both kinds of computer and on Wayland. With one phone, picture and touch were seen on x86_64 and on a Raspberry Pi 4B; two fingers, keys, music, resizing and closing the window were reported to work, without saying on which of the two ([record](verification.md#manual-test-cases)). Try each on both, and on a Wayland desktop.
+6. Whether a desktop gesture that takes a touch away without taking the focus from the window leaves the finger down on the phone. Fingers are lifted when the window loses the focus. Make such a gesture with a finger on the window, then touch again.
+7. Whether a window closed while no video arrives ends the application with a real window system. It was checked on SDL's dummy display only. Close the window while the phone sends no video.
+8. Whether other phones send exactly one picture in each video message, as the window assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
+9. Whether spoken guidance and system sounds are heard in full. Music was lowered under navigation prompts with a phone ([TC-909](verification.md#tc-909), [TC-913](verification.md#tc-913)). No confirmed source gives the byte order of the samples; music was heard with little-endian ([TC-908](verification.md#tc-908)). Listen with a phone.
+10. Whether other `--gs-video`, `--gs-audio-out` and `--gs-audio-in` descriptions work with their devices. Try each with its device.
+11. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
+12. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
+13. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
+14. Whether a phone sends `1080x1920`, and whether a touchscreen acts in the right place with `--screen`. The mouse did with one phone ([TC-951](verification.md#tc-951)). Run the application with `--screen 480x800 --resolution 1080x1920` and with a touchscreen.
 
 ## Related documents
 

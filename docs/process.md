@@ -18,7 +18,7 @@ How the project is checked and traced, for developers and reviewers. The softwar
 
 ## Prerequisites
 
-- For automated gates: `bash`, `git`, a C++ compiler such as `g++`, `pkg-config`, the `GStreamer` 1.22 development packages with its base, bad and libav plugins (see [Setup](setup.md#install-on-the-host)), the Rust toolchain from `rust-toolchain.toml`, the ARM64 cross linker `aarch64-linux-gnu-gcc` and [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (`cargo +nightly install --locked cargo-deny`). The first run needs network access to download dependencies.
+- For automated gates: `bash`, `git`, a C++ compiler such as `g++`, `pkg-config`, the `GStreamer` 1.22 development packages with its base, bad and libav plugins, the SDL2 development package (see [Setup](setup.md#install-on-the-host)), the Rust toolchain from `rust-toolchain.toml`, the ARM64 cross linker `aarch64-linux-gnu-gcc` and [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (`cargo +nightly install --locked cargo-deny`). The first run needs network access to download dependencies.
 - For release checks, in addition: a nightly Rust toolchain, `cargo-fuzz` and `cargo-semver-checks` (`cargo +nightly install --locked cargo-fuzz cargo-semver-checks`).
 
 ## Assumptions

@@ -19,7 +19,7 @@ This guide explains how to run the head unit as a service and how another applic
 ## Prerequisites
 
 - The setup of [Running the service application](running.md#prerequisites), with the certificate and key.
-- GStreamer, because the service plays the sound and records the microphone, see [Setup guide](setup.md).
+- GStreamer, because the service plays the sound and records the microphone, and SDL2, which the default build links, see [Setup guide](setup.md).
 - A phone, over USB or [Wi-Fi](wireless-setup.md).
 - On the showing side, a browser or web view that decodes H.264 with WebCodecs, or your own H.264 decoder.
 
@@ -49,7 +49,6 @@ In the repository root:
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer \
     -- run \
         --cert <certificate file> \
         --key <key file> \
@@ -62,7 +61,7 @@ cargo run -p aa-service \
 
 | Option | Meaning |
 |---|---|
-| `--ws-port <port>` | Port on `127.0.0.1`. It takes the place of the window, so `--gs-video-sink` and `--gs-video` cannot be used with it |
+| `--ws-port <port>` | Port on `127.0.0.1`. It takes the place of the window, so `--gs-video` cannot be used with it |
 | `--ws-token-file <file>` | Where the token is written, readable by your user only. Required with `--ws-port` |
 
 The port stays as you chose it. The token is new at every start, so your application must read the file again after the service restarts.
@@ -78,8 +77,7 @@ The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token
 1. Build the program:
 
    ```bash
-   cargo build --release -p aa-service \
-       --features gstreamer
+   cargo build --release -p aa-service
    ```
 
 2. Install the program, the certificate, the key and the unit where the unit expects them. Keep the key readable by your user only.

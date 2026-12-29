@@ -60,7 +60,7 @@ const USAGE: &str = "usage: aa-service probe --device vvvv:pppp
                   --wifi-bssid <address> [--bt-phone <address>] [--device vvvv:pppp])
                   [--resolution 800x480|1280x720|1920x1080|720x1280|1080x1920]
                   [--screen <width>x<height>]
-                  [--gs-video-sink <element> | --gs-video <pipeline> |
+                  [--gs-video <decoder> |
                    --ws-port <port> --ws-token-file <file>]
                   [--gs-audio-out <pipeline>] [--gs-audio-in <pipeline>]";
 /// Longest name of a Wi-Fi network, in bytes: the SSID limit of IEEE 802.11.
@@ -238,7 +238,7 @@ fn screen(text: &str) -> Option<(u16, u16)> {
 
 /// Returns what the options at the end of `run` name, or `None` if an option
 /// is unknown, repeated or has no value, names a size that is not supported, or
-/// if two of `--gs-video-sink`, `--gs-video` and `--ws-port` are given, or one of `--ws-port` and
+/// if both `--gs-video` and `--ws-port` are given, or one of `--ws-port` and
 /// `--ws-token-file` without the other.
 fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
     let mut pipelines = Pipelines::default();
@@ -261,7 +261,6 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
                 continue;
             }
             "--ws-token-file" => &mut pipelines.web_token_file,
-            "--gs-video-sink" => &mut pipelines.sink,
             "--gs-video" => &mut pipelines.video,
             "--gs-audio-out" => &mut pipelines.audio_out,
             "--gs-audio-in" => &mut pipelines.audio_in,
@@ -276,12 +275,7 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
             return None;
         }
     }
-    let shown = [
-        pipelines.sink.is_some(),
-        pipelines.video.is_some(),
-        pipelines.web.is_some(),
-    ];
-    let two_windows = shown.iter().filter(|given| **given).count() > 1;
+    let two_windows = pipelines.video.is_some() && pipelines.web.is_some();
     let half_a_service = pipelines.web.is_some() != pipelines.web_token_file.is_some();
     (!two_windows && !half_a_service).then_some((pipelines, network))
 }
@@ -347,10 +341,9 @@ mod tests {
             parse("run --cert c.pem --key k.pem --tcp 127.0.0.1:5277"),
             run(Link::Tcp(([127, 0, 0, 1], 5277).into()))
         );
-        let named =
-            parse("run --cert c.pem --key k.pem --device 1234:abcd --gs-video-sink ximagesink");
+        let named = parse("run --cert c.pem --key k.pem --device 1234:abcd --gs-video vah264dec");
         assert!(
-            matches!(&named, Ok(Request::Run(settings)) if settings.pipelines.sink.as_deref() == Some("ximagesink")),
+            matches!(&named, Ok(Request::Run(settings)) if settings.pipelines.video.as_deref() == Some("vah264dec")),
             "{named:?}"
         );
         for bad in [
@@ -363,7 +356,8 @@ mod tests {
             "run --cert c.pem --key k.pem",
             "run --cert c.pem --key k.pem --tcp localhost",
             "run --cert c.pem --key k.pem --serial 1",
-            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --gs-video-sink",
+            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --gs-video",
+            "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --gs-video-sink ximagesink",
             "run --cert c.pem --key k.pem --tcp 127.0.0.1:5277 --window ximagesink",
             "run --key k.pem --cert c.pem --tcp 127.0.0.1:5277",
         ] {
@@ -372,7 +366,7 @@ mod tests {
     }
 
     /// Each pipeline option takes its description, in any order, once, and
-    /// `--gs-video` excludes `--gs-video-sink`.
+    /// `--gs-video-sink`, which the window took the place of, is refused.
     ///
     /// Test case: TC-260
     /// Verifies: F-08, F-11, F-12
@@ -396,7 +390,6 @@ mod tests {
             "e",
         ]);
         let expected = Pipelines {
-            sink: None,
             video: Some("c ! d".to_owned()),
             resolution: None,
             screen: None,
@@ -412,7 +405,7 @@ mod tests {
         for bad in [
             &["--gs-video"][..],
             &["--gs-video", "a", "--gs-video", "b"],
-            &["--gs-video", "a", "--gs-video-sink", "b"],
+            &["--gs-video-sink", "b"],
             &["--speaker", "a"],
         ] {
             assert!(run(bad).unwrap_err().contains(USAGE), "{bad:?}");
@@ -428,7 +421,7 @@ mod tests {
         let base = "run --cert c.pem --key k.pem --wireless 10.42.0.1:5288";
         let wifi = "--wifi-ssid net --wifi-password-file p --wifi-bssid AA:BB:CC:DD:EE:FF";
         let parsed = parse(&format!(
-            "{base} {wifi} --bt-phone 00:11:22:33:44:55 --gs-video-sink x"
+            "{base} {wifi} --bt-phone 00:11:22:33:44:55 --gs-video x"
         ));
         let Ok(Request::Run(settings)) = &parsed else {
             panic!("{parsed:?}");
@@ -443,7 +436,7 @@ mod tests {
                 phone: Some("00:11:22:33:44:55".into()),
             }))
         );
-        assert_eq!(settings.pipelines.sink.as_deref(), Some("x"));
+        assert_eq!(settings.pipelines.video.as_deref(), Some("x"));
         let long = "x".repeat(33);
         for bad in [
             base.to_owned(),
@@ -552,7 +545,6 @@ mod tests {
             "--ws-token-file t",
             "--ws-port 0 --ws-token-file t",
             "--ws-port 70000 --ws-token-file t",
-            "--ws-port 1 --ws-token-file t --gs-video-sink fakesink",
             "--ws-port 1 --ws-token-file t --gs-video fakesink",
             "--ws-port 1 --ws-port 2 --ws-token-file t",
         ] {

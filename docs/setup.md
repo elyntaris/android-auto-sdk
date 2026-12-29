@@ -67,13 +67,13 @@ The image does not hold the tools of the [release checks](process.md#release-che
 
 ## Install on the host
 
-1. Install the system packages: Git, the host compiler, the ARM64 cross compiler (it builds ARM64 programs on the x86_64 host), GStreamer (the media framework of the video window) and [rustup](https://rustup.rs), the Rust toolchain manager.
+1. Install the system packages: Git, the host compiler, the ARM64 cross compiler (it builds ARM64 programs on the x86_64 host), GStreamer (the media framework that decodes video and plays sound), SDL2 (the library of the video window) and [rustup](https://rustup.rs), the Rust toolchain manager.
 
    ```bash
    sudo apt update
    sudo apt install git build-essential gcc-aarch64-linux-gnu libc6-dev-arm64-cross rustup
    sudo apt install pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-     gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-x gstreamer1.0-alsa
+     gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-alsa libsdl2-dev
    ```
 
    The first `apt install` line is for the source code and the Rust build:
@@ -86,7 +86,7 @@ The image does not hold the tools of the [release checks](process.md#release-che
    | `libc6-dev-arm64-cross` | The ARM64 C library files that the cross compiler builds against |
    | `rustup` | Installs and selects the Rust toolchain |
 
-   The second `apt install` line is for GStreamer:
+   The second `apt install` line is for GStreamer and SDL2:
 
    | Package | Used for |
    |---|---|
@@ -94,11 +94,11 @@ The image does not hold the tools of the [release checks](process.md#release-che
    | `libgstreamer1.0-dev` | GStreamer core development files, for the build |
    | `libgstreamer-plugins-base1.0-dev` | Development files of the base libraries, such as video and audio, for the build |
    | `gstreamer1.0-plugins-base` | Takes data from the application and back (`appsrc`, `appsink`), and converts video and sound |
-   | `gstreamer1.0-plugins-good` | Cutting the margins off the video (`videocrop`), default speaker and microphone (`autoaudiosink`, `autoaudiosrc`), and PulseAudio |
+   | `gstreamer1.0-plugins-good` | Default speaker and microphone (`autoaudiosink`, `autoaudiosrc`), and PulseAudio |
    | `gstreamer1.0-plugins-bad` | Reads the H.264 video stream (`h264parse`) |
    | `gstreamer1.0-libav` | Decodes the video in software (`avdec_h264`) |
-   | `gstreamer1.0-x` | X11 video windows, including the default sink (`xvimagesink`) |
    | `gstreamer1.0-alsa` | Sound devices through ALSA (Advanced Linux Sound Architecture) |
+   | `libsdl2-dev` | SDL2 and its development files: the video window, touch and keys |
 
 2. Clone the repository and enter it. Run the next commands in this directory.
 
@@ -146,13 +146,13 @@ BlueZ is the Linux Bluetooth service. D-Bus is the message system that programs 
 |---|---|---|---|
 | Session over TCP (Transmission Control Protocol) | None | Nothing more | Linux and its C library |
 | USB | None | Nothing more; no `libusb` | The right to open the phone's USB device, see [USB setup](usb-setup.md) |
-| Window, video, sound, microphone, touch and keys | `gstreamer` | `pkg-config`, and the development files of GStreamer **1.22** or later | GStreamer **1.22** or later with the plugins in [Install on the host](#install-on-the-host), a video sink, a graphical session, a sound device for sound and a microphone for voice requests |
+| Window, video, sound, microphone, touch and keys | `gstreamer` | `pkg-config`, and the development files of GStreamer **1.22** or later and of SDL2 | GStreamer **1.22** or later with the plugins in [Install on the host](#install-on-the-host), SDL2, a graphical session, a sound device for sound and a microphone for voice requests |
 | Wi-Fi | `wireless` | Nothing more | BlueZ on the system D-Bus, a Bluetooth adapter and a Wi-Fi network for the phone |
 | Hands-free calls | None | Nothing | BlueZ, a Bluetooth adapter, a hands-free service, a paired phone, speakers and a microphone |
 
-Without the `gstreamer` feature, the phone is offered nothing to show or play.
+The `gstreamer` feature of `aa-service` is on by default; `cargo build --no-default-features` leaves it out. The phone is then offered nothing to show or play.
 
-- **Video sink.** The default, `xvimagesink`, needs an X11 display; on a Wayland desktop that is XWayland, its X11 layer. `--gs-video-sink` or `--gs-video` names another. Touch and keys work only if the sink reports them, see [Show the video](running.md#show-the-video).
+- **Window.** SDL2 opens it on X11 or Wayland.
 - **Wi-Fi network.** The SDK creates none. [Wireless setup](wireless-setup.md) uses NetworkManager, which is one way to make it.
 - **Calls.** PipeWire provided the hands-free service in the tested setup.
 

@@ -3,7 +3,7 @@
 //! Responsibilities: which fingers are down, their numbers and positions, and
 //! the touch each event makes.
 //!
-//! Does not own: reading events (see `display`) or sending touches.
+//! Does not own: reading events (see `thread`) or sending touches.
 //!
 //! Dependencies: `aa-core`, `aa-platform`.
 //!
@@ -74,7 +74,7 @@ pub enum PointerEvent {
 }
 
 /// Where a finger comes from.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Source {
     /// The mouse.
     Mouse,
@@ -89,7 +89,7 @@ enum Source {
 /// # Examples
 ///
 /// ```
-/// use aa_adapter_gstreamer::{PointerEvent, TouchTracker};
+/// use aa_adapter_sdl::{PointerEvent, TouchTracker};
 ///
 /// let mut tracker = TouchTracker::new(800, 480);
 /// let touches = tracker.handle(PointerEvent::MousePress { x: 1.0, y: 2.0 });
@@ -97,6 +97,7 @@ enum Source {
 /// ```
 ///
 /// Satisfies: F-09, DS-11
+#[derive(Debug)]
 pub struct TouchTracker {
     /// Width of the video, in pixels.
     width: u16,

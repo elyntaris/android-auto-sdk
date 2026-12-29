@@ -157,7 +157,7 @@ Build and run with the `gstreamer` and `wireless` features. Take the values from
 
 ```bash
 cargo run -p aa-service \
-    --features gstreamer,wireless \
+    --features wireless \
     -- run \
         --cert <certificate file> \
         --key <key file> \

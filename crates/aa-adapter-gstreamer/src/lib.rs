@@ -1,31 +1,28 @@
-//! `aa-adapter-gstreamer`: shows the phone's video in a window, reads the
-//! touches and keys on it, plays its audio and records for it, through `GStreamer`.
+//! `aa-adapter-gstreamer`: decodes the phone's video for the window of
+//! `aa-adapter-sdl`, plays its audio and records for it, through `GStreamer`.
 //!
-//! Responsibilities: the video output, audio output and input, touch source and key
-//! source of [`aa_platform`], and turning window events into touches and keys.
+//! Responsibilities: the video decoder, and the audio output and input of
+//! [`aa_platform`].
 //!
-//! Does not own: the protocol (see `aa-core`) or the session.
+//! Does not own: the window, touch or keys (see `aa-adapter-sdl`), the protocol
+//! (see `aa-core`) or the session.
 //!
-//! Dependencies: `aa-core`, `aa-platform`, and `GStreamer` 1.22 or later with
-//! the `gstreamer` feature.
+//! Dependencies: `aa-adapter-sdl`, `aa-platform`, and `GStreamer` 1.22 or later,
+//! all with the `gstreamer` feature.
 //!
-//! Constraints: without the feature the crate holds only [`TouchTracker`] and
-//! [`KeyTracker`], and needs no system library.
+//! Constraints: without the feature the crate is empty and needs no system
+//! library.
 
 #![forbid(unsafe_code)]
 
 #[cfg(feature = "gstreamer")]
 mod audio;
 #[cfg(feature = "gstreamer")]
-mod display;
-mod keys;
+mod decoder;
 #[cfg(feature = "gstreamer")]
 mod part;
-mod tracker;
 
 #[cfg(feature = "gstreamer")]
 pub use audio::{GstAudioInput, GstAudioOutput};
 #[cfg(feature = "gstreamer")]
-pub use display::GstDisplay;
-pub use keys::{KeyTracker, WINDOW_KEYS};
-pub use tracker::{PointerEvent, TouchTracker};
+pub use decoder::GstDecoder;

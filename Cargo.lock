@@ -14,11 +14,21 @@ dependencies = [
 name = "aa-adapter-gstreamer"
 version = "0.2.0"
 dependencies = [
+ "aa-adapter-sdl",
  "aa-core",
  "aa-platform",
  "gstreamer",
  "gstreamer-app",
  "gstreamer-video",
+]
+
+[[package]]
+name = "aa-adapter-sdl"
+version = "0.2.0"
+dependencies = [
+ "aa-core",
+ "aa-platform",
+ "sdl2",
 ]
 
 [[package]]
@@ -88,6 +98,7 @@ version = "0.2.0"
 dependencies = [
  "aa-adapter-bluez",
  "aa-adapter-gstreamer",
+ "aa-adapter-sdl",
  "aa-adapter-tcp",
  "aa-adapter-usb",
  "aa-adapter-websocket",
@@ -1376,6 +1387,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "sdl2"
+version = "0.39.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5208e9a3c291d04897dbbef21bd94b72aec777fa85387980329affa1aa50007"
+dependencies = [
+ "bitflags",
+ "libc",
+ "sdl2-sys",
+]
+
+[[package]]
+name = "sdl2-sys"
+version = "0.39.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7c6f83100927a1ac6c5b7be4b3c570570bde498ab9c1ac7bd389498d422967dd"
+dependencies = [
+ "cfg-if",
+ "libc",
+ "version-compare 0.1.1",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1542,7 +1575,7 @@ dependencies = [
  "heck",
  "pkg-config",
  "toml",
- "version-compare",
+ "version-compare 0.2.2",
 ]
 
 [[package]]
@@ -1757,6 +1790,12 @@ dependencies = [
  "serde_core",
  "wasm-bindgen",
 ]
+
+[[package]]
+name = "version-compare"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "579a42fc0b8e0c63b76519a339be31bed574929511fa53c1a3acae26eb258f29"
 
 [[package]]
 name = "version-compare"

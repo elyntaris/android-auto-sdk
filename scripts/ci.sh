@@ -11,7 +11,7 @@
 # Dependencies: bash, git, cargo with clippy, rustfmt and the ARM64 target
 #               (rust-toolchain.toml), aarch64-linux-gnu-gcc, a C++ compiler (to lint
 #               fuzz/), cargo-deny,
-#               pkg-config, the GStreamer 1.22 development packages and, for
+#               pkg-config, the GStreamer 1.22 and SDL2 development packages and, for
 #               the tests, its base, bad and libav plugins.
 # Constraints:  `cargo fetch` and the first build may need the network.
 # Usage:        sh scripts/ci.sh
@@ -37,7 +37,7 @@ cargo fetch --locked --manifest-path fuzz/Cargo.toml
 cargo fmt --all --check
 cargo fmt --manifest-path fuzz/Cargo.toml --check
 # The host gates include every feature, so that the GStreamer adapter is
-# checked; the ARM64 build below has none and needs no GStreamer.
+# checked; the ARM64 build below turns them off and needs no GStreamer.
 cargo clippy --workspace --all-targets --all-features -- -D warnings
 # fuzz/ is a workspace of its own, which the line above does not reach.
 cargo clippy --manifest-path fuzz/Cargo.toml --all-targets --locked -- -D warnings
@@ -48,7 +48,7 @@ bash scripts/test-check-core-deps.sh
 bash scripts/check-core-deps.sh
 cargo xtask trace --check
 # I-03: ARM64 cross-build; the linker is set in .cargo/config.toml.
-cargo build --workspace --locked --target aarch64-unknown-linux-gnu
+cargo build --workspace --no-default-features --locked --target aarch64-unknown-linux-gnu
 # P-12: after the fetch above, the build must need neither the network nor a
 # change to Cargo.lock. +1.94 is the minimum Rust version; keep it equal to
 # rust-version in Cargo.toml.

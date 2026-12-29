@@ -2,7 +2,7 @@
 # Responsibilities: package data, the optional GStreamer dependencies and lint
 #              inheritance.
 # Does not own: the interfaces it implements (see aa-platform).
-# Dependencies: aa-core, aa-platform; GStreamer 1.22 or later with the
+# Dependencies: aa-adapter-sdl, aa-core, aa-platform; GStreamer 1.22 or later with the
 #              `gstreamer` feature.
 # Consumer:    cargo.
 # Constraints: the `gstreamer` feature needs the GStreamer development
@@ -18,12 +18,13 @@ license.workspace = true
 rust-version.workspace = true
 
 [features]
-# Builds the video window. Without it the crate holds only the touch tracking.
-gstreamer = ["dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video"]
+# Builds the decoder, speakers and microphone. Without it the crate is empty.
+gstreamer = ["dep:aa-adapter-sdl", "dep:aa-platform", "dep:gstreamer", "dep:gstreamer-app", "dep:gstreamer-video", "dep:aa-core"]
 
 [dependencies]
-aa-core = { path = "../aa-core" }
-aa-platform = { path = "../aa-platform" }
+aa-adapter-sdl = { path = "../aa-adapter-sdl", optional = true, features = ["sdl"] }
+aa-core = { path = "../aa-core", optional = true }
+aa-platform = { path = "../aa-platform", optional = true }
 # Bindings to GStreamer. License: MIT OR Apache-2.0.
 gstreamer = { version = "0.25", optional = true, features = ["v1_22"] }
 gstreamer-app = { version = "0.25", optional = true }

@@ -4,7 +4,7 @@
 //!
 //! Responsibilities: a projection between the core and the fake phone.
 //!
-//! Does not own: showing the video (see `aa-adapter-gstreamer`).
+//! Does not own: showing the video (see `aa-adapter-sdl`).
 //!
 //! Dependencies: `aa-fake-phone`, `aa-core`, `aa-tls`, `rcgen`;
 //! `data/checkers.h264`, one 800 by 480 picture made with `videotestsrc` and
