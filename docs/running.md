@@ -1,10 +1,18 @@
 # Running the service application
 
-This guide explains how to hold an Android Auto projection session with the service application, against the fake phone or a real phone, how to show the video, and how to read what it prints. The application takes the role of the head unit: the car device that shows what the phone projects. The fake phone is a test program that acts as the phone. The guide is for developers and testers.
+This guide explains how to do these tasks with the service application:
+
+- hold an Android Auto projection session against the fake phone or a real phone;
+- show the video;
+- read what the application prints.
+
+The application takes the role of the head unit: the car device that shows what the phone projects. The fake phone is a test program that acts as the phone. The guide is for developers and testers.
 
 The phone and the application connect over USB (Universal Serial Bus), TCP (Transmission Control Protocol) or Wi-Fi. They secure the link with TLS (Transport Layer Security), using certificates and keys in PEM (Privacy-Enhanced Mail) text format.
 
-Without a window or the [UI service](ui-service.md), the session authenticates the head unit, offers the phone no service and stays alive. With either, the application offers video, touch, driving status, night mode, three audio outputs and a microphone. It plays the audio on the default sound device, and lowers media while the phone speaks. If no sound device can be opened, it prints `no sound: ...` and drops the audio. It records from the default microphone only while the phone has it open, for example during a voice request. No echo cancellation is applied, so the microphone also hears the speakers.
+Without a window or the [UI service](ui-service.md), the session authenticates the head unit, offers the phone no service and stays alive. With either, the application offers video, touch, driving status, night mode, three audio outputs and a microphone. It plays the audio on the default sound device, and lowers media while the phone speaks. If no sound device can be opened, it prints `no sound: ...` and drops the audio.
+
+The application records from the default microphone only while the phone has it open, for example during a voice request. No echo cancellation is applied, so the microphone also hears the speakers.
 
 ## Table of Contents
 
@@ -22,29 +30,35 @@ Without a window or the [UI service](ui-service.md), the session authenticates t
 - [What the application prints](#what-the-application-prints)
 - [Errors](#errors)
 - [Troubleshooting](#troubleshooting)
-- [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
 ## Prerequisites
 
-- A host or development container with the tools that build the repository: Git and the Rust toolchain. Either follow the [setup guide](setup.md), which also offers a ready-made container, or install Git, [Rust](https://www.rust-lang.org/tools/install) and the GStreamer and SDL2 packages listed below yourself. No prior knowledge of the Rust language is needed to follow this guide.
+- A host or development container with the tools that build the repository: Git and the Rust toolchain. Either follow the [setup guide](setup.md), which also offers a ready-made container, or install Git, [Rust](https://www.rust-lang.org/tools/install) and the GStreamer and SDL2 packages listed below yourself.
+  - No prior knowledge of the Rust language is needed to follow this guide.
 - For the fake phone: the `openssl` command, to make a throwaway certificate.
 - For a real phone: a head unit certificate and private key in PEM format that you are allowed to use. The project provides none and no tool to obtain one.
 - For a real phone over USB: access to the phone, as in [USB setup](usb-setup.md).
 - For a real phone over Wi-Fi: an access point, a firewall rule and a paired phone, as in [Wireless setup](wireless-setup.md).
-- To build the programs, and for the video window: GStreamer 1.22 or later with its base, good, bad and libav plugins and its development packages, SDL2 and its development files (`libsdl2-dev`) (see [Install on the host](setup.md#install-on-the-host)), and a graphical session. For voice requests, also a microphone. For sound, also a sound device and the plugin that reaches it, such as `gstreamer1.0-alsa`.
+- To build the programs, and for the video window:
+  - GStreamer 1.22 or later with its base, good, bad and libav plugins and its development packages;
+  - SDL2 and its development files (`libsdl2-dev`), see [Install on the host](setup.md#install-on-the-host);
+  - a graphical session.
+- For voice requests, also a microphone.
+- For sound, also a sound device and the plugin that reaches it, such as `gstreamer1.0-alsa`.
 
 ## Assumptions
 
 - The computer runs Linux.
-- The fake phone procedure was run with OpenSSL 3.0.13 on a Debian-based distribution.
-- The application has run against one real phone over USB. With a certificate it does not trust, accessory mode, the USB transport and reconnection work, but authentication does not ([TC-902 and TC-903](verification.md#manual-test-cases)). With a certificate it trusts, authentication and service discovery also succeed, including reconnection after a lost link and after a physical USB unplug and replug ([TC-901 and TC-904](verification.md#manual-test-cases)); see [Need to Confirm](#need-to-confirm) for where that certificate came from. The phone's screen has also been shown in a window, without sound ([TC-905](verification.md#tc-905)); that window was made by `GStreamer`, not SDL2.
+- A real phone starts a session only with a certificate that it trusts. With another certificate, accessory mode and the USB transport work, but authentication fails.
 
 ## Get and build the code
 
 This downloads the source code and compiles the two programs used in this guide: the service application (`aa-service`) and the fake phone (`aa-fake-phone`). Building downloads the project's dependencies on the first run, so it needs network access and can take a few minutes.
 
-1. Clone the repository and prepare the tools, with [Install on the host](setup.md#install-on-the-host) or [Use the Docker image](setup.md#use-the-docker-image) in the setup guide. Both end with the repository as your current directory; run every other command in this guide from there.
+1. Clone the repository and prepare the tools. Use [Install on the host](setup.md#install-on-the-host) or [Use the Docker image](setup.md#use-the-docker-image) in the setup guide.
+
+   Both end with the repository as your current directory. Run every other command in this guide from there.
 
 2. Build both programs:
 
@@ -52,7 +66,7 @@ This downloads the source code and compiles the two programs used in this guide:
    cargo build --workspace
    ```
 
-   `cargo` is Rust's build tool; `--workspace` builds every program and library in the repository, not only these two. The `gstreamer` feature of `aa-service` is on by default. Without the GStreamer and SDL2 development packages, add `--no-default-features` to this and to every later `cargo` command; the application then has no window or sound.
+   `cargo` is Rust's build tool; `--workspace` builds every program and library in the repository, not only these two. The `gstreamer` feature of `aa-service` is on by default. Without the GStreamer and SDL2 development packages, add `--no-default-features` to this and to every later `cargo` command. The application then has no window or sound.
 
 3. Check that it finished without an error. The last line names the duration, such as:
 
@@ -60,7 +74,7 @@ This downloads the source code and compiles the two programs used in this guide:
    Finished `dev` profile [unoptimized + debuginfo] target(s) in 42.17s
    ```
 
-   The compiled programs are at `target/debug/aa-service` and `target/debug/aa-fake-phone`. The commands in this guide run them with `cargo run`, which rebuilds only what changed since the last build, so a separate build step is not needed again.
+   The compiled programs are at `target/debug/aa-service` and `target/debug/aa-fake-phone`. The commands in this guide run them with `cargo run`. It rebuilds only what changed since the last build, so you do not need a separate build step again.
 
 ## Arguments of the application
 
@@ -83,7 +97,11 @@ This downloads the source code and compiles the two programs used in this guide:
 
 Use one of the last three. The options below follow it, in any order, each at most once:
 
-A prefix names what an option needs: `--gs-` GStreamer (the `gstreamer` feature), `--ws-` the WebSocket [UI service](ui-service.md), `--wifi-` and `--bt-` a [wireless run](wireless-setup.md) (the `wireless` feature).
+A prefix names what an option needs:
+
+- `--gs-`: GStreamer (the `gstreamer` feature);
+- `--ws-`: the WebSocket [UI service](ui-service.md);
+- `--wifi-` and `--bt-`: a [wireless run](wireless-setup.md) (the `wireless` feature).
 
 | Option | Meaning | Without it |
 |---|---|---|
@@ -100,7 +118,7 @@ A prefix names what an option needs: `--gs-` GStreamer (the `gstreamer` feature)
 | `--gs-audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
 | `--gs-audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
 
-The last four options need the `gstreamer` feature. [Show the video](#show-the-video) says more about them; [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
+The last four options need the `gstreamer` feature. [Show the video](#show-the-video) says more about them. [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
 
 ## Run against the fake phone
 
@@ -126,16 +144,16 @@ This shows a whole session without a phone. It does not show that a real phone b
    cargo run -p aa-fake-phone \
        -- \
            --accept /tmp/aa-try/cert.pem \
-           --listen 127.0.0.1:5277
+           --listen 127.0.0.1:5277 \
+           --video crates/aa-fake-phone/data/checkers.h264
    ```
 
    It prints `listening on 127.0.0.1:5277` and serves one connection after another until you stop it with Ctrl-C.
 
-3. In a second terminal, run the application. `--no-default-features` leaves out the window and sound, so that this needs no graphical session:
+3. In a second terminal of your graphical session, run the application:
 
    ```bash
    cargo run -p aa-service \
-       --no-default-features \
        -- run \
            --cert /tmp/aa-try/cert.pem \
            --key /tmp/aa-try/key.pem \
@@ -150,7 +168,14 @@ This shows a whole session without a phone. It does not show that a real phone b
    VersionAgreed { major: 6, minor: 1 }
    Authenticated
    ServicesAdvertised
+   ChannelOpened { channel: 2 }
+   ChannelOpened { channel: 3 }
+   VideoStarted { channel: 2 }
    ```
+
+   A window shows a checkerboard.
+
+   For a build without the `gstreamer` feature, leave out `--video` in step 2. No window opens, and the output ends at `ServicesAdvertised`.
 
 5. Press Enter. It prints `Closed(LocalShutdown)` and ends with exit status `0`.
 6. Remove the files: `rm -r /tmp/aa-try`.
@@ -169,7 +194,12 @@ To see how the application recovers, add `--script` to the command of step 2:
 ## Run with a phone
 
 > [!WARNING]
-> Over USB, the command sends vendor-specific requests to the device that you name, and resets a phone that is in accessory mode, at its start, and after a session that failed or that the application ended. Check the ID first, and connect one phone only.
+> Over USB, the command sends vendor-specific requests to the device that you name. It also resets a phone that is in accessory mode:
+>
+> - when the command starts;
+> - after a session that failed or that the application ended.
+>
+> Check the ID first, and connect one phone only.
 
 1. [Find the USB ID](usb-setup.md#find-the-usb-id-of-the-phone) and [allow access](usb-setup.md#allow-access-to-the-phone).
 2. Run the application with your files and the ID:
@@ -197,8 +227,11 @@ To take the phone over USB as well, add `--device vvvv:pppp` to that command, wi
 - While the phone is on USB, the session runs over USB and wireless Android Auto is refused. Bluetooth stays connected for calls.
 - Plugging the phone in ends a wireless session, and a USB session follows.
 - After the cable is out, wireless is offered again within about 10 s. A USB attempt that is running has to end first.
-- Workaround: on leaving USB, the application disconnects the Bluetooth of the `--bt-phone` phone once and connects it again, because calling a connected phone did not start Android Auto. A phone call at that moment loses the computer's speakers and microphone. Without `--bt-phone`, turn Bluetooth of the phone off and on.
-- After 3 attempts over USB with no session started, or 60 s after the first of them, wireless is offered again, and USB is tried again only after the cable is out for 5 s or more.
+- Workaround: on leaving USB, the application disconnects the Bluetooth of the `--bt-phone` phone once and connects it again.
+  - The reason is that calling a phone that is already connected may not start Android Auto.
+  - A phone call at that moment loses the computer's speakers and microphone.
+  - Without `--bt-phone`, turn Bluetooth of the phone off and on.
+- Wireless is offered again after 3 attempts over USB with no session started, or 60 s after the first of them. USB is then tried again only after the cable is out for 5 s or more.
 - An error that ends the program, such as a rejected certificate or a Bluetooth failure, ends a USB session too.
 
 ## Move the audio focus
@@ -212,7 +245,7 @@ A head unit with a sound of its own, such as a parking beep, can ask the phone t
 | `stop` | Stop, and not go on by itself |
 | `back` | Go on after `lower` or `pause`. After `stop`, the music stays stopped |
 
-A phone did this ([TC-947](verification.md#tc-947)). The application plays no sound of its own for this. If the phone asks for the focus for good meanwhile, it gets it, and `back` then does nothing.
+The application plays no sound of its own for this. If the phone asks for the focus for good meanwhile, it gets it, and `back` then does nothing.
 
 ## Hands-free calls
 
@@ -220,16 +253,16 @@ Phone calls work while a session runs, over USB or Wi-Fi. The computer's Bluetoo
 
 You need:
 
-- A computer that offers Bluetooth hands-free. A desktop with PipeWire did in the tested setup.
+- A computer that offers Bluetooth hands-free. A desktop with PipeWire is one example.
 - The phone paired with the computer, as in [Pair the phone](wireless-setup.md#pair-the-phone), also for a USB session.
 
 The caller is heard on the computer's default speakers, and the computer's default microphone is sent to the caller. If the caller is quiet, raise the volume of the computer. An incoming call brings up the call screen. After a call dialled on the phone, you may have to open the call screen with its icon in the window.
 
-Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session ended during a call in one run.
+Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session can end during a call. See [issue #128](https://github.com/honghai25985/android-auto-sdk/issues/128).
 
 ## Show the video
 
-The window is part of the `gstreamer` feature, which is on by default. It shows the phone's screen at **800 by 480 pixels**, or as `--resolution` and `--screen` say, and takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. See [Need to Confirm](#need-to-confirm), item 5, for what has not been tried with a phone.
+The window is part of the `gstreamer` feature, which is on by default. It shows the phone's screen at **800 by 480 pixels**, or as `--resolution` and `--screen` say. It takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
 
 Run the application with your files and the ID of the phone:
 
@@ -243,14 +276,16 @@ cargo run -p aa-service \
 
 The window opens with the first picture. Close the window or press Enter to stop. It needs a graphical session: without a display the application ends at once and says so.
 
-To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone), add `--video crates/aa-fake-phone/data/checkers.h264` to the command of step 2, and remove `--no-default-features` from the command of step 3. The window shows a checkerboard. Each click or touch on it prints a line in the terminal of the fake phone, such as:
+To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone).
+
+Each click or touch on the window prints a line in the terminal of the fake phone, such as:
 
 ```text
 input: down 0 at 412,230
 input: up 0 at 412,230
 ```
 
-The fake phone uses the channels of the service application, sends the one picture **30 times a second** and prints nothing else that it receives but keys and knob turns, such as `input: key 3 down` and `input: turn 1`. A file of your own must be H.264 with start codes, **800 by 480 pixels**, with an access unit delimiter before each picture.
+With `--video`, the fake phone uses the channels of the service application. It sends the pictures of the file in turn, **30 a second**, and then starts again. Of the other things that it receives, it prints only keys and knob turns, such as `input: key 3 down` and `input: turn 1`. A file of your own must be H.264 with start codes, **800 by 480 pixels**, with an access unit delimiter before each picture.
 
 The keys of the window act as these buttons:
 
@@ -262,12 +297,14 @@ The keys of the window act as these buttons:
 | `Enter` | Select |
 | `Space` | Play or pause |
 | `n`, `p` | Next, previous track |
-| `m` | Voice button: asks the assistant to listen ([TC-946](verification.md#tc-946)) |
+| `m` | Voice button: asks the assistant to listen |
 | `[`, `]` | Turn the knob one step back, on |
 
-The window must have the focus, or `Enter` goes to the terminal and stops the application. A held key is one long press. Release a key before you switch to another window: the window does not see a release that happens elsewhere, and the key stays held until it is pressed and released again. A phone acted on buttons and the knob ([TC-927](verification.md#tc-927), [TC-932](verification.md#tc-932)).
+The window must have the focus, or `Enter` goes to the terminal and stops the application.
 
-The window is made with SDL2 (Simple DirectMedia Layer), a library for windows and input, which picks X11 or Wayland from the desktop. `GStreamer` only decodes. The window scales with the video's shape kept when you resize it. See [Need to Confirm](#need-to-confirm), item 5, for what was not tried.
+A held key is one long press. Release a key before you switch to another window. The window does not see a release that happens elsewhere, and the key stays held until it is pressed and released again.
+
+The window is made with SDL2 (Simple DirectMedia Layer), a library for windows and input, which picks X11 or Wayland from the desktop. `GStreamer` only decodes. The window scales with the video's shape kept when you resize it. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
 
 The pictures that the window cannot decode in time are not skipped. If more than **4 MiB** wait, or the stream cannot be decoded, the application ends the session, and the next session starts a new stream. After **three such sessions** in a row it stops: the window could not keep up with, or could not decode, the video. A minute of video without such a failure starts the count again.
 
@@ -297,12 +334,13 @@ cargo run -p aa-service \
 `v4l2h264dec` is the hardware decoder of a Raspberry Pi 4B. The parts need their GStreamer plugins. `pulsesink` and `pulsesrc` are in the good plugins.
 
 - The window cuts off the margins of `--screen`, so a description needs no cropping.
-- The `--gs-audio-out` description is opened three times, once each for media, speech and system sounds. Choose a device that several streams can share. An Advanced Linux Sound Architecture (ALSA) `hw:` device accepts one stream only, so there is no sound.
+- The `--gs-audio-out` description is opened three times, once each for media, speech and system sounds. Choose a device that several streams can share.
+  - An Advanced Linux Sound Architecture (ALSA) `hw:` device accepts one stream only, so there is no sound.
 - A hardware video decoder can hold each picture until the next one arrives. The screen then stays one picture behind when it stops changing.
 
 ## Fit the screen
 
-The video has one of a few fixed sizes. `--screen` names the size of your screen, so that the phone draws in the screen's shape: it leaves black margins in the video, and the window cuts them off. The window then has the shape of the screen, not its size.
+The video has one of a few fixed sizes. `--screen` names the size of your screen, so that the phone draws in the screen's shape. The phone leaves black margins in the video, and the window cuts them off. The window then has the shape of the screen, not its size.
 
 ```bash
 cargo run -p aa-service \
@@ -313,14 +351,15 @@ cargo run -p aa-service \
         --screen 480x800
 ```
 
-- The margins take pixels away from the phone. With too few left, its icons can overlap: name a larger `--resolution`. One phone overlapped them with `--screen 1280x480` at `800x480`, and not at `1280x720`.
+- The margins take pixels away from the phone. With too few left, its icons can overlap: name a larger `--resolution`.
+  - For example, `--screen 1280x480` may need `--resolution 1280x720` instead of `800x480`.
 - A window larger than the monitor is shrunk, and shows black bars that do not react to touch.
 
-A screen higher than wide gets `720x1280` unless `--resolution` names a size. See [Need to Confirm](#need-to-confirm), item 14.
+A screen higher than wide gets `720x1280` unless `--resolution` names a size. See [issue #108](https://github.com/honghai25985/android-auto-sdk/issues/108).
 
 ## What the application prints
 
-Events go to standard output, failures to standard error. No key or phone name is printed. With a window or the UI service, the track of the phone's player, the turns of its route and its callers are printed, which can show where you are and who calls.
+Events go to standard output, failures to standard error. No key or phone name is printed. With a window or the UI service, the track of the phone's player, the turns of its route and its callers are printed. These can show where you are and who calls.
 
 | Line | Meaning |
 |---|---|
@@ -346,7 +385,15 @@ Events go to standard output, failures to standard error. No key or phone name i
 | `cannot connect: ...` | No connection; the reason follows |
 | `connecting again in ...` | The pause before the next attempt. It grows from **0.5 to 5 seconds** until a session starts |
 
-The application ends when you press Enter, close the window or send it a signal to stop (`SIGINT`, which Ctrl-C sends, or `SIGTERM`), and says goodbye to the phone first. While it is connecting over USB, it ends only after that attempt, which can take more than **20 seconds** at the start, and after a session that failed or that the application ended. A second signal ends it at once, without the goodbye. A closed standard input does not end it, so it can run as a service; [`android-auto.service`](android-auto.service) is a template of a systemd user unit.
+The application ends when you do one of these, and says goodbye to the phone first:
+
+- press Enter;
+- close the window;
+- send it a signal to stop: `SIGINT`, which Ctrl-C sends, or `SIGTERM`.
+
+While it is connecting over USB, it ends only after that attempt. The attempt can take more than **20 seconds** at the start, and after a session that failed or that the application ended. A second signal ends it at once, without the goodbye.
+
+A closed standard input does not end it, so it can run as a service. [`android-auto.service`](android-auto.service) is a template of a systemd user unit.
 
 ## Errors
 
@@ -368,26 +415,12 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 
 ## Troubleshooting
 
-- **It repeats `cannot connect: no USB device found`.** The ID changes with the USB mode of the phone. [Find it](usb-setup.md#find-the-usb-id-of-the-phone) again.
-- **It repeats `cannot connect: ... Connection refused`.** Nothing listens on the address. Start the fake phone or the head unit server first.
-- **It repeats `Closed(Timeout)`.** The phone stopped answering or did not start the session in time. Unlock the phone, then reconnect the cable.
-
-## Need to Confirm
-
-1. Whether resetting the phone over USB clears every failed session while the phone stays connected. It cleared a killed session with one phone ([TC-920](verification.md#tc-920)). The application also recovered from a link that timed out ([TC-904](verification.md#tc-904)); that record does not say whether it reset the phone. Try other failures and phones.
-2. Whether the `--tcp` procedure works with the developer head unit server of a phone. It was not tried.
-3. Whether the phone must be unlocked for a session, and whether unlocking it and reconnecting the cable ends a repeating `Closed(Timeout)`. Both are suggestions that no run with a phone supports. Try them with a phone.
-4. Whether a certificate the phone's Android Auto app trusts can be obtained for this project on an ongoing basis, and from where. The developer obtained the certificate that a phone accepted separately from the project; no certificate is shipped with the SDK or committed to the repository, and none should be. See [Need to Confirm](verification.md#need-to-confirm) in Verification.
-5. Whether the SDL window works alike on both kinds of computer and on Wayland. With one phone, picture and touch were seen on x86_64 and on a Raspberry Pi 4B; two fingers, keys, music, resizing and closing the window were reported to work, without saying on which of the two ([record](verification.md#manual-test-cases)). Try each on both, and on a Wayland desktop.
-6. Whether a desktop gesture that takes a touch away without taking the focus from the window leaves the finger down on the phone. Fingers are lifted when the window loses the focus. Make such a gesture with a finger on the window, then touch again.
-7. Whether a window closed while no video arrives ends the application with a real window system. It was checked on SDL's dummy display only. Close the window while the phone sends no video.
-8. Whether other phones send exactly one picture in each video message, as the window assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
-9. Whether spoken guidance and system sounds are heard in full. Music was lowered under navigation prompts with a phone ([TC-909](verification.md#tc-909), [TC-913](verification.md#tc-913)). No confirmed source gives the byte order of the samples; music was heard with little-endian ([TC-908](verification.md#tc-908)). Listen with a phone.
-10. Whether other `--gs-video`, `--gs-audio-out` and `--gs-audio-in` descriptions work with their devices. Try each with its device.
-11. Hands-free calls were tried with one phone on one computer. Not known: why the session ended during a call on 2.4 GHz (try again on both bands); why the call screen did not come up after a call dialled on the phone (dial again, over USB and Wi-Fi); whether the volume of the call on the phone changes how loud the caller is (try the volume keys during a call); whether the caller hears an echo (ask them with the speakers loud); and whether other phones, computers and calling applications work (try them).
-12. Switching between USB and Wi-Fi in one run was tried with one phone ([TC-943](verification.md#tc-943), [TC-944](verification.md#tc-944)). Not known: what happens to a call across a switch, whether a run that starts with the cable in returns to wireless after an unplug, what happens when USB keeps failing, and whether other phones behave alike. Try each with a phone.
-13. One phone sent video at `1280x720` ([TC-945](verification.md#tc-945)). A run at `1920x1080` showed the phone's screen, but the size of its video was not measured. Not known: whether it was `1920x1080` (run with a window of that size), why the picture was a bit blurred with slight artifacts at `1920x1080` (compare in a window of exactly that size, and with another decoder), whether touches land correctly at the larger sizes (tap the buttons), which pixel density suits each size (it is the same for all), and how other phones behave.
-14. Whether a phone sends `1080x1920`, and whether a touchscreen acts in the right place with `--screen`. The mouse did with one phone ([TC-951](verification.md#tc-951)). Run the application with `--screen 480x800 --resolution 1080x1920` and with a touchscreen.
+- **It repeats `cannot connect: no USB device found`.**
+  - The ID changes with the USB mode of the phone. [Find it](usb-setup.md#find-the-usb-id-of-the-phone) again.
+- **It repeats `cannot connect: ... Connection refused`.**
+  - Nothing listens on the address. Start the fake phone or the head unit server first.
+- **It repeats `Closed(Timeout)`.**
+  - The phone stopped answering or did not start the session in time. Unlock the phone, then reconnect the cable.
 
 ## Related documents
 

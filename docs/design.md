@@ -1,6 +1,6 @@
 # Design
 
-How the current code implements the [architecture](architecture.md): source files, types and the calls between them. It is for developers who change the SDK or write an adapter. It also has the details of the protocol. **Must** marks a rule that a change must keep.
+How the current code implements the [architecture](architecture.md): source files, types and the calls between them. It is for developers who change the SDK or write an adapter. It also describes the protocol in detail. **Must** marks a rule that a change must keep.
 
 ## Table of Contents
 
@@ -161,14 +161,14 @@ Rules:
 
 - The only dependency of `aa-core` is `prost`, for protobuf encoding. The core forbids `unsafe` code.
 - `aa-tls` uses `rustls` and `ring`.
-- Each crate has its own `src/`; all except `aa-platform` have `tests/`.
+- Each crate has its own `src/`. All crates except `aa-platform` have `tests/`.
 - The SDK must be a Cargo workspace in Rust, with a semantically versioned Rust API and no C or C++ API. It is built from source.
 - The minimum Rust version is **1.94**, as Yocto **6.0** ships. Yocto **5.0** ships **1.75**, so it needs the [meta-lts-mixins](https://git.yoctoproject.org/meta-lts-mixins/tree/?h=scarthgap/rust) `scarthgap/rust` layer, whose README says that not every Rust update is tested.
 - The Yocto layer must be `meta-aa-receiver/`.
 
 ## Modules
 
-Each crate is a few source files. The table says what each one does. It leaves out crate roots that only declare modules.
+Each crate consists of a few source files. The table says what each one does. It leaves out crate roots that only declare modules.
 
 | Crate | File | Content |
 |---|---|---|
@@ -231,7 +231,7 @@ An integrator connects the SDK to a platform by implementing these interfaces.
 | `AudioOutput` | For sound | `GstAudioOutput` (`aa-adapter-gstreamer`) |
 | `AudioInput` | For the microphone | `GstAudioInput` (`aa-adapter-gstreamer`) |
 
-`Host` is a trait of `aa-runtime` and `Tls` one of `aa-core`. The platform traits are in `aa-platform`. In the diagram, hollow arrows mean "implements".
+`Host` is a trait of `aa-runtime`, and `Tls` is a trait of `aa-core`. The platform traits are in `aa-platform`. In the diagram, hollow arrows mean "implements".
 
 ```mermaid
 classDiagram
@@ -288,7 +288,7 @@ classDiagram
     TransportWriter <|.. Writer
 ```
 
-A `Transport` is a reader and a writer, so that they can be used separately. All transport types are `Send`.
+A `Transport` consists of a reader and a writer, so that each can be used separately. All transport types are `Send`.
 
 ## Protocol core
 
@@ -394,15 +394,32 @@ Rules:
 
 - The caller must pass at most **16 KiB** per call and then take the events. The default limit of **1024 events** is above what one call can produce.
 - Events and frames that wait, and bytes that wait to be read, must be bounded. Passing a limit ends the session.
-- The reason for the end must be reported once, without received data. Printed events must hold no message bytes.
-- The reason must name the side at fault. More bytes in one call than the inbound limit is the caller’s fault, not the phone’s. An encrypted frame that ends a message and gives no data from TLS must end the session, and be reported as a frame with no data from TLS: the message would be cut off.
+- The reason for the end must be reported once, without received data.
+  - Printed events must hold no message bytes.
+- The reason must name the side at fault.
+  - More bytes in one call than the inbound limit is the caller’s fault, not the phone’s.
+  - An encrypted frame that ends a message and gives no data from TLS must end the session, because the message would be cut off. It must be reported as a frame with no data from TLS.
 - After a TLS failure the TLS alert must stay ready to send.
 - The runner must let its host act on the running session at least every **10 ms**, so that input is not held back.
 - Media must reach the caller only between start and stop.
-- The caller gets one stop for each start. A repeated start and a stray stop are not reported. The end of the session also ends the stream, without a stop event.
-- A touch holds the time in microseconds since the session started, every pointer (x, y, ID), the index of the changed one and the action. It must be refused unless it has **1 to 10 pointers**, a valid index and positions inside the touchscreen.
-- The head unit’s keys and knob must be listed with the touchscreen, as key codes. A key or turn must be refused unless its code is listed. Each is sent in an input report of its own, with the same time as a touch.
-- A sensor service must offer driving status, night mode and the vehicle sensors that the caller lists: location, speed, odometer, fuel, parking brake and gear. A value of a sensor that is not listed, and a position or fuel level out of range, must be refused. The last value of each is kept, sent when the phone subscribes and then on each change; a position is sent each time it is set. The caller must be able to withdraw a value, so that a later subscription does not get it. A phone that subscribed must be told that the sensor has no value for now. The requested update rate is not used.
+- The caller gets one stop for each start.
+  - A repeated start and a stray stop are not reported.
+  - The end of the session also ends the stream, without a stop event.
+- A touch holds:
+  - the time in microseconds since the session started;
+  - every pointer (x, y, ID);
+  - the index of the changed pointer;
+  - the action.
+- A touch must be refused unless it has **1 to 10 pointers**, a valid index and positions inside the touchscreen.
+- The head unit’s keys and knob must be listed with the touchscreen, as key codes.
+  - A key or turn must be refused unless its code is listed.
+  - Each key or turn is sent in an input report of its own, with the same time as a touch.
+- A sensor service must offer driving status, night mode and the vehicle sensors that the caller lists. The vehicle sensors are location, speed, odometer, fuel, parking brake and gear.
+  - A value of a sensor that is not listed, and a position or fuel level out of range, must be refused.
+  - The last value of each sensor is kept. It is sent when the phone subscribes and then on each change.
+  - A position is sent each time it is set.
+  - The caller must be able to withdraw a value, so that a later subscription does not get it. A phone that subscribed must be told that the sensor has no value for now.
+  - The requested update rate is not used.
 - Driving status is unrestricted until the caller restricts it. A caller that knows the vehicle state must set it in every new session, or the phone allows everything while the vehicle moves.
 - A focus request must be answered at once, and the caller must learn of each audio focus request.
 - The caller gets the start, the timed data and the stop of each audio stream.
@@ -426,11 +443,13 @@ The link carries frames. A channel is a numbered stream of messages that shares 
 - A continuation without a first frame, and a first frame while the channel has an unfinished message, must be rejected.
 - Frames of different channels may interleave. Frames of one message must keep the same control and encrypted flags.
 
-See [Need to Confirm](architecture.md#need-to-confirm), item 6.
+Not verified across phone releases: see [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123).
 
 ## Session protocol
 
-The session starts on channel 0, in this order. On each arrow, a number in brackets is the step, and the number in parentheses after the name is the message ID; the other protocol sequence diagrams use the same form. The head unit is the TLS client.
+The session starts on channel 0, in this order. The head unit is the TLS client.
+
+On each arrow, a number in brackets is the step. The number in parentheses after the name is the message ID. The other protocol sequence diagrams use the same form.
 
 ```mermaid
 sequenceDiagram
@@ -476,30 +495,46 @@ stateDiagram-v2
 Message rules:
 
 - The discovery request must not be read: it names the phone, which is personal data.
-- A message that the current step does not expect must end the session. So must a second discovery request, decrypted data before authentication, and an encrypted or plaintext frame at the wrong time. An unknown message on the control channel after authentication is only reported. So are, on an open service channel, an unknown message, a stop without a stream and media without a stream.
+- A message that the current step does not expect must end the session. These must also end it:
+  - a second discovery request;
+  - decrypted data before authentication;
+  - an encrypted or plaintext frame at the wrong time.
+- Some messages are only reported:
+  - an unknown message on the control channel after authentication;
+  - on an open service channel, an unknown message, a stop without a stream and media without a stream.
 - The service list must hold only the services that the caller registered, each once, never channel 0. The service ID is the channel number, and channel frames carry the control flag.
 - A channel must open only for a registered service, on its own number, once until it is closed. Another open request, or a message on a channel that is not open, must end the session.
-- A channel close notification (`9`), a control message on the channel that closes, must end its stream, microphone or sensor subscriptions, so that the phone can open it again. No run with a phone has shown it.
+- A channel close notification (`9`) is a control message on the channel that closes.
+  - It must end the channel’s stream, microphone or sensor subscriptions, so that the phone can open the channel again.
+  - This message is not verified: see [issue #83](https://github.com/honghai25985/android-auto-sdk/issues/83).
 - Messages of a service that the caller runs must reach the caller with their body. The core runs the others ([Service protocol](#service-protocol)).
 
 Time rules:
 
 - The head unit must ping every **1.5 s**. A session without any message for **5 s** must end.
-- The phone may ask for other ping times in its version response. A time outside **100 ms** to **60 s**, or unreadable, keeps the default. The timeout is at least two intervals.
+- The phone may ask for other ping times in its version response.
+  - A time outside **100 ms** to **60 s**, or unreadable, keeps the default.
+  - The timeout is at least two intervals.
 - A session without a discovery request after **30 s** must end.
-- A goodbye of the phone must be answered and ends the session. A shutdown by the caller must say goodbye and end on the answer or after **1 s**, or at once before authentication. After its own goodbye the head unit ignores other messages.
+- A goodbye of the phone must be answered and ends the session.
+- A shutdown by the caller must say goodbye and end on the answer or after **1 s**. Before authentication, it must end at once.
+  - After its own goodbye, the head unit ignores other messages.
 
-See [Need to Confirm](architecture.md#need-to-confirm), item 2.
+Not verified across phone releases: see [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123).
 
 ## Service protocol
 
 For each service that it knows, the core describes the service in the discovery response, answers its requests and reports typed events. It must not decode media. A service without a descriptor is run by the caller.
 
-The head unit must offer the audio outputs and the microphone: without them one phone opened no channel ([TC-917](verification.md#tc-917)).
+The head unit must offer the audio outputs and the microphone: without them, a phone may open no channel.
 
 ### Video
 
-H.264 baseline, in one size and frame rate that the caller chooses. Both margins are 0 unless the caller fits the video to a screen with `VideoConfig::fit_screen`; the message definition requires both fields, and one phone did not need margins ([TC-918](verification.md#tc-918)). A margin is the total of two equal black bars that the phone leaves, and a multiple of 4, so that each bar is an even number of pixels. `content_size` is what remains, and the touch service is declared in it. `SdlDisplay` draws only the part of the picture inside the margins, and `TouchTracker` takes the bar off each pointer position. The sizes `720x1280` and `1080x1920` are numbers `6` and `7`. See [Need to Confirm](architecture.md#need-to-confirm), item 18.
+The video is H.264 baseline, in one size and frame rate that the caller chooses. The sizes `720x1280` and `1080x1920` are numbers `6` and `7`. Phones are not verified with these two sizes: see [issue #108](https://github.com/honghai25985/android-auto-sdk/issues/108).
+
+Both margins are 0 unless the caller fits the video to a screen with `VideoConfig::fit_screen`. The message definition requires both fields.
+
+A margin is the total of two equal black bars that the phone leaves. It is a multiple of 4, so that each bar is an even number of pixels. `content_size` is what remains, and the touch service is declared in it. `SdlDisplay` draws only the part of the picture inside the margins, and `TouchTracker` takes the bar off each pointer position.
 
 ```mermaid
 sequenceDiagram
@@ -522,8 +557,11 @@ sequenceDiagram
 - A setup must be answered with the configuration, and then video focus. A setup for another codec must end the session.
 - A phone below protocol major **6** must get one acknowledgement (session ID, count 1) for each media message.
 - The screen is the phone’s (mode `1`, projected) unless the caller takes it for the head unit (mode `2`, native). Each change must be sent to every video channel that was set up, marked as not asked for.
-- A focus request must be answered with who has the screen, and the caller must learn what the phone asked for. Modes `2` and `3` ask for the screen of the head unit; mode `4` is projected without input focus. The caller decides whether to follow.
-- The video focus must also be sent unprompted after a setup, and marked as not asked for: without the message one phone sent no video ([TC-919](verification.md#tc-919)). A phone also sends video with the mark ([TC-948](verification.md#tc-948)).
+- A focus request must be answered with who has the screen, and the caller must learn what the phone asked for.
+  - Modes `2` and `3` ask for the screen of the head unit. Mode `4` is projected without input focus.
+  - The caller decides whether to follow.
+- The video focus must also be sent unprompted after a setup, and marked as not asked for.
+  - Without the message, a phone may send no video.
 
 ### Touch, keys and sensors
 
@@ -539,9 +577,12 @@ sequenceDiagram
     H->>P: [6] sensor value (0x8003), also on each change
 ```
 
-- Sensor type `10` is night mode, `13` is driving status (`0` unrestricted, `31` fully restricted).
-- A sensor request must be answered with the response and then the current value. A vehicle sensor with no value yet gets only the response; its value follows when the caller sets it. Every value must be sent again when the caller changes it.
-- When the caller withdraws a value, a phone that subscribed gets a sensor error (`0x8004`) with the sensor type and the status `2`, an error that may pass, see [Need to Confirm](architecture.md#need-to-confirm), item 15.
+- Sensor type `10` is night mode, and `13` is driving status (`0` unrestricted, `31` fully restricted).
+- A sensor request must be answered with the response and then the current value.
+  - A vehicle sensor with no value yet gets only the response. Its value follows when the caller sets it.
+- Every value must be sent again when the caller changes it.
+- When the caller withdraws a value, a phone that subscribed gets a sensor error (`0x8004`) with the sensor type and the status `2`.
+  - Status `2` is an error that may pass. See [issue #102](https://github.com/honghai25985/android-auto-sdk/issues/102).
 - A request for a sensor that is not offered must not be answered.
 - F-10 asks for these sensors if the protocol needs them. Existing head unit implementations offer them, so this project treats them as required.
 
@@ -572,11 +613,30 @@ sequenceDiagram
     P->>H: [8] stop (0x8002)
 ```
 
-Audio focus requests are `1` gain, `2` and `3` gain for a while (`3` over lowered sound) and `4` release. The answers are `1` held, `2` held for a while and `3` not held.
+The audio focus requests are:
 
-The caller may take the audio focus for its own sound. The engine then sends the audio focus message without a request: `4` to lower, `5` to pause or `3` to stop, and `1` to give the focus back ([TC-947](verification.md#tc-947)). After `3`, a phone does not go on by itself. A request of the phone meanwhile is granted as usual. A gain for good leaves nothing to give back. A gain for a while, as for a spoken prompt, and a release do not, so the caller can still give the focus back. See [Need to Confirm](architecture.md#need-to-confirm), item 14. Nothing is sent unless the session runs.
+- `1`: gain.
+- `2` and `3`: gain for a while. With `3`, the gain is over lowered sound.
+- `4`: release.
 
-The phone reports a voice session with message `17` on the control channel, `1` for its start and `2` for its end ([TC-946](verification.md#tc-946)). It needs no answer, and the engine tells the caller. Another value or a body that does not decode is reported as not handled.
+The answers are:
+
+- `1`: held.
+- `2`: held for a while.
+- `3`: not held.
+
+The caller may take the audio focus for its own sound. The engine then sends the audio focus message without a request:
+
+- `4` to lower;
+- `5` to pause;
+- `3` to stop;
+- `1` to give the focus back.
+
+Nothing is sent unless the session runs. After `3`, a phone may not go on by itself. See [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123).
+
+A request of the phone meanwhile is granted as usual. A gain for good leaves nothing to give back. A gain for a while, as for a spoken prompt, and a release do not, so the caller can still give the focus back.
+
+The phone reports a voice session with message `17` on the control channel, `1` for its start and `2` for its end. It needs no answer, and the engine tells the caller. Another value or a body that does not decode is reported as not handled.
 
 ```mermaid
 sequenceDiagram
@@ -596,11 +656,11 @@ sequenceDiagram
 - Recorded sound must be refused while it is closed.
 - Nothing may be recorded unless the phone has the microphone open. A session that ends must stop the recording.
 
-See [Need to Confirm](architecture.md#need-to-confirm), items 9 and 10.
+Not verified across phone releases: see [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123) and [issue #67](https://github.com/honghai25985/android-auto-sdk/issues/67).
 
 ### Media status and navigation
 
-With these two services the phone tells the head unit about its player and its route, so that an application can show them on its own displays. The head unit only listens: it sends nothing on these channels after opening them.
+With these two services the phone tells the head unit about its player and its route. An application can then show them on its own displays. The head unit only listens: it sends nothing on these channels after opening them.
 
 | Service | Message of the phone | Event |
 |---|---|---|
@@ -610,19 +670,36 @@ With these two services the phone tells the head unit about its player and its r
 | | `0x8006` steps of the route; only the first is reported | `TurnChanged` |
 | | `0x8007` distances and arrival | `GuidanceChanged` |
 
-The navigation descriptor must ask for messages at most every **500 ms**, of the kind without pictures (`2`). A phone dropped the session when offered kind `1` without picture sizes ([TC-949](verification.md#tc-949)). A body that does not decode and any other message must be reported as not handled, without ending the session. The text of a track, road or instruction must not appear in the `Debug` output of an event.
+The navigation descriptor must ask for messages at most every **500 ms**, of the kind without pictures (`2`). A phone may drop the session if it is offered kind `1` without picture sizes. A body that does not decode and any other message must be reported as not handled, without ending the session. The text of a track, road or instruction must not appear in the `Debug` output of an event.
 
-The manoeuvre of a turn is a number: `1` depart, `3` and `4` keep left and right, `5` to `10` slight, normal and sharp turns, `11` and `12` U-turns, `13` to `24` ramps, `25` to `28` forks and merges, `32` to `35` and `43` to `46` roundabouts, `36` straight, `39` to `42` destination, and `0` unknown. Left is the odd number of each pair from `3` to `12`. See [Need to Confirm](architecture.md#need-to-confirm), item 16.
+The manoeuvre of a turn is a number:
+
+| Number | Manoeuvre |
+|---|---|
+| `0` | Unknown |
+| `1` | Depart |
+| `3`, `4` | Keep left and right |
+| `5` to `10` | Slight, normal and sharp turns |
+| `11`, `12` | U-turns |
+| `13` to `24` | Ramps |
+| `25` to `28` | Forks and merges |
+| `32` to `35`, `43` to `46` | Roundabouts |
+| `36` | Straight |
+| `39` to `42` | Destination |
+
+Left is the odd number of each pair from `3` to `12`. These numbers are not verified: see [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123).
 
 ### Phone status
 
-With this service the phone tells the head unit about its calls, so that an application can show a call card. The head unit only listens. The sound of a call does not pass here; it stays on Bluetooth, see [Wireless start-up](#wireless-start-up).
+With this service the phone tells the head unit about its calls, so that an application can show a call card. The head unit only listens. The sound of a call does not pass here. It stays on Bluetooth: see [Wireless start-up](#wireless-start-up).
 
-The engine reports each message `0x8001`, which lists every call with state, seconds, number and name, as `CallsChanged`. A list without a call means that none is left. A contact photo must not be passed on, and the `Debug` output must show no name or number. A call is answered or rejected on the phone, or with the buttons that the phone draws in the window: a phone did not act on button messages of the head unit on this channel ([TC-950](verification.md#tc-950)). See [Need to Confirm](architecture.md#need-to-confirm), item 17.
+The engine reports each message `0x8001` as `CallsChanged`. The message lists every call with state, seconds, number and name. A list without a call means that none is left. A contact photo must not be passed on, and the `Debug` output must show no name or number.
+
+A call is answered or rejected on the phone, or with the buttons that the phone draws in the window. A phone may ignore button messages of the head unit on this channel. See [issue #105](https://github.com/honghai25985/android-auto-sdk/issues/105).
 
 ## Wireless start-up
 
-The source is recorded in the code. The connection status message, a negative status, the wait for a missing version response and the pings are unverified: see [Need to Confirm](architecture.md#need-to-confirm), item 13.
+The source is recorded in the code. The connection status message, a negative status, the wait for a missing version response and the pings are unverified: see [issue #125](https://github.com/honghai25985/android-auto-sdk/issues/125).
 
 `Bootstrap` in [`wireless.rs`](../crates/aa-core/src/wireless.rs) runs one exchange with one phone over a Bluetooth link. It does no I/O; `aa-adapter-bluez` gives it the link. A frame is the body length and the message ID, both 16-bit big-endian, and a protobuf body.
 
@@ -640,7 +717,16 @@ sequenceDiagram
     H->>P: Ping answer (9)
 ```
 
-`aa_adapter_bluez::register` offers the profile with the service UUID (universally unique identifier) `4de17a00-52cb-11e6-bdf4-0800200c9a66` on RFCOMM (serial link over Bluetooth) channel **8**. `Profile::accept` returns each phone with its link, `connect_phone` asks BlueZ to connect the hands-free gateway profile of a paired phone (see [Need to Confirm](architecture.md#need-to-confirm), item 13), `disconnect_phone` drops every connection with it, and `is_connected` tells whether the phone is there. Only one program at a time **can** offer the profile. At most two connections wait, and `accept` takes the newest. After a restart of BlueZ, `accept` reports that the registration is lost.
+`aa_adapter_bluez::register` offers the profile with the service UUID (universally unique identifier) `4de17a00-52cb-11e6-bdf4-0800200c9a66`. It uses RFCOMM (serial link over Bluetooth) channel **8**. Only one program at a time **can** offer the profile.
+
+The adapter has these calls:
+
+- `Profile::accept` returns each phone with its link.
+- `connect_phone` asks BlueZ to connect the hands-free gateway profile of a paired phone. See [issue #125](https://github.com/honghai25985/android-auto-sdk/issues/125).
+- `disconnect_phone` drops every connection with the phone.
+- `is_connected` tells whether the phone is there.
+
+At most two connections wait, and `accept` takes the newest. After a restart of BlueZ, `accept` reports that the registration is lost.
 
 - The profile **must** require authentication, so that only a paired phone reaches the link.
 - Pairing and discoverability **must** be set up outside the SDK.
@@ -759,14 +845,30 @@ flowchart TD
 Rules:
 
 - The runner must connect again after a session ends, with a pause that grows to at most **5 seconds**.
-- It must end when the failure would repeat: an incompatible version, TLS failing **twice in a row** before any phone accepted the head unit, TLS that cannot be set up, or an engine whose inbound limit is below **32 KiB**, one read and as much again for a waiting frame.
-- After a failed session, and after one that the host ended itself, it must have the link reset and discard input that is left over: the phone may still have sent data. A closed link needs no reset. The first connection is treated as after a failure, because an earlier run may have left a session open.
+- It must end when the failure would repeat:
+  - an incompatible version;
+  - TLS failing **twice in a row** before any phone accepted the head unit;
+  - TLS that cannot be set up;
+  - an engine whose inbound limit is below **32 KiB**. This is one read and as much again for a waiting frame.
+- After a failed session, and after one that the host ended itself, it must have the link reset. It must discard input that is left over. The phone may still have sent data.
+  - A closed link needs no reset.
+  - The first connection is treated as after a failure, because an earlier run may have left a session open.
 
 ## Service application
 
 `App` is the `Host` of the application. It owns the screen, the speakers and the microphone. The screen is the window or, with `--ws-port`, the UI service.
 
-A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. USB gets it while the phone, or any phone in accessory mode, is listed on the bus. A wireless session looks every **1 s** and says goodbye when the phone appears. The Bluetooth thread is told, and neither answers nor calls the phone while USB has it. The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count. After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged; an attempt while the phone is off the bus does not count. TCP connections that waited while USB had the phone are closed. As a workaround ([#92](https://github.com/honghai25985/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--bt-phone` phone once, then calls it: calling a phone that was still connected did not start Android Auto. These times and counts are choices of this project.
+A wireless run with `--device` also has a `Cable`, which decides at each connection whether USB or Wi-Fi gets the phone. The times and counts below are choices of this project.
+
+- USB gets the phone while the phone, or any phone in accessory mode, is listed on the bus.
+- A wireless session looks every **1 s** and says goodbye when the phone appears.
+- The Bluetooth thread is told, and neither answers nor calls the phone while USB has it.
+- The phone counts as unplugged after **5 s** off the bus, so that the switch to accessory mode does not count.
+- After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged.
+  - An attempt while the phone is off the bus does not count.
+- TCP connections that waited while USB had the phone are closed.
+- As a workaround ([#92](https://github.com/honghai25985/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--bt-phone` phone once, then calls it.
+  - The reason is that calling a phone that was still connected may not start Android Auto.
 
 ```mermaid
 classDiagram
@@ -844,7 +946,7 @@ sequenceDiagram
     end
 ```
 
-Only the UI service acts on `publish`, `video_wanted` and the screen's `poll_focus`. It takes the video from the phone while its client shows none, and for a moment when a client asks for it, so that the phone starts the video anew. A lost link ends a session without an event, so `App` publishes `Closed` then.
+Only the UI service acts on `publish`, `video_wanted` and the screen's `poll_focus`. It takes the video from the phone while its client shows none. It also takes the video for a moment when a client asks for it, so that the phone starts the video anew. A lost link ends a session without an event, so `App` publishes `Closed` then.
 
 If the video falls behind (`VideoError::Full` or `Stream`), `drive` shuts the session down. After **three such sessions** in a row, `App` ends the program.
 
@@ -870,7 +972,7 @@ Error handling:
 - Another error of the video, or a backlog of video, must end only the session, so that the next one starts a new stream.
 - Sessions that keep failing this way must end the program, with the reason.
 
-In a wireless run, built with the `wireless` feature, `run_command` also listens on the given address, offers the Bluetooth profile and starts a thread for it. `connect` then waits for the phone over TCP, unless USB has the phone.
+In a wireless run, built with the `wireless` feature, `run_command` also listens on the given address. It offers the Bluetooth profile and starts a thread for it. `connect` then waits for the phone over TCP, unless USB has the phone.
 
 ```mermaid
 flowchart LR
@@ -880,12 +982,19 @@ flowchart LR
     Window["App::report"] -->|"lost, goodbye"| Thread
 ```
 
-The thread answers each phone that opens the link, and calls the phone named with `--bt-phone` while no link and no session exist and USB does not have the phone, **15 s** after the last call returned or the last exchange ended.
+The thread answers each phone that opens the link. It also calls the phone named with `--bt-phone`, **15 s** after the last call returned or the last exchange ended. It calls only while:
+
+- no link exists;
+- no session exists;
+- USB does not have the phone.
 
 - A lost or ended session **must** close the Bluetooth link.
 - A link that the phone opens again during a session **must** stay open: no second TCP connection follows.
-- After a goodbye with reason **1** (the user's choice), the phone **must** be neither called nor answered until it has disconnected and connected again, or the program is restarted, or, with `--device`, the phone has been plugged in and unplugged.
-- The password **must** come from a file and hold **8 to 63 bytes**; neither it nor the phone's address **must** be printed.
+- After a goodbye with reason **1** (the user's choice), the phone **must** be neither called nor answered until one of these happens:
+  - it has disconnected and connected again;
+  - the program is restarted;
+  - with `--device`, the phone has been plugged in and unplugged.
+- The password **must** come from a file and hold **8 to 63 bytes**. Neither it nor the phone's address **must** be printed.
 - If Bluetooth fails during a run, the program **must** end and say why.
 
 ## SDL adapter
@@ -950,11 +1059,19 @@ Rules:
 - More than **4 MiB** of video waiting counts as a backlog.
 - All video that waits must go to the decoder before the next drawing, so that a slow window does not slow the decoder.
 - Closing the handle must close the window and drop the decoder before it returns, waiting at most **2 seconds**.
-- No call may block on the video. At most **256 window events** of each kind may wait; more are dropped, and then every finger is lifted or every key released.
+- No call may block on the video.
+- At most **256 window events** of each kind may wait. More are dropped, and then every finger is lifted or every key released.
 - A new stream must reset the decoder, drop the video that waits and keep the window. A closed window must be noticed without video, also between sessions.
-- A new session must start with no finger down. At most **ten fingers** are followed, with small numbers that stay while they touch. A touch that begins outside the video is ignored, and one that leaves it stays at its edge.
+- A new session must start with no finger down.
+- At most **ten fingers** are followed, with small numbers that stay while they touch.
+- A touch that begins outside the video is ignored, and one that leaves it stays at its edge.
 - Once a touchscreen is seen, the mouse pointer that follows it must not count.
-- A window key is known by its X11 key symbol name. A release must be held back **20 ms** and dropped if the same key is pressed again, which hides the auto-repeat of a keyboard. A release without a press must be ignored. When a key event was dropped, or the window lost the focus, every held key must be released. When the window loses the focus, every finger must be lifted too. A new session must start with no key held.
+- A window key is known by its X11 key symbol name.
+  - A release must be held back **20 ms** and dropped if the same key is pressed again. This hides the auto-repeat of a keyboard.
+  - A release without a press must be ignored.
+- When a key event was dropped, or the window lost the focus, every held key must be released.
+  - When the window loses the focus, every finger must be lifted too.
+- A new session must start with no key held.
 - The SDL bindings must be behind a cargo feature that is off by default, so that the crate cross-compiles without SDL libraries.
 
 ## GStreamer adapter
@@ -1045,7 +1162,7 @@ classDiagram
     ChunkReader o-- BulkIn
 ```
 
-`open_accessory` switches the phone only when no accessory is present yet. `recover_accessory` resets one before that, when the runner asks for a recovery: after a session that failed or that the host ended, and on the first connection.
+`open_accessory` switches the phone only when no accessory is present yet. `recover_accessory` resets an accessory before that, when the runner asks for a recovery. The runner asks after a session that failed or that the host ended, and on the first connection.
 
 ```mermaid
 sequenceDiagram
@@ -1075,12 +1192,14 @@ Rules:
 
 - If a phone is already in accessory mode, the adapter must open it without sending setup requests.
 - Opening the accessory must be tried again until it succeeds or the time limit passes.
-- After a reset, an accessory that is listed counts as returned only once it was seen gone, or after **1 s**: one phone left the bus shortly after the reset ([TC-925](verification.md#tc-925)). While no accessory is listed, a device that was not listed before ends the wait: it is taken to be the phone in its normal mode.
-- A write whose length is a multiple of the packet size must be followed by a zero-length packet. Without it, one phone did not answer until the next write ([TC-914](verification.md#tc-914)).
+- After a reset, an accessory that is listed counts as returned only once it was seen gone, or after **1 s**.
+  - The reason is that a phone may leave the bus only shortly after the reset.
+  - While no accessory is listed, a device that was not listed before ends the wait. It is taken to be the phone in its normal mode.
+- A write whose length is a multiple of the packet size must be followed by a zero-length packet. Without it, a phone may not answer until the next write.
 
 ## TCP adapter and TLS
 
-`aa_adapter_tcp::connect` returns a `Transport` whose reader and writer share one socket, which sends each write at once. The fake phone is reached this way. `aa_adapter_tcp::listen` returns a `Listener`, whose `accept` gives a `Transport` of the same kind: a wireless session is one the phone connects to. It accepts any peer that reaches the address.
+`aa_adapter_tcp::connect` returns a `Transport` whose reader and writer share one socket, which sends each write at once. The fake phone is reached this way. `aa_adapter_tcp::listen` returns a `Listener`, whose `accept` gives a `Transport` of the same kind: in a wireless session, the phone is the side that connects. It accepts any peer that reaches the address.
 
 `TlsClient` loads the certificate and key once. Each `connect` returns a fresh TLS state for one engine.
 

@@ -18,12 +18,19 @@ How the project is checked and traced, for developers and reviewers. The softwar
 
 ## Prerequisites
 
-- For automated gates: `bash`, `git`, a C++ compiler such as `g++`, `pkg-config`, the `GStreamer` 1.22 development packages with its base, bad and libav plugins, the SDL2 development package (see [Setup](setup.md#install-on-the-host)), the Rust toolchain from `rust-toolchain.toml`, the ARM64 cross linker `aarch64-linux-gnu-gcc` and [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (`cargo +nightly install --locked cargo-deny`). The first run needs network access to download dependencies.
+- For automated gates:
+  - `bash`, `git`, a C++ compiler such as `g++`, and `pkg-config`;
+  - the `GStreamer` 1.22 development packages with its base, bad and libav plugins;
+  - the SDL2 development package (see [Setup](setup.md#install-on-the-host));
+  - the Rust toolchain from `rust-toolchain.toml`;
+  - the ARM64 cross linker `aarch64-linux-gnu-gcc`;
+  - [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) (`cargo +nightly install --locked cargo-deny`).
+- The first run of the automated gates needs network access to download dependencies.
 - For release checks, in addition: a nightly Rust toolchain, `cargo-fuzz` and `cargo-semver-checks` (`cargo +nightly install --locked cargo-fuzz cargo-semver-checks`).
 
 ## Assumptions
 
-The evidence was checked in the environment of the [verification assumptions](verification.md#assumptions).
+The [verification assumptions](verification.md#assumptions) describe the environment for the evidence.
 
 ## Process requirements
 
@@ -34,7 +41,7 @@ These requirements are about how the project is documented, checked and traced. 
 | <a id="p-01"></a>P-01 | Every file must have a header: purpose, responsibilities, what it does not own, dependencies, constraints. | M1 |
 | <a id="p-02"></a>P-02 | Every public and internal function, type and constant must have rustdoc with parameters (units, range), return value, errors, panics and thread safety. | M1 |
 | <a id="p-03"></a>P-03 | Protocol code must cite the source of each protocol fact and mark unverified facts. | M1 |
-| <a id="p-04"></a>P-04 | The rustdoc site must have a main page, a getting-started guide, an adapter-writing guide with a compiling example, module overviews, and Mermaid diagrams for session states and data flow. | M7 |
+| <a id="p-04"></a>P-04 | The rustdoc site must have a main page, a getting-started guide, an adapter-writing guide with a compiling example, and module overviews. It must also have Mermaid diagrams for session states and data flow. | M7 |
 | <a id="p-05"></a>P-05 | Inline comments must explain intent, ordering, invariants, protocol behavior and trade-offs, so that a reader new to the project can follow the logic. They must not restate the code. | M1 |
 | <a id="p-06"></a>P-06 | `docs/traceability.md` must match its sources. | M1 |
 | <a id="p-07"></a>P-07 | Design, code and tests must contain no unknown ID. | M1 |
@@ -75,7 +82,12 @@ Exit status `0` means that all gates pass. The script stops at the first failure
 3. Lints (static checks), including missing documentation, also of `fuzz/`. Gates 3 to 5 include every cargo feature.
 4. The documentation build, without warnings.
 5. All tests of the workspace.
-6. `docs/traceability.md` matches its sources. The sources follow the rules in [PS-02](#ps-02-traceability), contain no unknown ID and use each ID once, and finished milestones have no gap. Run `cargo xtask trace` to update the file.
+6. `docs/traceability.md` matches its sources. The gate also checks these points:
+   - The sources follow the rules in [PS-02](#ps-02-traceability).
+   - The sources contain no unknown ID and use each ID once.
+   - Finished milestones have no gap.
+
+   Run `cargo xtask trace` to update the file.
 7. The check of the API against the release (see [Release checks](#release-checks)) passes its own test.
 8. The normal dependencies of `aa-core` are `prost` and what it needs, and the check of this passes its own test (I-04).
 9. The workspace cross-compiles for ARM64 (I-03).
@@ -84,7 +96,11 @@ Exit status `0` means that all gates pass. The script stops at the first failure
 
 ## Release checks
 
-These checks are slower. Run them before a milestone is finished or a release is made, on Linux x86_64, from the repository root. An ARM64 kernel with a **39-bit** address space, such as that of Raspberry Pi OS on a Raspberry Pi 4B, cannot run AddressSanitizer, so the sanitizer and fuzz runs fail there:
+These checks are slower. Run them on Linux x86_64, from the repository root, before a milestone is finished or a release is made.
+
+An ARM64 kernel with a **39-bit** address space, such as that of Raspberry Pi OS on a Raspberry Pi 4B, cannot run AddressSanitizer. The sanitizer and fuzz runs therefore fail there.
+
+To run the release checks:
 
 ```bash
 sh scripts/release-check.sh
@@ -96,7 +112,10 @@ Exit status `0` means that all checks pass. The script stops at the first failur
 2. All tests under AddressSanitizer, which includes leak detection (P-10).
 3. Each fuzz target (`engine_receive` and `wire_decode`) for **60 seconds**.
 4. A list of every dependency with its license (P-11).
-5. `scripts/check-api.sh`: `cargo semver-checks` against the latest `v*` git tag that is not a pre-release (a tag with `-`) (I-01). Without such a tag it fails, so fetch the tags first. A crate that the tag does not hold is left out of the comparison and named. A crate that the tag holds and the tree does not fails the check.
+5. `scripts/check-api.sh`: `cargo semver-checks` against the latest `v*` git tag that is not a pre-release (a tag with `-`) (I-01).
+   - Without such a tag it fails, so fetch the tags first.
+   - A crate that the tag does not hold is left out of the comparison and named.
+   - A crate that the tag holds and the tree does not fails the check.
 
 ## PS-02 Traceability
 
@@ -122,16 +141,23 @@ A requirement whose checks leave a part of its text unchecked must be named on a
 
 Rules for the sources:
 
-- IDs of the process start with `P`. Process requirements, design sections (`PS-nn`) and evidence are defined in this document. Process test cases (`PT-nnn`) are defined by the tags of the tests, or in this document if they are manual. All other IDs are defined outside it. A test case verifies only IDs of its own group. The matrix lists the two groups apart.
+- IDs of the process start with `P`. All other IDs are defined outside this document.
+  - Process requirements, design sections (`PS-nn`) and evidence are defined in this document.
+  - Process test cases (`PT-nnn`) are defined by the tags of the tests, or in this document if they are manual.
+- A test case verifies only IDs of its own group. The matrix lists the two groups apart.
 - The matrix must be built from `requirements.md`, the `DS-nn` headings and `Covers:` lines of `architecture.md`, `verification.md`, this document and the tags in code and tests.
-- A tag starts a doc line. A list is on one line and has no empty entry. A table row starts with `|`.
+- The sources have this layout:
+  - A tag starts a doc line.
+  - A list is on one line and has no empty entry.
+  - A table row starts with `|`.
 - A test function has no `Satisfies:` line, and a tagged test has no `ignore` or `cfg`. Test case IDs are unique and never reused, and so are requirement IDs.
 - Text in a comment that looks like a tag but is not read as one is an error.
-- A package manifest must have a `name = "..."` line, in double quotes, under a line that is exactly `[package]`, or the trace fails. A package without a manifest is listed under its directory name.
+- A package manifest must have a `name = "..."` line, in double quotes, under a line that is exactly `[package]`, or the trace fails.
+- A package without a manifest is listed under its directory name.
 - All `.rs` files under `crates/` and `fuzz/` are read, except build output. Fenced examples and HTML comments are ignored.
 - Results are `pass`, `fail` or `not run`. Evidence counts only if every row of the requirement has `pass`.
 
-The matrix has the columns Requirement, Design, Code, Test case or evidence, and Status. Code and test links point to the file and line of the Rust item. The link text is the item path, such as `aa_core::Engine::receive`; it starts with the package name from the manifest.
+The matrix has the columns Requirement, Design, Code, Test case or evidence, and Status. Code and test links point to the file and line of the Rust item. The link text is the item path, such as `aa_core::Engine::receive`. It starts with the package name from the manifest.
 
 ## Traceability tool
 
@@ -163,7 +189,13 @@ This table states how each process requirement must be checked.
 |---|---|
 | Unit test | P-09 (test of the matrix generator) |
 | Review | P-01, P-02 (content of each item), P-03, P-05 |
-| CI job | P-02 (`missing_docs` and `clippy::missing_docs_in_private_items`), P-04 (builds the site and the compiling example), P-06 (regenerates the matrix and fails on a difference), P-07, P-08, P-10, P-11, P-12 |
+| CI job | P-02, P-04, P-06, P-07, P-08, P-10, P-11, P-12 |
+
+The CI jobs check these requirements as follows:
+
+- P-02: `missing_docs` and `clippy::missing_docs_in_private_items`.
+- P-04: builds the site and the compiling example.
+- P-06: regenerates the matrix and fails on a difference.
 
 ## Evidence
 
@@ -171,14 +203,63 @@ This table states how each process requirement must be checked.
 
 | ID | Evidence | Result |
 |---|---|---|
-| P-01 | Review of the headers of all Rust, shell and TOML files: each states identity, purpose, responsibilities, what it does not own, dependencies (or none) and, where relevant, constraints. Not covered: Markdown documents, `LICENSE` and generated files. | pass |
-| P-02 | `scripts/ci.sh` rejects a missing rustdoc comment in the workspace crates, including tests, and in `fuzz/`. This lint does not cover trait implementation methods or documentation examples; those were searched and reviewed by hand. Content was reviewed in the SDK crates, `aa-service`, the tests, the fuzz targets and `xtask`: parameters, results, errors and panics are described where they apply; thread safety is not repeated where the types imply it. | pass |
-| P-03 | Review of the protocol facts in `aa-adapter-usb`: AOA values cite the AOA documentation, two identification strings cite their source project with its revision, and unverified behavior is marked. Review of `aa_core::wire`: the frame layout, flag values, frame size cap and message ID size are cited by revision in the module header, and marked unverified, as are the session start, discovery, channel, ping and goodbye values in `engine.rs` and the session protocol of the design, the field numbers in `messages.rs`, the service values in `engine/services.rs`, `engine/controls.rs`, `engine/audio.rs` and `config.rs` and the service protocol of the design, the timeouts, ping times and goodbye wait in `liveness.rs` and the version request test vector in `crates/aa-core/tests/wire.rs`. Review of `aa-fake-phone`: its protocol values cite their sources by revision, and are marked unverified. Review of `aa-tls`: the TLS role, version and the unverified phone cite their sources and are marked unverified. Review of `aa-service`: the pixel density given to the phone cites its source with its file and revision and is marked unverified. Review of `aa_core::wireless` and `aa-adapter-bluez`: the message IDs and values, the service UUID, channel, record and hands-free gateway profile cite their source by revision, and what no phone has shown is marked unverified. No other crate has protocol facts. | pass |
-| P-05 | Review of all Rust sources (SDK crates, `aa-service`, tests, fuzz targets, `xtask`) and the shell scripts, for comments that restate the code and for places that lack a reason; no such place remains open. | pass |
+| P-01 | Review of the headers of all Rust, shell and TOML files. | pass |
+| P-02 | Lint in `scripts/ci.sh` and review by hand. | pass |
+| P-03 | Review of the protocol facts and their sources. | pass |
+| P-05 | Review of all Rust sources and shell scripts. | pass |
 | P-06 | `cargo xtask trace --check`, part of `scripts/ci.sh`, passed. | pass |
-| P-10 | `scripts/release-check.sh`: all workspace tests, including documentation tests, passed under AddressSanitizer with leak detection on the nightly toolchain, and **60 s** fuzz runs of `engine_receive` and `wire_decode` found no error. Scope: AddressSanitizer finds memory errors and leaks, not every kind of undefined behavior. No other sanitizer and no Miri ran, the standard library was not instrumented, and no test used a USB device. The workspace forbids `unsafe` code; dependencies contain some. | pass |
+| P-10 | AddressSanitizer and fuzz runs of `scripts/release-check.sh`. | pass |
 | P-11 | `scripts/release-check.sh`: `cargo deny check licenses sources` passed and `cargo deny list` listed the license of every dependency, for the workspace and `fuzz/`. | pass |
-| P-12 | `cargo +1.94 build --workspace --all-features --offline --locked` into an empty target directory, after `cargo fetch --locked`. The network stayed connected; `--offline` stops cargo from using it. | pass |
+| P-12 | `cargo +1.94 build --workspace --all-features --offline --locked` into an empty target directory, after `cargo fetch --locked`. `--offline` stops cargo from using the network. | pass |
+
+Details of the evidence:
+
+**P-01**
+
+- Each file states identity, purpose, responsibilities, what it does not own, dependencies (or none) and, where relevant, constraints.
+- Not covered: Markdown documents, `LICENSE` and generated files.
+
+**P-02**
+
+- `scripts/ci.sh` rejects a missing rustdoc comment in the workspace crates, including tests, and in `fuzz/`.
+- This lint does not cover trait implementation methods or documentation examples. Those were searched and reviewed by hand.
+- Content was reviewed in the SDK crates, `aa-service`, the tests, the fuzz targets and `xtask`.
+  - Parameters, results, errors and panics are described where they apply.
+  - Thread safety is not repeated where the types imply it.
+
+**P-03**
+
+- `aa-adapter-usb`: AOA values cite the AOA documentation, and two identification strings cite their source project with its revision. Unverified behavior is marked.
+- `aa_core::wire`: the frame layout, flag values, frame size cap and message ID size are cited by revision in the module header, and marked unverified.
+- The following are also marked unverified:
+  - the session start, discovery, channel, ping and goodbye values in `engine.rs` and the session protocol of the design;
+  - the field numbers in `messages.rs`;
+  - the service values in `engine/services.rs`, `engine/controls.rs`, `engine/audio.rs` and `config.rs` and the service protocol of the design;
+  - the timeouts, ping times and goodbye wait in `liveness.rs`;
+  - the version request test vector in `crates/aa-core/tests/wire.rs`.
+- `aa-fake-phone`: its protocol values cite their sources by revision, and are marked unverified.
+- `aa-tls`: the TLS role, version and the unverified phone cite their sources and are marked unverified.
+- `aa-service`: the pixel density given to the phone cites its source with its file and revision and is marked unverified.
+- `aa_core::wireless` and `aa-adapter-bluez`: the message IDs and values, the service UUID, channel, record and hands-free gateway profile cite their source by revision. Unverified behavior is marked.
+- No other crate has protocol facts.
+
+**P-05**
+
+- The review covered the SDK crates, `aa-service`, tests, fuzz targets, `xtask` and the shell scripts.
+- It looked for comments that restate the code and for places that lack a reason. No such place remains open.
+
+**P-10**
+
+- All workspace tests, including documentation tests, passed under AddressSanitizer with leak detection on the nightly toolchain.
+- **60 s** fuzz runs of `engine_receive` and `wire_decode` found no error.
+- Scope: AddressSanitizer finds memory errors and leaks, not every kind of undefined behavior.
+  - No other sanitizer and no Miri ran.
+  - The standard library was not instrumented, and no test used a USB device.
+  - The workspace forbids `unsafe` code. Dependencies contain some.
+
+**P-12**
+
+- The network stayed connected during the build.
 
 ## Related documents
 
