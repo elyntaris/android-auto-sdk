@@ -78,7 +78,7 @@ The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token
 
 ## Run it as a systemd service
 
-[`android-auto.service`](android-auto.service) is a template of a systemd user unit. Its header says what to replace.
+[`android-auto.service`](../setup/android-auto.service) is a template of a systemd user unit. Its header says what to replace.
 
 1. Build the program:
 
@@ -92,7 +92,7 @@ The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token
    install -D target/release/aa-service ~/.local/bin/aa-service
    install -D -m 600 <certificate file> ~/.config/android-auto/cert.pem
    install -D -m 600 <key file> ~/.config/android-auto/key.pem
-   install -D docs/android-auto.service ~/.config/systemd/user/android-auto.service
+   install -D setup/android-auto.service ~/.config/systemd/user/android-auto.service
    ```
 
 3. In `~/.config/systemd/user/android-auto.service`, replace `vvvv:pppp` with the USB ID of the phone.

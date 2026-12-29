@@ -393,7 +393,7 @@ The application ends when you do one of these, and says goodbye to the phone fir
 
 While it is connecting over USB, it ends only after that attempt. The attempt can take more than **20 seconds** at the start, and after a session that failed or that the application ended. A second signal ends it at once, without the goodbye.
 
-A closed standard input does not end it, so it can run as a service. [`android-auto.service`](android-auto.service) is a template of a systemd user unit.
+A closed standard input does not end it, so it can run as a service. [`android-auto.service`](../setup/android-auto.service) is a template of a systemd user unit.
 
 ## Errors
 

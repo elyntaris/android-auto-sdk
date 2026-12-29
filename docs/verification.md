@@ -538,7 +538,7 @@ The developer used the demo page, and all of these passed:
 - music after closing the browser
 - leaving and returning to Android Auto on the phone
 
-The service was then run from the unit [`android-auto.service`](android-auto.service) with the paths of the checkout. A session with music was up. `systemctl --user stop` closed it with a goodbye, and the program ended with exit status `0`.
+The service was then run from the unit [`android-auto.service`](../setup/android-auto.service) with the paths of the checkout. A session with music was up. `systemctl --user stop` closed it with a goodbye, and the program ended with exit status `0`.
 
 Firefox trial. The same phone and Raspberry Pi 4B, on 2026-12-29. `aa-example` was built from commit `c5e616c`, with the demo page in Firefox ESR 153.
 
