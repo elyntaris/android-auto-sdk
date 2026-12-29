@@ -17,6 +17,7 @@ How the current code implements the [architecture](architecture.md): source file
 - [Wireless start-up](#wireless-start-up)
 - [Runner](#runner)
 - [Service application](#service-application)
+- [SDL adapter](#sdl-adapter)
 - [GStreamer adapter](#gstreamer-adapter)
 - [USB adapter](#usb-adapter)
 - [TCP adapter and TLS](#tcp-adapter-and-tls)
@@ -99,8 +100,14 @@ classDiagram
         class BluezReader["Reader"]
         class BluezWriter["Writer"]
     }
+    namespace aa_adapter_sdl {
+        class SdlDisplay
+        class Decoder {
+            <<trait>>
+        }
+    }
     namespace aa_adapter_gstreamer {
-        class GstDisplay
+        class GstDecoder
         class GstAudioOutput
         class GstAudioInput
     }
@@ -120,7 +127,9 @@ classDiagram
     VideoOutput <|-- Screen
     TouchSource <|-- Screen
     KeySource <|-- Screen
-    Screen <|.. GstDisplay
+    Screen <|.. SdlDisplay
+    SdlDisplay o-- Decoder : decodes with
+    Decoder <|.. GstDecoder
     AudioOutput <|.. GstAudioOutput
     AudioInput <|.. GstAudioInput
     Transport *-- TransportReader
@@ -141,7 +150,8 @@ classDiagram
 | `run`, `Host` | [Runner](#runner) |
 | `App`, `Screen`, `Sound` | [Service application](#service-application) |
 | Traits of `aa_platform` | [Platform interfaces](#platform-interfaces) |
-| Window, speakers and microphone | [GStreamer adapter](#gstreamer-adapter) |
+| Window, touch and keys | [SDL adapter](#sdl-adapter) |
+| Video decoder, speakers and microphone | [GStreamer adapter](#gstreamer-adapter) |
 | USB link | [USB adapter](#usb-adapter) |
 | TCP link and TLS | [TCP adapter and TLS](#tcp-adapter-and-tls) |
 
@@ -188,9 +198,12 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`server.rs`](../crates/aa-adapter-websocket/src/server.rs) | Loopback server that admits one client |
 | | [`android-auto.js`](../crates/aa-adapter-websocket/web/android-auto.js) | Web component: video, touch, keys and news |
 | | [`demo.html`](../crates/aa-adapter-websocket/web/demo.html) | Demo page of the component |
-| `aa-adapter-sdl` | [`tracker.rs`](../crates/aa-adapter-sdl/src/tracker.rs) | Pointer events to touch samples |
+| `aa-adapter-sdl` | [`display.rs`](../crates/aa-adapter-sdl/src/display.rs) | Handle of the window: video, touch and keys |
+| | [`thread.rs`](../crates/aa-adapter-sdl/src/thread.rs) | The SDL thread: window and events |
+| | [`decoder.rs`](../crates/aa-adapter-sdl/src/decoder.rs) | The decoder interface and pictures |
+| | [`tracker.rs`](../crates/aa-adapter-sdl/src/tracker.rs) | Pointer events to touch samples |
 | | [`keys.rs`](../crates/aa-adapter-sdl/src/keys.rs) | Window keys to head unit keys |
-| `aa-adapter-gstreamer` | [`display.rs`](../crates/aa-adapter-gstreamer/src/display.rs) | Video window and its events |
+| `aa-adapter-gstreamer` | [`decoder.rs`](../crates/aa-adapter-gstreamer/src/decoder.rs) | Video decoder |
 | | [`audio.rs`](../crates/aa-adapter-gstreamer/src/audio.rs) | Speaker and microphone |
 | | [`part.rs`](../crates/aa-adapter-gstreamer/src/part.rs) | Builds the replaceable part of a pipeline |
 | `aa-service` | [`main.rs`](../crates/aa-service/src/main.rs) | Command line |
@@ -212,9 +225,9 @@ An integrator connects the SDK to a platform by implementing these interfaces.
 | `Host` | To use the runner | `App` (`aa-service`) |
 | `TransportReader`, `TransportWriter` | Always | `ChunkReader`, `NusbOut` (`aa-adapter-usb`); `Reader`, `Writer` (`aa-adapter-tcp`); the same names in `aa-adapter-bluez` for the Bluetooth link |
 | `Tls` | Always; `aa-tls` provides it | `Connection`, made by `TlsClient` (`aa-tls`) |
-| `VideoOutput` | For video | `GstDisplay` (`aa-adapter-gstreamer`) |
-| `TouchSource` | For touch | `GstDisplay` (`aa-adapter-gstreamer`) |
-| `KeySource` | For buttons and a knob | `GstDisplay` (`aa-adapter-gstreamer`) |
+| `VideoOutput` | For video | `SdlDisplay` (`aa-adapter-sdl`) |
+| `TouchSource` | For touch | `SdlDisplay` (`aa-adapter-sdl`) |
+| `KeySource` | For buttons and a knob | `SdlDisplay` (`aa-adapter-sdl`) |
 | `AudioOutput` | For sound | `GstAudioOutput` (`aa-adapter-gstreamer`) |
 | `AudioInput` | For the microphone | `GstAudioInput` (`aa-adapter-gstreamer`) |
 
@@ -264,9 +277,9 @@ classDiagram
     }
     Transport *-- TransportReader
     Transport *-- TransportWriter
-    VideoOutput <|.. GstDisplay
-    TouchSource <|.. GstDisplay
-    KeySource <|.. GstDisplay
+    VideoOutput <|.. SdlDisplay
+    TouchSource <|.. SdlDisplay
+    KeySource <|.. SdlDisplay
     AudioOutput <|.. GstAudioOutput
     AudioInput <|.. GstAudioInput
     TransportReader <|.. ChunkReader
@@ -875,17 +888,84 @@ The thread answers each phone that opens the link, and calls the phone named wit
 - The password **must** come from a file and hold **8 to 63 bytes**; neither it nor the phone's address **must** be printed.
 - If Bluetooth fails during a run, the program **must** end and say why.
 
-## GStreamer adapter
+## SDL adapter
 
-Each output or input owns one GStreamer pipeline. `part` builds the replaceable part from its text description.
+One thread makes every SDL call: it owns the window, reads its events and runs the decoder. The handle that the session holds only sends to it and receives from it.
 
 ```mermaid
 classDiagram
     direction LR
-    class GstDisplay {
-        +new(sink, width, height)
-        +with_pipeline(description, width, height)
-        +with_margins(width, height)
+    class Sdl {
+        +start()
+        +display(coded, margins, decoder)
+    }
+    class SdlDisplay {
+        +inject(event)
+    }
+    class Decoder {
+        <<trait>>
+        +decode(data)
+        +reset()
+        +check()
+        +waiting()
+    }
+    class PictureSender {
+        +send(picture)
+    }
+    class TouchTracker {
+        +handle(event)
+    }
+    class KeyTracker {
+        +handle(name, down, now)
+    }
+    Sdl ..> SdlDisplay : makes
+    SdlDisplay *-- TouchTracker
+    SdlDisplay *-- KeyTracker
+    Decoder ..> PictureSender : gives pictures
+```
+
+Video goes to the decoder on the SDL thread. Window events come back through bounded queues.
+
+```mermaid
+sequenceDiagram
+    participant A as App
+    participant D as SdlDisplay
+    participant S as SDL thread
+    participant C as Decoder
+    A->>D: push(data)
+    D->>S: queue the data
+    S->>C: decode(data)
+    C-->>S: newest Picture
+    S->>S: draw, without the margins
+    S-->>D: queue PointerEvent
+    A->>D: poll_touch()
+    D-->>A: one TouchSample
+```
+
+Rules:
+
+- SDL must not take over the signals of the process.
+- The window must open with the first picture, at the size of the video without its margins, and keep that shape when resized.
+- Only the newest picture waits to be drawn.
+- More than **4 MiB** of video waiting counts as a backlog.
+- All video that waits must go to the decoder before the next drawing, so that a slow window does not slow the decoder.
+- Closing the handle must close the window and drop the decoder before it returns, waiting at most **2 seconds**.
+- No call may block on the video. At most **256 window events** of each kind may wait; more are dropped, and then every finger is lifted or every key released.
+- A new stream must reset the decoder, drop the video that waits and keep the window. A closed window must be noticed without video, also between sessions.
+- A new session must start with no finger down. At most **ten fingers** are followed, with small numbers that stay while they touch. A touch that begins outside the video is ignored, and one that leaves it stays at its edge.
+- Once a touchscreen is seen, the mouse pointer that follows it must not count.
+- A window key is known by its X11 key symbol name. A release must be held back **20 ms** and dropped if the same key is pressed again, which hides the auto-repeat of a keyboard. A release without a press must be ignored. When a key event was dropped, or the window lost the focus, every held key must be released. A new session must start with no key held.
+- The SDL bindings must be behind a cargo feature that is off by default, so that the crate cross-compiles without SDL libraries.
+
+## GStreamer adapter
+
+The video decoder and each audio output or input own one GStreamer pipeline. `part` builds the replaceable part from its text description.
+
+```mermaid
+classDiagram
+    direction LR
+    class GstDecoder {
+        +new(description, pictures)
         +pipeline()
     }
     class GstAudioOutput {
@@ -896,50 +976,25 @@ classDiagram
         +new(source)
         +pipeline()
     }
-    class TouchTracker {
-        +new(width, height)
-        +with_margins(width, height)
-        +handle(event)
-    }
     class part {
         <<function>>
         +part(description, ends)
     }
-    GstDisplay *-- TouchTracker
-    GstDisplay ..> part
+    GstDecoder ..> part
     GstAudioOutput ..> part
     GstAudioInput ..> part
 ```
 
-Video goes into an `appsrc`. Window events come back up the same pipeline and reach the application through a bounded queue.
-
-```mermaid
-sequenceDiagram
-    participant A as App
-    participant D as GstDisplay
-    participant G as GStreamer
-    participant T as TouchTracker
-    A->>D: push(data)
-    D->>G: appsrc push_buffer
-    G-->>D: navigation event (probe)
-    D->>D: queue PointerEvent
-    A->>D: poll_touch()
-    D->>T: handle(event)
-    T-->>D: touch samples
-    D-->>A: one TouchSample
-```
-
 `GstAudioOutput` stamps each buffer with its play time, **60 ms** ahead after a gap, and drops sound that would be more than **1 second** ahead. `GstAudioInput` records only between `start` and `stop`.
 
-The replaceable parts sit at the end of each output pipeline and at the start of the microphone pipeline.
+The replaceable parts are the video decoder, the end of each output pipeline and the start of the microphone pipeline.
 
 ```mermaid
 flowchart LR
     subgraph video["Video"]
-        V1["appsrc"] --> V2["h264parse"] --> V3["decoder and sink (replaceable)"]
+        V1["appsrc"] --> V2["h264parse"] --> V3["decoder (replaceable)"] --> V4["convert to planar YUV"] --> V5["appsink"]
     end
-    V3 -->|pointer events| Touch["TouchTracker"] --> Samples["Touches in video pixels"]
-    V3 -->|key events| Keys["KeyTracker"] --> KeySamples["Keys and knob turns"]
+    V5 --> Window["SdlDisplay"]
 ```
 
 ```mermaid
@@ -955,17 +1010,11 @@ flowchart LR
 Rules:
 
 - The adapter must play each stream as it arrives, also after a pause. More than **one second** of waiting audio must be dropped.
-- More than **4 MiB** of video waiting counts as a backlog.
-- Each piece of video is taken as one whole picture, so that it is shown at once.
+- Each piece of video is taken as one whole picture, so that it is decoded at once.
 - By default the video must be decoded in software (`avdec_h264`). A hardware decoder can hold each picture until the next one arrives; `vah264dec` of GStreamer 1.24.2 did so.
 - The adapter keeps what the protocol needs: the stream parser, the audio formats, the volume and the bounds.
-- No call may block on the video. At most **256 window events** may wait; more are dropped, and then every finger is lifted.
-- A new stream must restart the pipeline and keep its window. A closed window must be noticed without video, also between sessions.
-- A new session must start with no finger down. At most **ten fingers** are followed, with small numbers that stay while they touch. A touch that begins outside the video is ignored, and one that leaves it stays at its edge.
-- Once a touchscreen is seen, the mouse pointer that follows it must not count.
-- A window key is known by its X11 key symbol name. A release must be held back **20 ms** and dropped if the same key is pressed again, which hides the auto-repeat of a keyboard. A release without a press must be ignored. When a key event was dropped, every held key must be released. A new session must start with no key held.
 - The `GStreamer` bindings must be behind a cargo feature that is off by default, so that the crate cross-compiles without `GStreamer` libraries.
-- A replaceable part is a `gst-launch-1.0` description. A sink that cannot be used must be refused.
+- A replaceable part is a `gst-launch-1.0` description. One that cannot be used must be refused.
 
 ## USB adapter
 

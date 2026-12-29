@@ -98,6 +98,7 @@ version = "0.2.0"
 dependencies = [
  "aa-adapter-bluez",
  "aa-adapter-gstreamer",
+ "aa-adapter-sdl",
  "aa-adapter-tcp",
  "aa-adapter-usb",
  "aa-adapter-websocket",

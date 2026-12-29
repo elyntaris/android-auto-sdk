@@ -22,12 +22,8 @@ use std::time::{Duration, Instant};
 use aa_fake_phone::{FakePhone, Script, serve};
 use rcgen::generate_simple_self_signed;
 
-/// Options that keep a program with a window off the display.
-const NO_WINDOW: &[&str] = if cfg!(feature = "gstreamer") {
-    &["--gs-video-sink", "fakesink"]
-} else {
-    &[]
-};
+/// The video driver of SDL that keeps a program with a window off the display.
+const NO_DISPLAY: (&str, &str) = ("SDL_VIDEODRIVER", "dummy");
 /// Longest wait of the phone for the program; long enough for a loaded host.
 const TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -54,6 +50,7 @@ impl Drop for Scratch {
 fn start(args: &[&str]) -> Child {
     Command::new(env!("CARGO_BIN_EXE_aa-service"))
         .args(args)
+        .env(NO_DISPLAY.0, NO_DISPLAY.1)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -94,7 +91,7 @@ fn runs_a_session_until_enter() {
         "--tcp",
         &address,
     ];
-    let mut program = start(&[&args, NO_WINDOW].concat());
+    let mut program = start(&args);
     let mut lines = BufReader::new(program.stdout.take().expect("output")).lines();
     // A program that waits to connect again has failed; stop reading then, as
     // it would print such lines for ever.
@@ -184,7 +181,7 @@ fn a_closed_output_does_not_end_the_program() {
         .args(["--key", key.to_str().expect("path")])
         // Nothing listens there; no phone is needed.
         .args(["--tcp", "127.0.0.1:1"])
-        .args(NO_WINDOW)
+        .env(NO_DISPLAY.0, NO_DISPLAY.1)
         .stdin(Stdio::piped())
         .stdout(writer.try_clone().expect("pipe"))
         .stderr(writer)

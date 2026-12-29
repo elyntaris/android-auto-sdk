@@ -21,14 +21,7 @@ use rcgen::generate_simple_self_signed;
 /// Options that keep a program that can show and play off the display and the
 /// speakers.
 const NO_WINDOW: &[&str] = if cfg!(feature = "gstreamer") {
-    &[
-        "--gs-video-sink",
-        "fakesink",
-        "--gs-audio-out",
-        "fakesink",
-        "--gs-audio-in",
-        "fakesrc",
-    ]
+    &["--gs-audio-out", "fakesink", "--gs-audio-in", "fakesrc"]
 } else {
     &[]
 };
@@ -75,6 +68,8 @@ fn a_signal_stops_the_program() {
             .arg(&key)
             .args(["--tcp", &address])
             .args(NO_WINDOW)
+            // Keeps the window off the display.
+            .env("SDL_VIDEODRIVER", "dummy")
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

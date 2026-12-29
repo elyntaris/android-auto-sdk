@@ -3,7 +3,7 @@
 //! Responsibilities: the names of the window keys, the keys that are held and
 //! hiding the auto-repeat of the keyboard.
 //!
-//! Does not own: reading the window (see `aa-adapter-gstreamer`) or sending keys.
+//! Does not own: reading the window (see `thread`) or sending keys.
 //!
 //! Dependencies: `aa-core` and `aa-platform` types.
 //!

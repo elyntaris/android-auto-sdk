@@ -29,7 +29,7 @@ The commands in this document run on Linux x86_64. See the [setup guide](docs/se
 
 Run these commands in the repository root, on the host or in the [development container](docs/setup.md#use-the-docker-image). None of them needs a phone.
 
-1. Build the workspace. It needs the GStreamer development packages of the [setup guide](docs/setup.md#install-on-the-host); add `--no-default-features`, here and in step 2, to leave them out:
+1. Build the workspace. It needs the GStreamer and SDL2 development packages of the [setup guide](docs/setup.md#install-on-the-host); add `--no-default-features`, here and in step 2, to leave them out:
 
    ```bash
    cargo build --workspace

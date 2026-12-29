@@ -269,19 +269,19 @@ flowchart LR
 
 Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 
-`aa-platform` must define a video output, which takes the encoded stream, a touch source, which gives touches in pixels of what the phone draws (the video without its margins), and a key source, which gives keys and knob turns. `aa-adapter-gstreamer` shows the video, reads touches and keys, plays and records. The video sink provides the window, so the project has no user interface code.
+`aa-platform` must define a video output, which takes the encoded stream, a touch source, which gives touches in pixels of what the phone draws (the video without its margins), and a key source, which gives keys and knob turns. `aa-adapter-sdl` implements them: it shows the window and reads touches and keys, and takes decoded pictures from a decoder. `aa-adapter-gstreamer` is that decoder, and plays and records. The project has no user interface code beyond the window.
 
 | Approach | Trade-off |
 |---|---|
-| `GStreamer` bindings (chosen) | Window, decoder and input in one place. A large native dependency. |
+| Own window through SDL2, media adapters only decode (chosen) | Every media adapter shares one window, touch and keys. Pictures are copied from the decoder to the window. Two native dependencies. |
+| The video sink of `GStreamer` as the window | Window, decoder and input in one place, but only for `GStreamer`, and what input a sink reports differs. |
 | `gst-launch-1.0` as a subprocess | No dependency, but input events do not come back. |
-| Own window and decoder | Much more code and more dependencies. |
 
 - An error of the video must never be ignored: it must end the session or the program.
-- The video decoder and sink, the audio sink and the microphone source must be replaceable.
+- The video decoder, the audio sink and the microphone source must be replaceable.
 - A replaceable part may run any element of the multimedia framework, so its description must come from whoever runs the program, never from the phone.
 
-[GStreamer adapter](design.md#gstreamer-adapter) has the pipelines and limits, and [Service application](design.md#service-application) the error handling.
+[SDL adapter](design.md#sdl-adapter) and [GStreamer adapter](design.md#gstreamer-adapter) have the pipelines and limits, and [Service application](design.md#service-application) the error handling.
 
 ## DS-12 Wireless start-up
 
