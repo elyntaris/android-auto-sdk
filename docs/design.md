@@ -188,9 +188,9 @@ Each crate is a few source files. The table says what each one does. It leaves o
 | | [`server.rs`](../crates/aa-adapter-websocket/src/server.rs) | Loopback server that admits one client |
 | | [`android-auto.js`](../crates/aa-adapter-websocket/web/android-auto.js) | Web component: video, touch, keys and news |
 | | [`demo.html`](../crates/aa-adapter-websocket/web/demo.html) | Demo page of the component |
+| `aa-adapter-sdl` | [`tracker.rs`](../crates/aa-adapter-sdl/src/tracker.rs) | Pointer events to touch samples |
+| | [`keys.rs`](../crates/aa-adapter-sdl/src/keys.rs) | Window keys to head unit keys |
 | `aa-adapter-gstreamer` | [`display.rs`](../crates/aa-adapter-gstreamer/src/display.rs) | Video window and its events |
-| | [`tracker.rs`](../crates/aa-adapter-gstreamer/src/tracker.rs) | Pointer events to touch samples |
-| | [`keys.rs`](../crates/aa-adapter-gstreamer/src/keys.rs) | Window keys to head unit keys |
 | | [`audio.rs`](../crates/aa-adapter-gstreamer/src/audio.rs) | Speaker and microphone |
 | | [`part.rs`](../crates/aa-adapter-gstreamer/src/part.rs) | Builds the replaceable part of a pipeline |
 | `aa-service` | [`main.rs`](../crates/aa-service/src/main.rs) | Command line |

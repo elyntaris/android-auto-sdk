@@ -2,13 +2,13 @@
 //!
 //! Responsibilities: how pointer events of a window become touches.
 //!
-//! Does not own: `GStreamer` (see `pipeline.rs`).
+//! Does not own: reading a window.
 //!
-//! Dependencies: `aa-adapter-gstreamer`, `aa-core`, `aa-platform`.
+//! Dependencies: `aa-adapter-sdl`, `aa-core`, `aa-platform`.
 //!
 //! Constraints: no I/O.
 
-use aa_adapter_gstreamer::{PointerEvent, TouchTracker};
+use aa_adapter_sdl::{PointerEvent, TouchTracker};
 use aa_core::{TouchAction, TouchPointer};
 use aa_platform::TouchSample;
 

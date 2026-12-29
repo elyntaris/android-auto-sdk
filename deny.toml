@@ -25,6 +25,8 @@ allow = [
   "NCSA",
   # Used by unicode-ident (xtask).
   "Unicode-3.0",
+  # Used by sdl2-sys, the bindings to SDL2, which has this license itself.
+  "Zlib",
 ]
 # One list serves the workspace and fuzz/, and neither uses all of it.
 unused-allowed-license = "allow"

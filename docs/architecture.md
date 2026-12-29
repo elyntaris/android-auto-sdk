@@ -86,6 +86,7 @@ flowchart TD
         Tcp[aa-adapter-tcp]
         Bluez[aa-adapter-bluez]
         Gst[aa-adapter-gstreamer]
+        Sdl[aa-adapter-sdl]
         Web[aa-adapter-websocket]
     end
     subgraph sdk["Portable SDK"]
@@ -108,7 +109,8 @@ flowchart TD
     Usb --> Platform
     Tcp --> Platform
     Bluez --> Platform
-    Gst --> Platform
+    Gst --> Sdl
+    Sdl --> Platform
     Web --> Platform
     Runtime --> Platform
     Tls --> Core

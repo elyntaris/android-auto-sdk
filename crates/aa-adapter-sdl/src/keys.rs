@@ -3,11 +3,11 @@
 //! Responsibilities: the names of the window keys, the keys that are held and
 //! hiding the auto-repeat of the keyboard.
 //!
-//! Does not own: reading the window (see `display`) or sending keys.
+//! Does not own: reading the window (see `aa-adapter-gstreamer`) or sending keys.
 //!
 //! Dependencies: `aa-core` and `aa-platform` types.
 //!
-//! Constraints: pure, no `GStreamer`.
+//! Constraints: pure, no system library.
 
 use std::time::{Duration, Instant};
 
@@ -66,7 +66,7 @@ fn named(name: &str) -> Option<Key> {
 /// # Examples
 ///
 /// ```
-/// use aa_adapter_gstreamer::KeyTracker;
+/// use aa_adapter_sdl::KeyTracker;
 /// use aa_platform::KeySample;
 ///
 /// let mut keys = KeyTracker::default();

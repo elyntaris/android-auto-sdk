@@ -2,11 +2,13 @@
 //! touches and keys on it, plays its audio and records for it, through `GStreamer`.
 //!
 //! Responsibilities: the video output, audio output and input, touch source and key
-//! source of [`aa_platform`], and turning window events into touches and keys.
+//! source of [`aa_platform`].
 //!
-//! Does not own: the protocol (see `aa-core`) or the session.
+//! Does not own: the protocol (see `aa-core`), the session, or which touch or
+//! key a window event means (see `aa-adapter-sdl`, whose trackers this crate
+//! re-exports).
 //!
-//! Dependencies: `aa-core`, `aa-platform`, and `GStreamer` 1.22 or later with
+//! Dependencies: `aa-adapter-sdl`, `aa-core`, `aa-platform`, and `GStreamer` 1.22 or later with
 //! the `gstreamer` feature.
 //!
 //! Constraints: without the feature the crate holds only [`TouchTracker`] and
@@ -18,14 +20,11 @@
 mod audio;
 #[cfg(feature = "gstreamer")]
 mod display;
-mod keys;
 #[cfg(feature = "gstreamer")]
 mod part;
-mod tracker;
 
+pub use aa_adapter_sdl::{KeyTracker, PointerEvent, TouchTracker, WINDOW_KEYS};
 #[cfg(feature = "gstreamer")]
 pub use audio::{GstAudioInput, GstAudioOutput};
 #[cfg(feature = "gstreamer")]
 pub use display::GstDisplay;
-pub use keys::{KeyTracker, WINDOW_KEYS};
-pub use tracker::{PointerEvent, TouchTracker};

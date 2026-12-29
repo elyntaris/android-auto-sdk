@@ -3,7 +3,7 @@
 //! Responsibilities: which fingers are down, their numbers and positions, and
 //! the touch each event makes.
 //!
-//! Does not own: reading events (see `display`) or sending touches.
+//! Does not own: reading events (see `aa-adapter-gstreamer`) or sending touches.
 //!
 //! Dependencies: `aa-core`, `aa-platform`.
 //!
@@ -89,7 +89,7 @@ enum Source {
 /// # Examples
 ///
 /// ```
-/// use aa_adapter_gstreamer::{PointerEvent, TouchTracker};
+/// use aa_adapter_sdl::{PointerEvent, TouchTracker};
 ///
 /// let mut tracker = TouchTracker::new(800, 480);
 /// let touches = tracker.handle(PointerEvent::MousePress { x: 1.0, y: 2.0 });

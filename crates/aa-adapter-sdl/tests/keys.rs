@@ -3,15 +3,15 @@
 //! Responsibilities: which key does what, that no key stays held and that a
 //! held key is pressed once.
 //!
-//! Does not own: reading the window (see `pipeline`).
+//! Does not own: reading a window.
 //!
 //! Dependencies: `aa-core` and `aa-platform` types.
 //!
-//! Constraints: no `GStreamer`, no I/O.
+//! Constraints: no I/O and no system library.
 
 use std::time::{Duration, Instant};
 
-use aa_adapter_gstreamer::{KeyTracker, WINDOW_KEYS};
+use aa_adapter_sdl::{KeyTracker, WINDOW_KEYS};
 use aa_core::Key;
 use aa_platform::KeySample;
 
