@@ -129,9 +129,19 @@ To show a window instead, remove the two `--ws-` options. Then add these options
 
 Without the `/dev/dri` options, the video output falls behind and the application starts new sessions.
 
-The image has no Wi-Fi support.
+> [!WARNING]
+> `apparmor=unconfined` removes the AppArmor protection of this container. Docker's default profile blocks D-Bus, which the application needs to reach Bluetooth. The container can then talk to every service that your user can reach on the system D-Bus.
 
-Not verified: the USB, sound and microphone options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
+For a [wireless run](wireless-setup.md), set up the access point and Bluetooth on the host first. Put the Wi-Fi password file in `<directory>` too. Then add these options before the image name:
+
+```bash
+-v /run/dbus/system_bus_socket:/run/dbus/system_bus_socket \
+--security-opt apparmor=unconfined \
+```
+
+In the application options, replace `--usb-device vvvv:pppp` with the [wireless options](wireless-setup.md#run-the-application). Give the password file as `/data/<file>`.
+
+Not verified: the USB, sound, microphone and wireless options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
 
 ## Install on the host
 

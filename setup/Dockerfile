@@ -1,7 +1,8 @@
 # Purpose:      Images that build and test the SDK, and run the service.
 # Responsibilities: two images. The default one is for development: Debian 13
 #               packages, the toolchain of rust-toolchain.toml and cargo-deny.
-#               The "service" target holds aa-service and what it runs with.
+#               The "service" target holds aa-service, with wireless, and what it
+#               runs with.
 # Does not own: the source code of the development image, which is mounted at
 #               /work, the tools of the release checks, or the certificate and
 #               key that the service needs.
@@ -57,7 +58,7 @@ CMD ["sh", "scripts/ci.sh"]
 FROM dev AS build
 COPY . /src
 WORKDIR /src
-RUN CARGO_TARGET_DIR=/tmp/target cargo build --release --locked -p aa-service
+RUN CARGO_TARGET_DIR=/tmp/target cargo build --release --locked -p aa-service --features wireless
 
 # The plugins decode the video and reach a PulseAudio or ALSA sound device.
 FROM debian:13 AS service
