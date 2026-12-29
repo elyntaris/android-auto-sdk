@@ -25,5 +25,6 @@ mod device;
 pub use aoa::{AccessoryIdentity, AoaError, ControlIo, start_accessory};
 pub use bulk::{BulkIn, ChunkReader};
 pub use device::{
-    Bus, NusbBus, ParseUsbIdError, UsbId, is_accessory, open_accessory, recover_accessory,
+    Bus, Candidate, NusbBus, ParseUsbIdError, Refusals, UsbId, is_accessory, open_accessory,
+    open_any_accessory, recover_accessory,
 };

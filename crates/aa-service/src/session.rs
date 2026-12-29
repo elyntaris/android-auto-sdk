@@ -31,7 +31,8 @@ use std::time::{Duration, Instant};
 use aa_adapter_sdl::WINDOW_KEYS;
 use aa_adapter_tcp::Listener;
 use aa_adapter_usb::{
-    AccessoryIdentity, Bus, NusbBus, UsbId, is_accessory, open_accessory, recover_accessory,
+    AccessoryIdentity, Bus, NusbBus, Refusals, UsbId, is_accessory, open_accessory,
+    open_any_accessory, recover_accessory,
 };
 use aa_core::{
     AudioStream, CloseReason, Engine, Event, FrameRate, HeadUnit, Interruption, Limits, Resolution,
@@ -138,6 +139,8 @@ impl Screen for aa_adapter_sdl::SdlDisplay {}
 pub(crate) enum Link {
     /// The USB ID of the phone before it enters accessory mode.
     Usb(UsbId),
+    /// Whichever phone is on USB.
+    AnyUsb,
     /// The address that the phone, or a stand-in for it, listens on.
     Tcp(SocketAddr),
     /// The address to listen on for a phone that was told of it over
@@ -258,6 +261,8 @@ struct App {
     wireless: Option<WirelessLink>,
     /// The phone to take over USB in a wireless run.
     usb: Option<UsbId>,
+    /// Devices on USB that turned out to be no phone, for [`Link::AnyUsb`].
+    refused: Refusals,
     /// The USB cable of a wireless run that also takes the phone over USB.
     cable: Option<Cable>,
     /// Whether the current link is that cable.
@@ -302,6 +307,7 @@ impl App {
             link,
             wireless: None,
             usb: None,
+            refused: Refusals::default(),
             cable: None,
             usb_session: false,
             on_usb: false,
@@ -568,6 +574,12 @@ impl Host for App {
                 }
             }
             Link::Usb(phone) => open_usb(phone, attempt),
+            Link::AnyUsb => {
+                recover(attempt);
+                let identity = AccessoryIdentity::default();
+                open_any_accessory(&NusbBus, &identity, &mut self.refused, USB_TIMEOUT)
+                    .map_err(|e| e.to_string())
+            }
         }
     }
 
@@ -902,13 +914,21 @@ fn open_sound(_pipeline: Option<&str>) -> Option<Sound> {
 ///
 /// Satisfies: F-07, F-13
 fn open_usb(phone: UsbId, attempt: Attempt) -> Result<Transport, String> {
+    recover(attempt);
+    open_accessory(&NusbBus, phone, &AccessoryIdentity::default(), USB_TIMEOUT)
+        .map_err(|e| e.to_string())
+}
+
+/// Resets a phone in accessory mode before an attempt that follows a failure.
+/// A failed reset is printed and the attempt goes on.
+///
+/// Satisfies: F-07
+fn recover(attempt: Attempt) {
     if attempt == Attempt::Recover
         && let Err(error) = recover_accessory(&NusbBus, USB_TIMEOUT)
     {
         complain!("cannot reset the phone: {error}");
     }
-    open_accessory(&NusbBus, phone, &AccessoryIdentity::default(), USB_TIMEOUT)
-        .map_err(|e| e.to_string())
 }
 
 /// Returns whether `phone`, or a phone already in accessory mode, is on USB.
