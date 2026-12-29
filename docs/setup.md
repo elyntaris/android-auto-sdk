@@ -7,10 +7,10 @@ This guide prepares a computer to build and test the Android Auto Receiver SDK. 
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
 - [Use the Docker image](#use-the-docker-image)
+- [Run the service in a container](#run-the-service-in-a-container)
 - [Install on the host](#install-on-the-host)
 - [What a computer or board needs](#what-a-computer-or-board-needs)
 - [Software to run over Wi-Fi](#software-to-run-over-wi-fi)
-- [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
 ## Prerequisites
@@ -21,9 +21,10 @@ This guide prepares a computer to build and test the Android Auto Receiver SDK. 
 
 ## Assumptions
 
-- The wireless software was used on Linux Mint 22.3. On Ubuntu 26.04 its installation was only simulated (`apt-get install -s`).
-- The image was built from `debian:13` and used with Docker 29.10.2 on a Debian-based distribution.
-- The host installation steps ran in an `ubuntu:26.04` container (**Ubuntu 26.04.1**) as `root`, without `sudo`, on a copy of the repository instead of a clone from GitHub. The versions were `rustup` 1.27.1, Rust **1.94.1**, `cargo-deny` 0.22.3, `aarch64-linux-gnu-gcc` 15.2.0 and GStreamer 1.28.2. Git in that container needed `safe.directory` for the copied repository, because another user owned it. The video window was not opened there.
+- The host installation is for Ubuntu 26.04.
+- The development image is based on Debian 13. It needs Docker on a Linux computer.
+- To show a window from the service image, the host needs an X11 desktop.
+- Not verified: installing the [wireless software](#software-to-run-over-wi-fi) on Ubuntu 26.04, and opening the video window there. See [issue #130](https://github.com/honghai25985/android-auto-sdk/issues/130).
 
 ## Use the Docker image
 
@@ -65,9 +66,82 @@ Run the container from a clone, not from a Git worktree: the credential check ne
 
 The image does not hold the tools of the [release checks](process.md#release-checks).
 
+## Run the service in a container
+
+The same `Dockerfile` has a second image that runs `aa-service`. It needs a certificate and private key, which the image does not hold. Run these commands in the repository root on a Linux host.
+
+1. Build the image:
+
+   ```bash
+   docker build \
+       -f setup/Dockerfile \
+       --target service \
+       -t aa-service \
+       .
+   ```
+
+2. Put the certificate as `cert.pem` and the key as `key.pem` in a directory of your own, outside the repository.
+3. Run the [UI service](ui-service.md) with a phone over USB. Replace `<directory>` with that directory and `vvvv:pppp` with the [USB ID](usb-setup.md#find-the-usb-id-of-the-phone) of the phone:
+
+   ```bash
+   docker run \
+       --rm -it \
+       --user "$(id -u):$(id -g)" \
+       --network host \
+       -v <directory>:/data \
+       -v /dev/bus/usb:/dev/bus/usb \
+       --device-cgroup-rule 'c 189:* rmw' \
+       -v "$XDG_RUNTIME_DIR/pulse/native":/run/pulse \
+       -e PULSE_SERVER=unix:/run/pulse \
+       aa-service run \
+           --cert /data/cert.pem \
+           --key /data/key.pem \
+           --usb-device vvvv:pppp \
+           --ws-port 8765 \
+           --ws-token-file /data/token
+   ```
+
+4. Check that it prints `serving the UI on 127.0.0.1:8765`.
+
+   It prints `ServicesAdvertised` once the phone session is up. Press Enter to stop.
+
+The options give the container what it needs:
+
+| Option | Gives access to |
+|---|---|
+| `--network host` | The UI service port, which listens on `127.0.0.1` only |
+| `-v /dev/bus/usb...` and `--device-cgroup-rule` | USB devices, including the phone after it switches to accessory mode |
+| `-v .../pulse/native` and `PULSE_SERVER` | The sound server of your session (PulseAudio or PipeWire) |
+
+The host still needs the [USB access rule](usb-setup.md#allow-access-to-the-phone). The USB options let the container reach every USB device that your user can open.
+
+To show a window instead, remove the two `--ws-` options. Then add these options before the image name `aa-service`:
+
+```bash
+--device /dev/dri \
+--group-add "$(stat -c %g /dev/dri/renderD128)" \
+--group-add "$(getent group video | cut -d: -f3)" \
+-e DISPLAY="$DISPLAY" \
+-v /tmp/.X11-unix:/tmp/.X11-unix \
+-v "$XAUTHORITY":/tmp/xauthority \
+-e XAUTHORITY=/tmp/xauthority \
+```
+
+Without the `/dev/dri` options, the video output falls behind and the application starts new sessions.
+
+The image has no Wi-Fi support.
+
+Not verified: the USB, sound and microphone options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
+
 ## Install on the host
 
-1. Install the system packages: Git, the host compiler, the ARM64 cross compiler (it builds ARM64 programs on the x86_64 host), GStreamer (the media framework that decodes video and plays sound), SDL2 (the library of the video window) and [rustup](https://rustup.rs), the Rust toolchain manager.
+1. Install the system packages:
+   - Git;
+   - the host compiler;
+   - the ARM64 cross compiler, which builds ARM64 programs on the x86_64 host;
+   - GStreamer, the media framework that decodes video and plays sound;
+   - SDL2, the library of the video window;
+   - [rustup](https://rustup.rs), the Rust toolchain manager.
 
    ```bash
    sudo apt update
@@ -146,22 +220,23 @@ BlueZ is the Linux Bluetooth service. D-Bus is the message system that programs 
 |---|---|---|---|
 | Session over TCP (Transmission Control Protocol) | None | Nothing more | Linux and its C library |
 | USB | None | Nothing more; no `libusb` | The right to open the phone's USB device, see [USB setup](usb-setup.md) |
-| Window, video, sound, microphone, touch and keys | `gstreamer` | `pkg-config`, and the development files of GStreamer **1.22** or later and of SDL2 | GStreamer **1.22** or later with the plugins in [Install on the host](#install-on-the-host), SDL2, a graphical session, a sound device for sound and a microphone for voice requests |
+| Window, video, sound, microphone, touch and keys | `gstreamer` | `pkg-config`, and the development files of GStreamer **1.22** or later and of SDL2 | See the list below the table |
 | Wi-Fi | `wireless` | Nothing more | BlueZ on the system D-Bus, a Bluetooth adapter and a Wi-Fi network for the phone |
 | Hands-free calls | None | Nothing | BlueZ, a Bluetooth adapter, a hands-free service, a paired phone, speakers and a microphone |
 
-The `gstreamer` feature of `aa-service` is on by default; `cargo build --no-default-features` leaves it out. The phone is then offered nothing to show or play.
+The window, video, sound, microphone, touch and keys need these to run:
+
+- GStreamer **1.22** or later with the plugins in [Install on the host](#install-on-the-host);
+- SDL2;
+- a graphical session;
+- a sound device for sound;
+- a microphone for voice requests.
+
+The `gstreamer` feature of `aa-service` is on by default. `cargo build --no-default-features` leaves it out. The phone is then offered nothing to show or play.
 
 - **Window.** SDL2 opens it on X11 or Wayland.
 - **Wi-Fi network.** The SDK creates none. [Wireless setup](wireless-setup.md) uses NetworkManager, which is one way to make it.
-- **Calls.** PipeWire provided the hands-free service in the tested setup.
-
-These setups were tried:
-
-| Computer | Tried |
-|---|---|
-| x86_64 PC, Linux Mint 22.3 | USB, window, Wi-Fi and calls |
-| Raspberry Pi 4B, Debian (ARM64) | USB, window, hardware video decoding and sound |
+- **Calls.** PipeWire is one program that provides the hands-free service.
 
 ## Software to run over Wi-Fi
 
@@ -184,11 +259,6 @@ sudo apt install network-manager dnsmasq-base wpasupplicant bluez \
 | `iproute2` | Shows which ports are in use (`ss`) |
 
 Then follow [Wireless setup](wireless-setup.md).
-
-## Need to Confirm
-
-1. Whether these packages are enough on a computer that has none of them. They were present on the tested Linux Mint computer, and a clean installation was not tried. Install them on a fresh system and follow [Wireless setup](wireless-setup.md).
-2. Whether the SDK runs on other boards, distributions and processors. It was built for x86_64 and ARM64 with the GNU C library. Another C library, such as musl, a display without X11, and Wi-Fi or calls on an embedded board were not tried. Build and run on the target before you rely on it.
 
 ## Related documents
 

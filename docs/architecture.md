@@ -19,7 +19,6 @@ The design of the Android Auto receiver SDK, for developers and integrators. Eac
 - [DS-12 Wireless start-up](#ds-12-wireless-start-up)
 - [DS-13 Hands-free calls](#ds-13-hands-free-calls)
 - [DS-14 A UI in another process](#ds-14-a-ui-in-another-process)
-- [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
 ## Prerequisites
@@ -32,7 +31,9 @@ No official receiver specification or Google-issued credentials are available.
 
 ## Overview
 
-The SDK is a library for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's screen. An integrator must be able to supply platform adapters and get a projection session without changing the core. For success, a phone must be able to project to the service application on a Linux PC and on an embedded board that runs Linux, with no core source change between them. Ubuntu x86_64 and the Raspberry Pi 4B are the reference targets.
+The SDK is a library for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's screen. An integrator must be able to supply platform adapters and get a projection session without changing the core.
+
+For success, a phone must be able to project to the service application on a Linux PC and on an embedded board that runs Linux. The core source must not change between them. Ubuntu x86_64 and the Raspberry Pi 4B are the reference machines, not the only targets.
 
 The phone sends video and audio. The head unit sends touch, sensor values and microphone sound.
 
@@ -59,13 +60,13 @@ Work is split into milestones. [Verification](verification.md#milestone-status) 
 | Milestone | Name | Content | Exit criteria |
 |---|---|---|---|
 | M0 | Credential check | No SDK code: run an existing open head unit with the phone | The phone projects, or the scope is reconsidered |
-| M1 | Foundation | Workspace, quality gates, transports, Android Open Accessory (AOA) setup, traceability | A phone enters accessory mode; I-01 to I-04, P-01, P-02, P-06 to P-09 and P-12 pass |
-| M2 | Session | Framing, Transport Layer Security (TLS), discovery, lifecycle, fake phone, runner | Authenticated session with a real phone; recovers after unplug |
+| M1 | Foundation | Workspace, quality gates, transports, Android Open Accessory (AOA) setup, traceability | A phone enters accessory mode. I-01 to I-04, P-01, P-02, P-06 to P-09 and P-12 pass |
+| M2 | Session | Framing, Transport Layer Security (TLS), discovery, lifecycle, fake phone, runner | Authenticated session with a real phone that recovers after unplug |
 | M3 | First demo | Video, touch, GStreamer adapter, service application | Projection usable by touch on x86_64 |
-| M4 | Audio | Playback, microphone, focus | Navigation prompt lowers media volume; voice command works |
-| M5 | Raspberry Pi 4B | Hardware video decode, replaceable pipelines | M3 and M4 scenarios pass on the board, except the voice command, which needs a microphone; T-07 |
-| M6 | Extended | Wireless, keys, sensors, Bluetooth, Yocto layer | F-13 to F-16; I-07 |
-| M7 | Hardening | Performance, soak, security review | T-01 to T-06 measured and reported; I-08 |
+| M4 | Audio | Playback, microphone, focus | Navigation prompt lowers media volume, and voice command works |
+| M5 | Raspberry Pi 4B | Hardware video decode, replaceable pipelines | M3 and M4 scenarios pass on the board, except the voice command, which needs a microphone. T-07 |
+| M6 | Extended | Wireless, keys, sensors, Bluetooth, Yocto layer | F-13 to F-16 and I-07 |
+| M7 | Hardening | Performance, soak, security review | T-01 to T-06 measured and reported. I-08 |
 | M8 | UI service | Adapter that shows the head unit in another application | F-19 on x86_64 and Raspberry Pi 4B |
 
 Credentials are the main risk, so M0 tests them first. If a phone later rejects them, only the transport and AOA parts stay usable with a real phone.
@@ -135,8 +136,11 @@ Rules:
 
 - The core must depend on no OS, transport, multimedia or GUI crate.
 - OS and board code must live only in adapter crates and applications. PC and board builds differ only there and in configuration.
-- Adapters implement the interfaces: transport, video, audio, input, storage and logging. An interface is added in the milestone that first needs it. A Bluetooth link is a transport like any other.
-- The reference targets are Ubuntu x86_64, and 64-bit Raspberry Pi OS with desktop (Wayland) on a Raspberry Pi 4B with an HDMI display and USB touch. Another computer or board that runs Linux **must** need no change outside adapters, applications and configuration.
+- Adapters implement the interfaces: transport, video, audio, input, storage and logging.
+  - An interface is added in the milestone that first needs it.
+  - A Bluetooth link is a transport like any other.
+- The reference machines are Ubuntu x86_64 and, for aarch64, a Raspberry Pi 4B. The board runs 64-bit Raspberry Pi OS with desktop (Wayland) and has an HDMI display and USB touch.
+- Another computer or board that runs Linux **must** need no change outside adapters, applications and configuration.
 
 ## DS-02 No-I/O core
 
@@ -152,10 +156,12 @@ The core must be a single-threaded state machine that performs no input or outpu
 | Approach | Trade-off |
 |---|---|
 | No-I/O core (chosen) | Deterministic, easy to fuzz and port. Needs a runner as glue. |
-| Core owns an event loop | Easier to integrate. Harder to test; threads leak into the core. |
-| One thread per channel | Parallel processing. Most complex; ordering bugs are likely. |
+| Core owns an event loop | Easier to integrate. Harder to test, and threads leak into the core. |
+| One thread per channel | Parallel processing. Most complex, with likely ordering bugs. |
 
-Protocol sources are the public AOA documentation, then GPL-3.0 projects. Each protocol fact must record its source in the code that uses it. Those projects are a reference, not a base to fork: they run their own asynchronous I/O. Code and message definitions may be adapted from the project that the [README](../README.md) credits, with the copyright notices and attribution that its license requires.
+Protocol sources are the public AOA documentation, then GPL-3.0 projects.
+
+Each protocol fact must record its source in the code that uses it. Those projects are a reference, not a base to fork: they run their own asynchronous I/O. Code and message definitions may be adapted from the project that the [README](../README.md) credits, with the copyright notices and attribution that its license requires.
 
 ## DS-03 Transport
 
@@ -182,7 +188,11 @@ Covers: F-01
 
 The USB adapter must discover USB devices, switch the phone to accessory mode, and then hand a connected transport to the runner.
 
-- A phone that is already in accessory mode must be reset before it is used after a failed session or one that the application ended, and at the start of the application, because it can stay silent and accessory protocol requests have no effect on it. The wait for the phone to return must be limited.
+- A phone that is already in accessory mode must be reset before it is used in these cases:
+  - after a failed session or one that the application ended;
+  - at the start of the application.
+- The reason for the reset is that the phone can stay silent, and accessory protocol requests have no effect on it.
+- The wait for the phone to return must be limited.
 
 ## DS-07 Credentials
 
@@ -231,7 +241,9 @@ flowchart LR
     Version[Version] --> Auth[TLS authentication] --> Discovery[Service discovery] --> Running[Channels and media] --> End[Goodbye]
 ```
 
-- A message out of place, or any other error, must end the session. Some unexpected messages, such as unknown control messages or media outside a stream, are only reported. The runner then starts a new session, unless the failure would repeat or the caller stops it.
+- A message out of place, or any other error, must end the session.
+  - Some unexpected messages, such as unknown control messages or media outside a stream, are only reported.
+  - The runner then starts a new session, unless the failure would repeat or the caller stops it.
 - Every wait for the phone must have a time limit.
 - Buffers and queues must be bounded. Passing a limit ends the session.
 - The discovery request must not be read: it names the phone, which is personal data.
@@ -269,19 +281,27 @@ flowchart LR
 
 Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 
-`aa-platform` must define a video output, which takes the encoded stream, a touch source, which gives touches in pixels of what the phone draws (the video without its margins), and a key source, which gives keys and knob turns. `aa-adapter-sdl` implements them: it shows the window and reads touches and keys, and takes decoded pictures from a decoder. `aa-adapter-gstreamer` is that decoder, and plays and records. The project has no user interface code beyond the window.
+`aa-platform` must define three interfaces:
+
+- a video output, which takes the encoded stream;
+- a touch source, which gives touches in pixels of what the phone draws (the video without its margins);
+- a key source, which gives keys and knob turns.
+
+`aa-adapter-sdl` implements them. It shows the window, reads touches and keys, and takes decoded pictures from a decoder. `aa-adapter-gstreamer` is that decoder, and it also plays and records. The project has no user interface code beyond the window.
 
 | Approach | Trade-off |
 |---|---|
-| Own window through SDL2, media adapters only decode (chosen) | Every media adapter shares one window, touch and keys. Pictures are copied from the decoder to the window. Two native dependencies. |
+| Own window through SDL2, media adapters only decode (chosen) | One window, touch and keys for all media adapters. Needs picture copies and two native dependencies. |
 | The video sink of `GStreamer` as the window | Window, decoder and input in one place, but only for `GStreamer`, and what input a sink reports differs. |
 | `gst-launch-1.0` as a subprocess | No dependency, but input events do not come back. |
+
+With the SDL2 window, pictures are copied from the decoder to the window.
 
 - An error of the video must never be ignored: it must end the session or the program.
 - The video decoder, the audio sink and the microphone source must be replaceable.
 - A replaceable part may run any element of the multimedia framework, so its description must come from whoever runs the program, never from the phone.
 
-[SDL adapter](design.md#sdl-adapter) and [GStreamer adapter](design.md#gstreamer-adapter) have the pipelines and limits, and [Service application](design.md#service-application) the error handling.
+[SDL adapter](design.md#sdl-adapter) and [GStreamer adapter](design.md#gstreamer-adapter) have the pipelines and limits. [Service application](design.md#service-application) has the error handling.
 
 ## DS-12 Wireless start-up
 
@@ -310,8 +330,8 @@ Call audio does not travel over the session. It goes between the phone and the h
 | Approach | Trade-off |
 |---|---|
 | The platform's Bluetooth hands-free carries the call (chosen) | No call code in the SDK. A platform without that service has no calls. |
-| A separate telephony service that the SDK controls | More control over calls; one more service, and the audio still needs routing. |
-| Hands-free inside the SDK | Needs no platform service; by far the most work, and the platform's own must be off. |
+| A separate telephony service that the SDK controls | More control over calls. One more service, and the audio still needs routing. |
+| Hands-free inside the SDK | Needs no platform service. By far the most work, and the platform's own must be off. |
 
 - The integrator must provide a Bluetooth hands-free service and pair the phone.
 - The SDK must not handle call audio.
@@ -328,7 +348,7 @@ An application written in another language must show Android Auto inside its own
 |---|---|
 | A new program for this | Clean, but it must copy the session, USB, wireless and sound code of the service application |
 | A server inside the service application | No copy, but no other program can use the network code and the messages |
-| An adapter crate that implements the video output, touch source and key source traits | The core does not change; the service application must be able to choose it instead of the window. **Chosen** |
+| An adapter crate that implements the video output, touch source and key source traits | The core does not change, and the service application must be able to choose it instead of the window. **Chosen** |
 
 The connection must accept only clients on the same machine that present a secret. The adapter must not decode video: the client does. Sound and microphone must stay with the head unit.
 
@@ -339,28 +359,7 @@ flowchart LR
     Adapter ---|loopback| Client[Other application]
 ```
 
-The head unit process must hold the phone session; the other application must get the video and news through the adapter.
-
-## Need to Confirm
-
-1. Whether later Android Auto releases keep accepting the credentials of the developer. One phone accepted them ([TC-904](verification.md#tc-904)). A refusal would make sessions impossible. Check after phone updates.
-2. The [session protocol](design.md#session-protocol) comes from other projects. One phone on protocol `6.2` has completed it, pings and goodbye included ([TC-915](verification.md#tc-915)). No other release is recorded. A wrong step would stop or end sessions. Check with other phones.
-3. Whether the developer head unit server on the phone accepts a TCP connection from the SDK. This affects testing without USB. Check with a real phone.
-4. Whether other phones hold back a write that fills its last packet, and accept the zero-length packet that the USB adapter then sends. One phone did both ([TC-914](verification.md#tc-914)). A phone that rejects it would lose the link. Check with other phones.
-5. Whether Linux has already selected USB configuration 1 when the phone returns in accessory mode. The USB adapter relies on this. It could claim the interface on a Debian-based x86_64 distribution ([TC-900](verification.md#tc-900)) and on a Raspberry Pi 4B with Debian ([TC-907](verification.md#tc-907)). Check with other phones and hosts.
-6. The [frame layout](design.md#frame-protocol) comes from other projects. One phone states the plaintext length as the total length ([TC-916](verification.md#tc-916)). Other phones are untried. A wrong layout would stop sessions. Check with other phones.
-7. The limits of the [ping times](design.md#session-protocol) are choices of this project. One phone answered every ping at the default times ([TC-915](verification.md#tc-915)). Whether a phone asks for other times is not recorded. A wrong limit would end healthy sessions. Check with other phones.
-8. Which fields of the discovery response a current release needs. One phone opened no channel without the audio outputs and microphone ([TC-917](verification.md#tc-917)), and did not need the video margins ([TC-918](verification.md#tc-918)). A missing field could stop the session. Check with other releases.
-9. Whether phones accept the focus answers and the microphone response of the [service protocol](design.md#service-protocol). One phone accepted the microphone response ([TC-910](verification.md#tc-910)), played on under the focus answers ([TC-908](verification.md#tc-908), [TC-909](verification.md#tc-909)), sent no video without the unprompted video focus ([TC-919](verification.md#tc-919)), and stopped and restarted its video when the head unit took and gave back the screen ([TC-929](verification.md#tc-929)). A wrong layout could stop the media. Check with other phones.
-10. The [service messages](design.md#service-protocol) come from other projects. One phone sent video without acknowledgements, took touch ([TC-906](verification.md#tc-906)) and asked for the sensors ([TC-921](verification.md#tc-921)). It also subscribed to speed, gear and parking brake ([TC-930](verification.md#tc-930)). Whether it acts on the values is not recorded, and no phone has read location, odometer or fuel. A wrong message could stop media or input. Check with other phones.
-11. Whether other phones send exactly one picture in each video message, as the [GStreamer adapter](design.md#gstreamer-adapter) assumes. One phone did ([TC-922](verification.md#tc-922)). If not, the picture would be damaged. Check with other phones.
-12. Whether a phone closes a channel as the [session protocol](design.md#session-protocol) assumes: with message `9` and the control flag, on the channel that closes. No run with a phone has shown a close. If a phone does it another way, opening that channel again would end the session. Check with a phone.
-13. Why the sound sometimes breaks over Wi-Fi on 2.4 GHz ([TC-939](verification.md#tc-939)); it did not on 5 GHz ([TC-940](verification.md#tc-940)). Whether the adapter or the band is the cause is not known. F-13 is not met while the sound breaks. Test as in [Wireless setup](wireless-setup.md#need-to-confirm). Also the connection status message, a negative status, the wait for a missing version response and the pings, which come from the source named in the code and were not seen with a phone, and whether connecting the hands-free gateway of a paired phone makes it start the exchange: if one is wrong, the wireless start-up could fail. Keep the application's output of a wireless run.
-14. Whether a phone may answer an audio focus loss with a release. The SDK assumes so, and a release therefore does not end what the caller took; no source or run shows it. If a phone never does this, nothing changes. Check the messages of a phone after `pause` and `stop`.
-15. Whether a phone understands that a sensor has no value (message `0x8004` with an error that may pass). Another source gives it; no run has checked it. A phone that ignores it would keep using an old value, such as a lost position. Check with a phone and a head unit that has a vehicle sensor.
-16. Whether the numbers for the states of the player and of the route, for the distance units and for the manoeuvres mean what another source says. A phone sent the media status and navigation messages with those fields, but not every value was seen. A wrong meaning would make an application draw the wrong arrow or unit. Check against what the phone shows during a route.
-17. Whether the states of a call other than incoming and none mean what another source says. A phone reported an incoming call and then none ([TC-950](verification.md#tc-950)). A wrong meaning would make an application show a wrong state. Check the messages during an answered, a held and a muted call.
-18. Whether a phone sends `1080x1920`, and whether other phones honour the margins and the portrait sizes. One phone did with `720x1280` ([TC-951](verification.md#tc-951)). A screen of another shape could show a wrong picture. Check with another phone and `--resolution 1080x1920`.
+The head unit process must hold the phone session. The other application must get the video and news through the adapter.
 
 ## Related documents
 

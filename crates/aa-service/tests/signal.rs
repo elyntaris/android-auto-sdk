@@ -66,7 +66,7 @@ fn a_signal_stops_the_program() {
             .arg(&cert)
             .arg("--key")
             .arg(&key)
-            .args(["--tcp", &address])
+            .args(["--tcp-connect", &address])
             .args(NO_WINDOW)
             // Keeps the window off the display.
             .env("SDL_VIDEODRIVER", "dummy")

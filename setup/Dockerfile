@@ -1,15 +1,17 @@
-# Purpose:      Development image that builds and tests the SDK.
-# Responsibilities: Debian 13 packages, the toolchain of
-#               rust-toolchain.toml and cargo-deny.
-# Does not own: the source code, which is mounted at /work, or the tools of the
-#               release checks.
+# Purpose:      Images that build and test the SDK, and run the service.
+# Responsibilities: two images. The default one is for development: Debian 13
+#               packages, the toolchain of rust-toolchain.toml and cargo-deny.
+#               The "service" target holds aa-service and what it runs with.
+# Does not own: the source code of the development image, which is mounted at
+#               /work, the tools of the release checks, or the certificate and
+#               key that the service needs.
 # Dependencies: the debian:13 image, crates.io and the rustup download site.
 # Consumer:     docker build, with the repository root as the context.
-# Constraints:  holds no credential; run it with the user ID that owns the
-#               mounted checkout, or Git refuses to read it.
+# Constraints:  holds no credential. Run the development image with the user ID
+#               that owns the mounted checkout, or Git refuses to read it.
 # Schema:       https://docs.docker.com/reference/dockerfile/
 
-FROM debian:13
+FROM debian:13 AS dev
 
 # libc6-dev-arm64-cross is what the ARM64 compiler needs to build C code. The
 # GStreamer and SDL2 packages build the adapters and run their tests.
@@ -50,3 +52,24 @@ ENV CARGO_TARGET_DIR=/work/target/docker
 
 WORKDIR /work
 CMD ["sh", "scripts/ci.sh"]
+
+# The service is built from a copy of the source, not from a mounted checkout.
+FROM dev AS build
+COPY . /src
+WORKDIR /src
+RUN CARGO_TARGET_DIR=/tmp/target cargo build --release --locked -p aa-service
+
+# The plugins decode the video and reach a PulseAudio or ALSA sound device.
+FROM debian:13 AS service
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+      gstreamer1.0-libav gstreamer1.0-pulseaudio gstreamer1.0-alsa libsdl2-2.0-0 \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=build /tmp/target/release/aa-service /usr/local/bin/
+# Any user ID may run it, and GStreamer writes its plugin list under HOME.
+ENV HOME=/tmp
+ENTRYPOINT ["aa-service"]
+
+# Last, so that a build without --target gives the development image.
+FROM dev

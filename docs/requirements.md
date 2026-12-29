@@ -1,6 +1,8 @@
 # Requirements
 
-This document lists what the Android Auto receiver SDK must do. A receiver (head unit) is the device that shows the phone's projected screen. The document is for integrators, developers and reviewers. Each requirement has a permanent ID that is never reused; the IDs I-06, Q-03 and Q-05 are not used. Requirements of the development process are in [Process](process.md#process-requirements). These are requirements, not a description of existing behavior.
+This document lists what the Android Auto receiver SDK must do. A receiver (head unit) is the device that shows the phone's projected screen. The document is for integrators, developers and reviewers. These are requirements, not a description of existing behavior.
+
+Each requirement has a permanent ID that is never reused. The IDs I-06, Q-03 and Q-05 are not used. Requirements of the development process are in [Process](process.md#process-requirements).
 
 ## Table of Contents
 
@@ -10,7 +12,6 @@ This document lists what the Android Auto receiver SDK must do. A receiver (head
 - [Interface and build requirements](#interface-and-build-requirements)
 - [Quality requirements](#quality-requirements)
 - [Performance and robustness targets](#performance-and-robustness-targets)
-- [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
 ## Prerequisites
@@ -58,7 +59,7 @@ A semantic version tells users whether a new release breaks their code.
 | <a id="i-03"></a>I-03 | The SDK must build natively for x86_64 and cross-compile for ARM64. | M1 |
 | <a id="i-04"></a>I-04 | The protocol core must not depend on OS, board, multimedia or graphical user interface (GUI) crates. | M1 |
 | <a id="i-05"></a>I-05 | The SDK must ship a fake phone peer (a program that acts as the phone) and session replay. | M2 |
-| <a id="i-07"></a>I-07 | The SDK must provide one Yocto layer, compatible with Yocto **6.0** (wrynose) and 5.0 (scarthgap), that builds the service application for x86_64 and Raspberry Pi 4B images. | M6 |
+| <a id="i-07"></a>I-07 | The SDK must provide one Yocto layer, compatible with Yocto **6.0** (wrynose) and 5.0 (scarthgap). The layer must build the service application for x86_64 and aarch64 images, with the Raspberry Pi 4B as the aarch64 reference machine. | M6 |
 | <a id="i-08"></a>I-08 | The SDK and its service application must run on PCs and embedded boards that run Linux, and the dependencies of each feature must be documented. The check is a run on an x86_64 PC and on a Raspberry Pi 4B, which is the reference board and not a limit. | M7 |
 
 ## Quality requirements
@@ -84,10 +85,6 @@ These targets are goals. They are measured and reported in milestone M7 (T-07 in
 | <a id="t-05"></a>T-05 | The SDK should run continuously for **24 h**. | M7 |
 | <a id="t-06"></a>T-06 | The SDK should pass **1,000 connect and disconnect cycles**. | M7 |
 | <a id="t-07"></a>T-07 | Supporting each target should need no source change in the protocol core. | M5 |
-
-## Need to Confirm
-
-1. T-01: whether the Raspberry Pi 4B can reach **1080p** at **60 frames per second**. This limits the expected video quality. Measure on the board.
 
 ## Related documents
 

@@ -1,8 +1,8 @@
 # Android Auto Receiver SDK
 
-A portable software development kit (SDK), written in Rust, for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's projected screen. It is for developers who want to add a projection session to their platform through adapters. It targets PCs and embedded boards that run Linux; the Raspberry Pi 4B is the reference board. [What a computer or board needs](docs/setup.md#what-a-computer-or-board-needs) lists the dependencies.
+A portable software development kit (SDK), written in Rust, for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's projected screen. It is for developers who want to add a projection session to their platform through adapters.
 
-**Status:** early development. The SDK has shown the Android Auto screen of one real phone over USB. The service application plays the phone's audio and records the microphone when the phone asks. With one real phone, music was lowered under navigation prompts and voice requests were answered. Dragging and touching buttons in the window also worked. A phone has asked for night mode and driving status; whether it acts on the values is not confirmed. It reconnects after failures, tested against a fake phone and, with a certificate it trusts, against one real phone over USB, including after a physical USB unplug and replug. One real phone has also projected over Wi-Fi, with picture and touch; its sound sometimes broke up on 2.4 GHz. Another phone played music without breaks on 5 GHz, and with a few on 2.4 GHz. With one real phone, calls worked through the computer's Bluetooth hands-free. To try it, see [Running the service application](docs/running.md).
+The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is the reference board. [What a computer or board needs](docs/setup.md#what-a-computer-or-board-needs) lists the dependencies.
 
 > [!IMPORTANT]
 > - This project is **unofficial and uncertified**. It is not affiliated with or endorsed by Google.
@@ -13,6 +13,7 @@ A portable software development kit (SDK), written in Rust, for the head-unit si
 
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
+- [Service application](#service-application)
 - [Build and test](#build-and-test)
 - [License](#license)
 - [Related documents](#related-documents)
@@ -23,13 +24,31 @@ A host that is set up with the [setup guide](docs/setup.md): either a Docker ima
 
 ## Assumptions
 
-The commands in this document run on Linux x86_64. See the [setup guide](docs/setup.md#assumptions) for the tested versions.
+The commands in this document run on Linux x86_64. See the [setup guide](docs/setup.md#assumptions) for the supported versions.
+
+## Service application
+
+`aa-service` is the application that comes with the SDK. It turns a Linux computer or board into a head unit, and shows how to use the SDK.
+
+It has these features:
+
+- It connects to the phone over USB, Wi-Fi or TCP.
+- It shows the phone's screen in a window, or gives it to another application through the [UI service](docs/ui-service.md).
+- It takes touch and the keyboard as the input of a head unit.
+- It plays the phone's audio and records the microphone when the phone asks.
+- It lets you lower, pause, stop and return the phone's audio.
+- It connects again after a failure.
+- It can switch a phone to USB accessory mode as a separate check, with the `probe` command.
+
+[Running the service application](docs/running.md) explains how to build and use it.
 
 ## Build and test
 
 Run these commands in the repository root, on the host or in the [development container](docs/setup.md#use-the-docker-image). None of them needs a phone.
 
-1. Build the workspace. It needs the GStreamer and SDL2 development packages of the [setup guide](docs/setup.md#install-on-the-host); add `--no-default-features`, here and in step 2, to leave them out:
+1. Build the workspace:
+
+   It needs the GStreamer and SDL2 development packages of the [setup guide](docs/setup.md#install-on-the-host). To leave them out, add `--no-default-features` here and in step 2.
 
    ```bash
    cargo build --workspace

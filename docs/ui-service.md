@@ -1,6 +1,12 @@
 # Showing Android Auto in another application
 
-This guide explains how to run the head unit as a service and how another application on the same computer shows it: a web page, a web view inside a Qt, GTK or Flutter application, or a client of its own. It is for developers who build that application.
+This guide explains how to run the head unit as a service and how another application on the same computer shows it. That application can be:
+
+- a web page;
+- a web view inside a Qt, GTK or Flutter application;
+- a client of its own.
+
+This guide is for developers who build that application.
 
 ## Table of Contents
 
@@ -13,19 +19,19 @@ This guide explains how to run the head unit as a service and how another applic
 - [Use the web component](#use-the-web-component)
 - [Use a web view](#use-a-web-view)
 - [Write a client of your own](#write-a-client-of-your-own)
-- [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
 ## Prerequisites
 
 - The setup of [Running the service application](running.md#prerequisites), with the certificate and key.
-- GStreamer, because the service plays the sound and records the microphone, and SDL2, which the default build links, see [Setup guide](setup.md).
+- GStreamer, because the service plays the sound and records the microphone.
+- SDL2, which the default build links. For GStreamer and SDL2, see the [Setup guide](setup.md).
 - A phone, over USB or [Wi-Fi](wireless-setup.md).
 - On the showing side, a browser or web view that decodes H.264 with WebCodecs, or your own H.264 decoder.
 
 ## Assumptions
 
-The page was shown in Chromium 156 on a Raspberry Pi 4B with Debian 13 and a real phone over USB ([TC-953](verification.md#tc-953)).
+The examples need Linux with systemd. The command for the demo page uses the Chromium browser.
 
 ## How it works
 
@@ -52,12 +58,12 @@ cargo run -p aa-service \
     -- run \
         --cert <certificate file> \
         --key <key file> \
-        --device vvvv:pppp \
+        --usb-device vvvv:pppp \
         --ws-port 8765 \
         --ws-token-file "$XDG_RUNTIME_DIR/android-auto.token"
 ```
 
-`vvvv:pppp` is the USB ID of the phone, see [Running the service application](running.md). Add `wireless` to `--features` for a [wireless run](wireless-setup.md).
+`vvvv:pppp` is the USB ID of the phone. See [Running the service application](running.md). For a [wireless run](wireless-setup.md), also add `--features wireless` before `--`.
 
 | Option | Meaning |
 |---|---|
@@ -66,13 +72,13 @@ cargo run -p aa-service \
 
 The port stays as you chose it. The token is new at every start, so your application must read the file again after the service restarts.
 
-`--resolution` and `--screen` set the shape of the video, as for the window.
+`--video-size` and `--screen` set the shape of the video, as for the window.
 
 The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token is in` followed by the file. It prints `ServicesAdvertised` once a phone session is up.
 
 ## Run it as a systemd service
 
-[`android-auto.service`](android-auto.service) is a template of a systemd user unit. Its header says what to replace.
+[`android-auto.service`](../setup/android-auto.service) is a template of a systemd user unit. Its header says what to replace.
 
 1. Build the program:
 
@@ -86,7 +92,7 @@ The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token
    install -D target/release/aa-service ~/.local/bin/aa-service
    install -D -m 600 <certificate file> ~/.config/android-auto/cert.pem
    install -D -m 600 <key file> ~/.config/android-auto/key.pem
-   install -D docs/android-auto.service ~/.config/systemd/user/android-auto.service
+   install -D setup/android-auto.service ~/.config/systemd/user/android-auto.service
    ```
 
 3. In `~/.config/systemd/user/android-auto.service`, replace `vvvv:pppp` with the USB ID of the phone.
@@ -100,7 +106,9 @@ The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token
 
 5. Check it. `systemctl --user status android-auto` must show `active (running)`.
 
-The token is then in `$XDG_RUNTIME_DIR/android-auto.token`. Read the log with `journalctl --user -u android-auto`; it names what the phone plays and who calls. `systemctl --user stop android-auto` ends the session with a goodbye to the phone.
+The token is then in `$XDG_RUNTIME_DIR/android-auto.token`. Read the log with `journalctl --user -u android-auto`. It names what the phone plays and who calls.
+
+`systemctl --user stop android-auto` ends the session with a goodbye to the phone.
 
 ## Try the demo page
 
@@ -114,7 +122,9 @@ The page shows the video, two buttons to show and hide it, the state and the new
 
 ## Use the web component
 
-[`android-auto.js`](../crates/aa-adapter-websocket/web/android-auto.js) is one JavaScript module without dependencies. Copy it into your application, so that your page also loads while the service is down and can then show `no-service`. The service serves it at `/android-auto.js` too. Give the element a size; the picture keeps its shape inside it.
+[`android-auto.js`](../crates/aa-adapter-websocket/web/android-auto.js) is one JavaScript module without dependencies. Copy it into your application, so that your page also loads while the service is down and can then show `no-service`. The service serves it at `/android-auto.js` too.
+
+Give the element a size. The picture keeps its shape inside it.
 
 ```html
 <div id="screen" style="width: 100%; height: 480px"></div>
@@ -134,8 +144,8 @@ The page shows the video, two buttons to show and hide it, the state and the new
 | Call | Effect |
 |---|---|
 | `on(name, handler)` | `state`, `playback`, `track`, `navigation`, `turn`, `guidance` or `calls` |
-| `show(false)`, `show(true)` | Hides the video, the news still come; shows it again |
-| `focus(how)` | `lower`, `pause` or `stop` takes the audio focus for your own sound; `back` returns it. A focus not returned is taken again after a reconnect or a new session |
+| `show(false)`, `show(true)` | Hides the video (the news still come) or shows it again |
+| `focus(how)` | `lower`, `pause` or `stop` takes the audio focus for your own sound, and `back` returns it. A focus not returned is taken again after a reconnect or a new session |
 | `close()` | Ends the connection and removes the picture |
 
 `token` may also be a string. The component then cannot reconnect after a restart of the service.
@@ -165,9 +175,9 @@ An application in another language can show the demo page, or a page of its own 
 |---|---|---|
 | Qt | Qt WebEngine | `QWebEngineView::load` |
 | GTK | WebKitGTK | `webkit_web_view_load_uri` |
-| Flutter | A third-party web view plugin on Linux; an ordinary element on the web | See the plugin |
+| Flutter | A third-party web view plugin on Linux, or an ordinary element on the web | See the plugin |
 
-The view must support WebCodecs with H.264, and the page must come from `127.0.0.1`, `localhost` or HTTPS, or the browser offers no WebCodecs. None of these web views was tried. Without support the component reports `unsupported`.
+The view must support WebCodecs with H.264, and the page must come from `127.0.0.1`, `localhost` or HTTPS, or the browser offers no WebCodecs. Not verified: that any of these web views plays the video. See [issue #110](https://github.com/honghai25985/android-auto-sdk/issues/110). Without support the component reports `unsupported`.
 
 ## Write a client of your own
 
@@ -193,7 +203,7 @@ The first message must be the token, within **5 seconds**:
 
 The service closes the connection on a wrong token, a message it does not know, or one over **64 KiB**. A client that does not read is disconnected. A replaced client gets the close code **4000** and should not connect again by itself.
 
-**Pictures** are binary messages. The first byte is `1` for a key picture and `0` otherwise; the rest is H.264 with start codes. A key picture carries the codec configuration in front, and the video starts with one.
+**Pictures** are binary messages. The first byte is `1` for a key picture and `0` otherwise. The rest is H.264 with start codes. A key picture carries the codec configuration in front, and the video starts with one.
 
 Pictures have the full size of the video. If `--screen` gives it another shape, the picture announced in `hello` is in the middle: crop the margins equally on both sides.
 
@@ -207,17 +217,17 @@ Pictures have the full size of the video. If `--screen` gives it another shape, 
 | `track` | `title`, `artist`, `album` |
 | `navigation` | `active` |
 | `turn` | `maneuver`, `instruction`, `roads` |
-| `guidance` | `toTurn`, `secondsToTurn`, `toDestination`, `arrival`, `secondsToArrival`; a distance has `meters`, `label`, `unit` |
+| `guidance` | `toTurn`, `secondsToTurn`, `toDestination`, `arrival`, `secondsToArrival`. A distance has `meters`, `label`, `unit` |
 | `calls` | `calls`: each with `state`, `seconds`, `number`, `name` |
 
 **Requests** to the service:
 
 | `type` | Fields |
 |---|---|
-| `touch` | `action` (`down`, `pointer-down`, `move`, `pointer-up`, `up`), `pointers`: each finger with `id`, `x`, `y` in picture pixels; `index`: which of them the action is about |
+| `touch` | `action` (`down`, `pointer-down`, `move`, `pointer-up`, `up`), `pointers`: each finger with `id`, `x`, `y` in picture pixels, and `index`: which of them the action is about |
 | `key` | `key` (`home`, `back`, `up`, `down`, `left`, `right`, `select`, `play-pause`, `next`, `previous`, `search`), `down` |
 | `rotary` | `steps`, negative to the left |
-| `show` | `video`: `false` hides it; `true` after that starts it anew with a key picture |
+| `show` | `video`: `false` hides it, and `true` after that starts it anew with a key picture |
 | `focus` | `how`: `lower`, `pause`, `stop` or `back` |
 
 Rules for requests:
@@ -229,15 +239,6 @@ Rules for requests:
 - A focus that you took is returned when you disconnect.
 
 The protocol code is [`protocol.rs`](../crates/aa-adapter-websocket/src/protocol.rs).
-
-## Need to Confirm
-
-1. Whether Qt WebEngine, WebKitGTK or a Flutter web view plays the video. Distributions may build them without H.264. Load the demo page in each.
-2. Whether a page of your own, of another origin, can use the component and connect. Only the demo page of the service was tried. Try the HTML above from your own server.
-3. Firefox did not decode the video of one phone on an x86_64 computer in an early trial, although it played other H.264. On a Raspberry Pi 4B, Firefox ESR 153 showed the video of a phone. Try your browser with your phone.
-4. The demo page on x86_64 with a real phone was not checked with this version ([TC-952](verification.md#tc-952)).
-5. Whether the steps of [Run it as a systemd service](#run-it-as-a-systemd-service) work as written. The unit ran on a Raspberry Pi with the paths of the source checkout, not from `~/.local/bin`, and was not enabled at login.
-6. What the page does when the browser takes the decoder from a tab in the background. Leave the tab hidden for a long time and return.
 
 ## Related documents
 

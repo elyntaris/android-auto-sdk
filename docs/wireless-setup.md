@@ -1,6 +1,8 @@
 # Wireless setup
 
-This guide explains how to prepare a Linux computer and a phone for Android Auto over Wi-Fi. The phone first learns over Bluetooth which Wi-Fi network to join, then connects to the service application over that network. Wi-Fi Protected Access 2 (WPA2) protects the network, which has a name (service set identifier, SSID) and an access point with a hardware address (basic service set identifier, BSSID). The guide is for developers and testers.
+This guide explains how to prepare a Linux computer and a phone for Android Auto over Wi-Fi. The phone first learns over Bluetooth which Wi-Fi network to join, then connects to the service application over that network. The guide is for developers and testers.
+
+Wi-Fi Protected Access 2 (WPA2) protects the network. The network has a name (service set identifier, SSID). Its access point has a hardware address (basic service set identifier, BSSID).
 
 > [!IMPORTANT]
 > Wi-Fi and Bluetooth **must** be configured before a run. The SDK creates no access point, opens no firewall port and pairs no phone. Do all steps of this guide first.
@@ -17,7 +19,6 @@ This guide explains how to prepare a Linux computer and a phone for Android Auto
 - [Undo the setup](#undo-the-setup)
 - [Errors](#errors)
 - [Troubleshooting](#troubleshooting)
-- [Need to Confirm](#need-to-confirm)
 - [Related documents](#related-documents)
 
 ## Prerequisites
@@ -25,14 +26,18 @@ This guide explains how to prepare a Linux computer and a phone for Android Auto
 - An Android phone with wireless Android Auto, Bluetooth and Wi-Fi.
 - A Wi-Fi adapter that can be an access point, on 5 GHz for the command in [Create the access point](#create-the-access-point), and a Bluetooth adapter.
 - A second network connection if the computer must stay online: the access point adapter cannot join another network at the same time.
-- The packages of [Software to run over Wi-Fi](setup.md#software-to-run-over-wi-fi): NetworkManager (`nmcli`), BlueZ (the Linux Bluetooth service, `bluetoothctl`) and PipeWire, which provided the Bluetooth hands-free service in the tested setup.
+- The packages of [Software to run over Wi-Fi](setup.md#software-to-run-over-wi-fi):
+  - NetworkManager (`nmcli`);
+  - BlueZ (the Linux Bluetooth service, `bluetoothctl`);
+  - PipeWire, for the Bluetooth hands-free service.
 - Administrator rights (`sudo`) for the firewall rule.
 - The tools and certificate of [Running the service application](running.md#prerequisites).
 
 ## Assumptions
 
-- The procedure was run on Linux Mint 22.3 (x86_64) with NetworkManager 1.46 and BlueZ 5.72, a USB adapter for both the access point and Bluetooth, the computer's own Wi-Fi for the internet, and a Samsung phone. See the [TC-935 record](verification.md#manual-test-cases). A second Samsung phone ran on 5 GHz ([TC-940](verification.md#tc-940)). Other setups were not tried.
-- The commands show the address `10.42.0.1`, which NetworkManager gave the access point in the tested setup. [Create the access point](#create-the-access-point) shows how to read yours.
+- The computer runs Linux with NetworkManager, BlueZ and PipeWire. The commands are written for NetworkManager 1.46 and BlueZ 5.72.
+- The commands use the address `10.42.0.1` for the access point. [Create the access point](#create-the-access-point) shows how to read yours.
+- Not verified: your distribution, adapters and phone. See [issue #125](https://github.com/honghai25985/android-auto-sdk/issues/125).
 
 ## Security
 
@@ -52,7 +57,9 @@ The application does not check the certificate of the phone, so anyone on the Wi
    (umask 077; tr -dc 'A-Za-z0-9' </dev/urandom | head -c 20 > ~/.config/aa-wifi-password)
    ```
 
-3. Create the access point on the 5 GHz band. Replace `<adapter>`. For a phone or adapter without 5 GHz, use `band bg channel 6`; the sound then broke up with both phones tried. While `nmcli` runs, other users of the computer can see the password in the process list.
+3. Create the access point on the 5 GHz band. Replace `<adapter>`.
+   - For a phone or adapter without 5 GHz, use `band bg channel 6`. The sound can then break up.
+   - While `nmcli` runs, other users of the computer can see the password in the process list.
 
    ```bash
    nmcli device wifi hotspot \
@@ -70,15 +77,18 @@ The application does not check the certificate of the phone, so anyone on the Wi
    cat /sys/class/net/<adapter>/address
    ```
 
-5. Read the address of the computer on this network. The application listens on it, as the first part of `--wireless`:
+5. Read the address of the computer on this network. The application listens on it, as the first part of `--wifi-listen`:
 
    ```bash
    nmcli -g IP4.ADDRESS device show <adapter>
    ```
 
-   It printed `10.42.0.1/24` in the tested setup. Leave out `/24`.
+   It prints an address such as `10.42.0.1/24`. Leave out `/24`.
 
-6. Check that the port is free. `5288` is the port in this guide; any free port works. Only a header line means that nothing listens on it:
+6. Check that the port is free:
+
+   - `5288` is the port in this guide, but any free port works.
+   - Only a header line means that nothing listens on it.
 
    ```bash
    ss -ltn 'sport = :5288'
@@ -161,22 +171,24 @@ cargo run -p aa-service \
     -- run \
         --cert <certificate file> \
         --key <key file> \
-        --wireless 10.42.0.1:5288 \
+        --wifi-listen 10.42.0.1:5288 \
         --wifi-ssid aa-head-unit \
         --wifi-password-file ~/.config/aa-wifi-password \
         --wifi-bssid <access point address> \
         --bt-phone <phone address>
 ```
 
-Keep Bluetooth and Wi-Fi of the phone on. In the tested setup, Android Auto started when the phone was paired while the application ran.
+Keep Bluetooth and Wi-Fi of the phone on. If Android Auto does not start, pair the phone again while the application runs.
 
 | Option | Meaning |
 |---|---|
-| `--wireless` | Address and port to listen on; the phone is told both |
+| `--wifi-listen` | Address and port to listen on; the phone is told both |
 | `--wifi-ssid` | Name of the network, at most 32 bytes |
 | `--wifi-password-file` | File with the password, 8 to 63 bytes |
 | `--wifi-bssid` | Hardware address of the access point |
-| `--bt-phone` | Optional. The application calls this paired phone while no Bluetooth link and no session exist, **15 s** after the last call returned or the last exchange ended |
+| `--bt-phone` | Optional. The paired phone to call, see below |
+
+The application calls the `--bt-phone` phone while no Bluetooth link and no session exist. The call comes **15 s** after the last call returned or the last exchange ended.
 
 The application prints these lines before a session starts:
 
@@ -188,7 +200,11 @@ The application prints these lines before a session starts:
 | `cannot call the phone` | The `--bt-phone` call failed |
 | `wireless start-up: ...` | The exchange failed; the reason follows |
 
-If you end Android Auto on the phone, the application calls and answers no phone until that phone's Bluetooth disconnects and connects again, or you restart the application. With `--device`, plugging the phone in over USB and unplugging it ends this too.
+If you end Android Auto on the phone, the application calls and answers no phone until one of these happens:
+
+- that phone's Bluetooth disconnects and connects again;
+- you restart the application;
+- with `--usb-device`, you plug the phone in over USB and unplug it.
 
 ## Undo the setup
 
@@ -219,19 +235,18 @@ The application ends with exit status `1` for these.
 
 ## Troubleshooting
 
-- **The phone says that the Wi-Fi network has no internet.** Seen in the tested setup: the phone used its mobile data, and Android Auto ran over this network.
-- **The phone says it is connecting, but nothing happens.** Check that the application is running. See also [Need to Confirm](#need-to-confirm), item 5.
-- **The application prints nothing about a phone.** Remove the pairing on both sides and pair again while the application runs.
-- **`network sent to the phone`, then only `cannot connect`.** The phone did not reach the port. Check the firewall rule, and that the phone can use the band of the access point.
-- **The sound breaks up.** Use 5 GHz if the phone has it. On 2.4 GHz it broke up with both phones tried, and with one of them the Wi-Fi delay was long while Bluetooth was connected on the same adapter; see [Need to Confirm](#need-to-confirm), item 1.
-
-## Need to Confirm
-
-1. Why the sound breaks on 2.4 GHz ([TC-939](verification.md#tc-939)): the one USB adapter that carried both Bluetooth and the access point, or the 2.4 GHz band itself. With one phone, in one trial, the delay was long with Bluetooth connected and short without; that this is what breaks the sound was not checked. Try a second Bluetooth adapter, and another access point adapter.
-2. Whether 5 GHz channels other than 36 work, and why one phone did not join on 5 GHz ([TC-934](verification.md#tc-934)). It joined on 2.4 GHz; another phone joined on 5 GHz ([TC-940](verification.md#tc-940)).
-3. Whether the setup works with another distribution, adapter or phone. Only one of each was tried.
-4. Whether the application ends with a Bluetooth message when every adapter is switched off at its start. Try with `power off` in `bluetoothctl`. An adapter switched off during a run is not noticed.
-5. Why a phone once said it was connecting and nothing followed. Keep the application's output if it happens again.
+- **The phone says that the Wi-Fi network has no internet.**
+  - Android Auto can still run over this network. The phone can use its mobile data for the internet.
+- **The phone says it is connecting, but nothing happens.**
+  - Check that the application is running. See [issue #125](https://github.com/honghai25985/android-auto-sdk/issues/125).
+- **The application prints nothing about a phone.**
+  - Remove the pairing on both sides and pair again while the application runs.
+- **`network sent to the phone`, then only `cannot connect`.**
+  - The phone did not reach the port. Check the firewall rule, and that the phone can use the band of the access point.
+- **The sound breaks up.**
+  - Use 5 GHz if the phone has it.
+  - The sound can break up on 2.4 GHz. Bluetooth on the same adapter can also make the Wi-Fi delay long.
+  - See [issue #89](https://github.com/honghai25985/android-auto-sdk/issues/89).
 
 ## Related documents
 
