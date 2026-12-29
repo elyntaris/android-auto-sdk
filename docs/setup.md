@@ -7,6 +7,7 @@ This guide prepares a computer to build and test the Android Auto Receiver SDK. 
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
 - [Use the Docker image](#use-the-docker-image)
+- [Run the service in a container](#run-the-service-in-a-container)
 - [Install on the host](#install-on-the-host)
 - [What a computer or board needs](#what-a-computer-or-board-needs)
 - [Software to run over Wi-Fi](#software-to-run-over-wi-fi)
@@ -64,6 +65,73 @@ To run another command, add it at the end, for example `aa-sdk-dev cargo test --
 Run the container from a clone, not from a Git worktree: the credential check needs the repository data, which a worktree keeps elsewhere.
 
 The image does not hold the tools of the [release checks](process.md#release-checks).
+
+## Run the service in a container
+
+The same `Dockerfile` has a second image that runs `aa-service`. It needs a certificate and private key, which the image does not hold. Run these commands in the repository root on a Linux host.
+
+1. Build the image:
+
+   ```bash
+   docker build \
+       -f setup/Dockerfile \
+       --target service \
+       -t aa-service \
+       .
+   ```
+
+2. Put the certificate as `cert.pem` and the key as `key.pem` in a directory of your own, outside the repository.
+3. Run the [UI service](ui-service.md) with a phone over USB. Replace `<directory>` with that directory and `vvvv:pppp` with the [USB ID](usb-setup.md#find-the-usb-id-of-the-phone) of the phone:
+
+   ```bash
+   docker run \
+       --rm -it \
+       --user "$(id -u):$(id -g)" \
+       --network host \
+       -v <directory>:/data \
+       -v /dev/bus/usb:/dev/bus/usb \
+       --device-cgroup-rule 'c 189:* rmw' \
+       -v "$XDG_RUNTIME_DIR/pulse/native":/run/pulse \
+       -e PULSE_SERVER=unix:/run/pulse \
+       aa-service run \
+           --cert /data/cert.pem \
+           --key /data/key.pem \
+           --usb-device vvvv:pppp \
+           --ws-port 8765 \
+           --ws-token-file /data/token
+   ```
+
+4. Check that it prints `serving the UI on 127.0.0.1:8765`.
+
+   It prints `ServicesAdvertised` once the phone session is up. Press Enter to stop.
+
+The options give the container what it needs:
+
+| Option | Gives access to |
+|---|---|
+| `--network host` | The UI service port, which listens on `127.0.0.1` only |
+| `-v /dev/bus/usb...` and `--device-cgroup-rule` | USB devices, including the phone after it switches to accessory mode |
+| `-v .../pulse/native` and `PULSE_SERVER` | The sound server of your session (PulseAudio or PipeWire) |
+
+The host still needs the [USB access rule](usb-setup.md#allow-access-to-the-phone). The USB options let the container reach every USB device that your user can open.
+
+To show a window instead, remove the two `--ws-` options. Then add these options before the image name `aa-service`:
+
+```bash
+--device /dev/dri \
+--group-add "$(stat -c %g /dev/dri/renderD128)" \
+--group-add "$(getent group video | cut -d: -f3)" \
+-e DISPLAY="$DISPLAY" \
+-v /tmp/.X11-unix:/tmp/.X11-unix \
+-v "$XAUTHORITY":/tmp/xauthority \
+-e XAUTHORITY=/tmp/xauthority \
+```
+
+Without the `/dev/dri` options, the video output falls behind and the application starts new sessions.
+
+The image has no Wi-Fi support.
+
+Not verified: the USB, sound and microphone options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
 
 ## Install on the host
 
