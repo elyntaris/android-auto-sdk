@@ -1174,6 +1174,8 @@ Rules:
 - A damaged stream must be an error, not a patched picture.
 - A new stream must start with a new decoder, which keeps nothing of the old one.
 - Each sound device has its own thread, because FFmpeg blocks while it plays and records.
+- The adapter must give up on a PulseAudio server that does not answer within **2 seconds**. It must not open a device again until the program restarts.
+  - Later sessions then do not wait, and at most one thread stays blocked.
 - More than **one second** of waiting audio must be dropped. Closing a speaker drops what waits.
 - The bindings must be behind a cargo feature that is off by default.
 

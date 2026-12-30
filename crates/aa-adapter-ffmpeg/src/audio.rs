@@ -8,13 +8,18 @@
 //! Dependencies: `aa-platform`, `FFmpeg` 7, a `PulseAudio` server (`PipeWire`
 //! serves one).
 //!
-//! Constraints: pushing and polling never block; opening waits for the server.
-//! `FFmpeg` blocks while it plays and records, so each device has a thread.
+//! Constraints: pushing and polling never block; opening waits for the server,
+//! at most [`OPEN_TIMEOUT`]. A server that does not answer in that time turns
+//! audio off for the rest of the process. `FFmpeg` blocks while it plays and
+//! records, so each device has a thread.
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
+use std::sync::mpsc::{
+    Receiver, RecvTimeoutError, Sender, SyncSender, TrySendError, channel, sync_channel,
+};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
+use std::time::Duration;
 
 use aa_platform::{AudioError, AudioInput, AudioOutput};
 use ffmpeg_next::format::context::Output;
@@ -36,6 +41,13 @@ const MAX_RECORDED: usize = 12;
 const DEFAULT_DEVICE: &str = "default";
 /// What a mixer calls a stream.
 const STREAM_NAME: &str = "Android Auto";
+/// Longest wait for a server to open a device; `FFmpeg` itself waits 30 s.
+/// Project default.
+const OPEN_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Set once a server has not answered. Nothing is opened after that, so that no
+/// session waits again and no more than one thread stays blocked.
+static SILENT: AtomicBool = AtomicBool::new(false);
 
 /// Where a device says why it stopped.
 type Failure = Arc<Mutex<Option<String>>>;
@@ -59,24 +71,41 @@ fn reason(error: ffmpeg_next::Error) -> String {
     format!("PulseAudio: {error}")
 }
 
-/// Runs `device` on a new thread and returns once it says that it is open.
+/// Returns why nothing is opened once a server has not answered.
+fn silent() -> AudioError {
+    let seconds = OPEN_TIMEOUT.as_secs();
+    AudioError(format!(
+        "PulseAudio: no answer within {seconds} s; audio is off until the program restarts"
+    ))
+}
+
+/// Runs `device` on a new thread and returns once it says that it is open. A
+/// `device` that opens too late finds that nobody listens and must close.
 ///
 /// # Errors
 ///
-/// The reason the thread or the device cannot start.
+/// The reason the thread or the device cannot start, or that the server has not
+/// answered, now or before.
 fn start_thread(
     name: &str,
     device: impl FnOnce(Sender<Result<(), String>>) + Send + 'static,
 ) -> Result<(), AudioError> {
+    if SILENT.load(Ordering::Relaxed) {
+        return Err(silent());
+    }
     let (opened, answer) = channel();
     thread::Builder::new()
         .name(name.to_owned())
         .spawn(move || device(opened))
         .map_err(|error| AudioError(error.to_string()))?;
-    answer
-        .recv()
-        .map_err(|_| AudioError("the sound thread ended".to_owned()))?
-        .map_err(AudioError)
+    match answer.recv_timeout(OPEN_TIMEOUT) {
+        Ok(result) => result.map_err(AudioError),
+        Err(RecvTimeoutError::Timeout) => {
+            SILENT.store(true, Ordering::Relaxed);
+            Err(silent())
+        }
+        Err(RecvTimeoutError::Disconnected) => Err(AudioError("the sound thread ended".to_owned())),
+    }
 }
 
 /// Returns the options of a device on `server`, or on the default server.
@@ -205,7 +234,8 @@ impl PulseOutput {
     ///
     /// # Errors
     ///
-    /// [`AudioError`] if the server or the device cannot be opened.
+    /// [`AudioError`] if the server or the device cannot be opened, or a
+    /// server has not answered within two seconds, now or before.
     ///
     /// Satisfies: F-11
     pub fn new(server: Option<&str>, rate_hz: u32, channels: u8) -> Result<Self, AudioError> {
@@ -254,10 +284,14 @@ impl AudioOutput for PulseOutput {
     ///
     /// # Errors
     ///
-    /// [`AudioError`] once the device has failed.
+    /// [`AudioError`] once the device has failed, or once audio is off because
+    /// a server has not answered.
     ///
     /// Satisfies: F-11, Q-02
     fn push(&mut self, samples: &[u8]) -> Result<(), AudioError> {
+        if SILENT.load(Ordering::Relaxed) {
+            return Err(silent());
+        }
         failed(&self.failure)?;
         let bytes = samples.len() - samples.len() % self.frame_bytes.max(1);
         if bytes == 0 || self.pending.load(Ordering::Relaxed) + bytes > self.limit {
@@ -339,15 +373,20 @@ fn record(capture: &Capture, opened: &Sender<Result<(), String>>) {
             return;
         }
     };
-    let _ = opened.send(Ok(()));
+    // Nobody listens if this took too long; returning closes the device.
+    if opened.send(Ok(())).is_err() {
+        return;
+    }
     let mut packet = Packet::empty();
     while !capture.stop.load(Ordering::Relaxed) {
         match packet.read(&mut input) {
-            // A full queue drops the piece.
             Ok(()) => {
-                let _ = capture
-                    .recorded
-                    .try_send(packet.data().unwrap_or_default().to_vec());
+                let piece = packet.data().unwrap_or_default().to_vec();
+                // A full queue drops the piece. A gone one means that opening
+                // was given up on just as it finished.
+                if let Err(TrySendError::Disconnected(_)) = capture.recorded.try_send(piece) {
+                    return;
+                }
             }
             Err(error) => return fail(&capture.failure, reason(error)),
         }
@@ -414,7 +453,8 @@ impl AudioInput for PulseInput {
     ///
     /// # Errors
     ///
-    /// [`AudioError`] if the server or the device cannot be opened.
+    /// [`AudioError`] if the server or the device cannot be opened, or a
+    /// server has not answered within two seconds, now or before.
     ///
     /// Satisfies: F-12
     fn start(&mut self) -> Result<(), AudioError> {
@@ -468,5 +508,31 @@ impl Drop for PulseInput {
     /// Ends the recording.
     fn drop(&mut self) {
         self.stop();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Speakers that were opened before audio was turned off refuse to play.
+    ///
+    /// Test case: TC-455
+    /// Verifies: F-11
+    #[test]
+    fn open_speakers_go_off_too() {
+        let (samples, _received) = channel();
+        let mut speakers = PulseOutput {
+            samples,
+            pending: Arc::default(),
+            limit: 4,
+            frame_bytes: 4,
+            failure: Failure::default(),
+            stop: Arc::default(),
+            volume: 1.0,
+        };
+        assert!(speakers.push(&[0; 4]).is_ok());
+        SILENT.store(true, Ordering::Relaxed);
+        assert_eq!(speakers.push(&[0; 4]), Err(silent()));
     }
 }

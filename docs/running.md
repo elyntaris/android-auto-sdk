@@ -428,6 +428,8 @@ The application uses GStreamer unless you add `--media ffmpeg`. FFmpeg then repl
 
 - The container needs the same [options](#start-a-container) as with GStreamer. The UI service needs the PulseAudio socket, because it cannot use ALSA.
 - FFmpeg has no hardware decoding here, and the `--gs-` options do not apply.
+- The application gives up if the PulseAudio server of the UI service does not answer within 2 seconds. It then says `audio is off until the program restarts` and goes on without sound and microphone.
+  - Check the server, then start the application again.
 - It is not verified with a phone or on sound hardware. See [issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141).
 
 ### Replace the decoder, the speakers or the microphone
