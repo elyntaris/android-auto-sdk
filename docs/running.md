@@ -1,10 +1,12 @@
 # Running the service application
 
-This guide explains how to do these tasks with the service application:
+This guide explains how to do these tasks with the service application in its Docker image:
 
+- build the image;
 - hold an Android Auto projection session against the fake phone or a real phone;
 - show the video;
-- read what the application prints.
+- read what the application prints;
+- build and test the SDK.
 
 The application takes the role of the head unit: the car device that shows what the phone projects. The fake phone is a test program that acts as the phone. The guide is for developers and testers.
 
@@ -18,7 +20,8 @@ The application records from the default microphone only while the phone has it 
 
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
-- [Get and build the code](#get-and-build-the-code)
+- [Build the image](#build-the-image)
+- [Start a container](#start-a-container)
 - [Arguments of the application](#arguments-of-the-application)
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
@@ -31,53 +34,103 @@ The application records from the default microphone only while the phone has it 
 - [What the application prints](#what-the-application-prints)
 - [Errors](#errors)
 - [Troubleshooting](#troubleshooting)
+- [Build and test the SDK](#build-and-test-the-sdk)
 - [Related documents](#related-documents)
 
 ## Prerequisites
 
-- A host or development container with the tools that build the repository: Git and the Rust toolchain. Either follow the [setup guide](setup.md), which also offers a ready-made container, or install Git, [Rust](https://www.rust-lang.org/tools/install) and the GStreamer and SDL2 packages listed below yourself.
-  - No prior knowledge of the Rust language is needed to follow this guide.
-- For the fake phone: the `openssl` command, to make a throwaway certificate.
+- [Docker](https://docs.docker.com/engine/install/), an account that may run `docker`, and Git.
+- Network access, to build the images.
 - For a real phone: a head unit certificate and private key in PEM format that you are allowed to use. The project provides none and no tool to obtain one.
 - For a real phone over USB: access to the phone, as in [USB setup](usb-setup.md).
 - For a real phone over Wi-Fi: an access point, a firewall rule and a paired phone, as in [Wireless setup](wireless-setup.md).
-- To build the programs, and for the video window:
-  - GStreamer 1.22 or later with its base, good, bad and libav plugins and its development packages;
-  - SDL2 and its development files (`libsdl2-dev`), see [Install on the host](setup.md#install-on-the-host);
-  - a graphical session.
-- For voice requests, also a microphone.
-- For sound, also a sound device and the plugin that reaches it, such as `gstreamer1.0-alsa`.
+- For sound and voice requests: a PulseAudio or PipeWire sound server, and a microphone.
+- For the window: an X11 desktop.
+- For the fake phone: the `openssl` command, to make a throwaway certificate.
 
 ## Assumptions
 
 - The computer runs Linux.
+- The images are based on Debian 13.
 - A real phone starts a session only with a certificate that it trusts. With another certificate, accessory mode and the USB transport work, but authentication fails.
 
-## Get and build the code
+## Build the image
 
-This downloads the source code and compiles the two programs used in this guide: the service application (`aa-service`) and the fake phone (`aa-fake-phone`). Building downloads the project's dependencies on the first run, so it needs network access and can take a few minutes.
+The `service` target of [`setup/Dockerfile`](../setup/Dockerfile) holds `aa-service` with its `gstreamer` and `wireless` features. To build without Docker, see [Native build](native-build.md).
 
-1. Clone the repository and prepare the tools. Use [Install on the host](setup.md#install-on-the-host) or [Use the Docker image](setup.md#use-the-docker-image) in the setup guide.
-
-   Both end with the repository as your current directory. Run every other command in this guide from there.
-
-2. Build both programs:
+1. Clone the repository and enter it. Run every command in this guide from there.
 
    ```bash
-   cargo build --workspace
+   git clone https://github.com/honghai25985/android-auto-sdk.git
+   cd android-auto-sdk
    ```
 
-   `cargo` is Rust's build tool; `--workspace` builds every program and library in the repository, not only these two. The `gstreamer` feature of `aa-service` is on by default. Without the GStreamer and SDL2 development packages, add `--no-default-features` to this and to every later `cargo` command. The application then has no window or sound.
+2. Build the image. The first build compiles the application and its tools, so it takes several minutes.
 
-3. Check that it finished without an error. The last line names the duration, such as:
-
-   ```text
-   Finished `dev` profile [unoptimized + debuginfo] target(s) in 42.17s
+   ```bash
+   docker build \
+       -f setup/Dockerfile \
+       --target service \
+       -t aa-service \
+       .
    ```
 
-   The compiled programs are at `target/debug/aa-service` and `target/debug/aa-fake-phone`. The commands in this guide run them with `cargo run`. It rebuilds only what changed since the last build, so you do not need a separate build step again.
+## Start a container
+
+Put the certificate as `cert.pem` and the key as `key.pem` in a directory of your own, outside the repository. The image holds neither. In the commands, replace `<directory>` with the full path of that directory. Replace `vvvv:pppp` with the [USB ID](usb-setup.md#find-the-usb-id-of-the-phone) of the phone.
+
+A command has three parts: the Docker options, the image name `aa-service`, and the [arguments of the application](#arguments-of-the-application).
+
+This command runs the [UI service](ui-service.md), which gives the screen to another application, with a phone over USB:
+
+```bash
+docker run \
+    --rm -it \
+    --user "$(id -u):$(id -g)" \
+    --network host \
+    -v <directory>:/data \
+    -v /dev/bus/usb:/dev/bus/usb \
+    --device-cgroup-rule 'c 189:* rmw' \
+    -v "$XDG_RUNTIME_DIR/pulse/native":/run/pulse \
+    -e PULSE_SERVER=unix:/run/pulse \
+    aa-service run \
+        --cert /data/cert.pem \
+        --key /data/key.pem \
+        --usb-device vvvv:pppp \
+        --ws-port 8765 \
+        --ws-token-file /data/token
+```
+
+It prints `serving the UI on 127.0.0.1:8765`, and `ServicesAdvertised` once the phone session is up. Press Enter to stop.
+
+| Docker option | Gives access to |
+|---|---|
+| `--network host` | The UI service port, which listens on `127.0.0.1` only |
+| `-v <directory>:/data` | Your certificate and key, and the token file that the service writes |
+| `-v /dev/bus/usb...` and `--device-cgroup-rule` | USB devices, including the phone after it switches to accessory mode |
+| `-v .../pulse/native` and `PULSE_SERVER` | The sound server of your session |
+
+The host still needs the [USB access rule](usb-setup.md#allow-access-to-the-phone). The USB options let the container reach every USB device that your user can open.
+
+To show a window instead, remove the two `--ws-` arguments. Then add these Docker options before the image name:
+
+```bash
+--device /dev/dri \
+--group-add "$(stat -c %g /dev/dri/renderD128)" \
+--group-add "$(getent group video | cut -d: -f3)" \
+-e DISPLAY="$DISPLAY" \
+-v /tmp/.X11-unix:/tmp/.X11-unix \
+-v "$XAUTHORITY":/tmp/xauthority \
+-e XAUTHORITY=/tmp/xauthority \
+```
+
+Without the `/dev/dri` options, the video output falls behind and the application starts new sessions.
+
+Not verified: the USB, sound, microphone and wireless options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
 
 ## Arguments of the application
+
+The arguments follow the image name `aa-service`. A file path is a path in the container, such as `/data/cert.pem`.
 
 `aa-service` has two commands:
 
@@ -121,10 +174,7 @@ The application refuses a command line that breaks one of these rules. It prints
 | `--ws-port` and `--gs-video` | Not together: the UI service replaces the window |
 | Any option | At most once |
 
-Some arguments also need a Cargo feature:
-
-- `gstreamer`, on by default: `--ws-port`, `--ws-token-file`, `--video-size`, `--screen` and the `--gs-` options;
-- `wireless`: `--wifi-listen`, for a [wireless run](wireless-setup.md).
+The image has every argument. A [native build](native-build.md#cargo-features) without a feature refuses some of them.
 
 ### Options
 
@@ -147,9 +197,9 @@ Some arguments also need a Cargo feature:
 
 ## Run against the fake phone
 
-This shows a whole session without a phone. It does not show that a real phone behaves the same way.
+This shows a whole session without a phone. It does not show that a real phone behaves the same way. The fake phone runs in the development image.
 
-1. In the repository root, make a throwaway certificate and key outside the repository:
+1. Make a throwaway certificate and key outside the repository:
 
    ```bash
    mkdir -p /tmp/aa-try
@@ -163,49 +213,67 @@ This shows a whole session without a phone. It does not show that a real phone b
        -out /tmp/aa-try/cert.pem
    ```
 
-2. Start the fake phone. It accepts only this certificate:
+2. Build the development image:
 
    ```bash
-   cargo run -p aa-fake-phone \
-       -- \
-           --accept /tmp/aa-try/cert.pem \
+   docker build \
+       -f setup/Dockerfile \
+       -t aa-sdk-dev \
+       .
+   ```
+
+3. Start the fake phone. It accepts only this certificate:
+
+   ```bash
+   docker run \
+       --rm -it \
+       --init \
+       --user "$(id -u):$(id -g)" \
+       --network host \
+       -v "$PWD":/work \
+       -v /tmp/aa-try:/data \
+       aa-sdk-dev \
+       cargo run -p aa-fake-phone -- \
+           --accept /data/cert.pem \
            --listen 127.0.0.1:5277 \
            --video crates/aa-fake-phone/data/checkers.h264
    ```
 
-   It prints `listening on 127.0.0.1:5277` and serves one connection after another until you stop it with Ctrl-C.
+   It prints `listening on 127.0.0.1:5277` and serves one connection after another until you press Ctrl-C.
 
-3. In a second terminal of your graphical session, run the application:
+4. In a second terminal, run the application with a UI service:
 
    ```bash
-   cargo run -p aa-service \
-       -- run \
-           --cert /tmp/aa-try/cert.pem \
-           --key /tmp/aa-try/key.pem \
-           --tcp-connect 127.0.0.1:5277
+   docker run \
+       --rm -it \
+       --user "$(id -u):$(id -g)" \
+       --network host \
+       -v /tmp/aa-try:/data \
+       aa-service run \
+           --cert /data/cert.pem \
+           --key /data/key.pem \
+           --tcp-connect 127.0.0.1:5277 \
+           --ws-port 8765 \
+           --ws-token-file /data/token
    ```
 
-4. Check that it prints:
+5. Check that it prints these lines, among others:
 
    ```text
-   press Enter to stop
-   type lower, pause, stop or back and press Enter to move the audio focus
+   serving the UI on 127.0.0.1:8765
    VersionAgreed { major: 6, minor: 1 }
    Authenticated
    ServicesAdvertised
-   ChannelOpened { channel: 2 }
-   ChannelOpened { channel: 3 }
-   VideoStarted { channel: 2 }
    ```
 
-   A window shows a checkerboard.
+   It also prints `no sound: ...`, because this command gives the container no sound server.
 
-   For a build without the `gstreamer` feature, leave out `--video` in step 2. No window opens, and the output ends at `ServicesAdvertised`.
+   To see the video, follow [UI service](ui-service.md). For a window instead, remove the two `--ws-` arguments and add the window options of [Start a container](#start-a-container) before `aa-service`. The window shows a checkerboard.
 
-5. Press Enter. It prints `Closed(LocalShutdown)` and ends with exit status `0`.
-6. Remove the files: `rm -r /tmp/aa-try`.
+6. Press Enter. It prints `Closed(LocalShutdown)` and ends with exit status `0`.
+7. Remove the files: `rm -r /tmp/aa-try`.
 
-To see how the application recovers, add `--script` to the command of step 2:
+To see how the application recovers, add `--script` to the fake phone command in step 3:
 
 | Script | What the phone does | What the application does |
 |---|---|---|
@@ -227,17 +295,8 @@ To see how the application recovers, add `--script` to the command of step 2:
 > Check the ID first, and connect one phone only.
 
 1. [Find the USB ID](usb-setup.md#find-the-usb-id-of-the-phone) and [allow access](usb-setup.md#allow-access-to-the-phone).
-2. Run the application with your files and the ID:
-
-   ```bash
-   cargo run -p aa-service \
-       -- run \
-           --cert <certificate file> \
-           --key <key file> \
-           --usb-device vvvv:pppp
-   ```
-
-3. Keep the phone unlocked. A working session prints the lines of step 4 of [Run against the fake phone](#run-against-the-fake-phone).
+2. Run the command of [Start a container](#start-a-container) with the ID.
+3. Keep the phone unlocked. A working session prints `ServicesAdvertised`, as in step 5 of [Run against the fake phone](#run-against-the-fake-phone).
 
 To connect to the developer head unit server of a phone instead, use `--tcp-connect` with the address that reaches it.
 
@@ -250,12 +309,7 @@ Leave out the link to let the application find the phone:
 > [!WARNING]
 > In this mode the application sends the accessory version request to USB devices that you did not name. A device that answers it also gets the identification strings and the request to start accessory mode. Name the phone with `--usb-device` if a connected device must not receive these.
 
-```bash
-cargo run -p aa-service \
-    -- run \
-        --cert <certificate file> \
-        --key <key file>
-```
+Run the command of [Start a container](#start-a-container) without the line `--usb-device vvvv:pppp`.
 
 - The application skips hubs, and devices with an audio, keyboard or mouse, printer, storage, smart card, video or Bluetooth interface.
 - A device that does not support accessory mode is not asked again until you plug it in again.
@@ -269,7 +323,19 @@ Your user needs access to the phone. The [udev rule](usb-setup.md#allow-access-t
 
 ## Run over Wi-Fi
 
-Wi-Fi and Bluetooth **must** be configured first. Follow [Wireless setup](wireless-setup.md), which has the command, the lines that the application prints and the errors.
+Wi-Fi and Bluetooth **must** be configured first. Follow [Wireless setup](wireless-setup.md), which has the arguments, the lines that the application prints and the errors.
+
+Put the Wi-Fi password file in `<directory>` and give it as `/data/<file>`. Add these Docker options before the image name:
+
+```bash
+-v /run/dbus/system_bus_socket:/run/dbus/system_bus_socket \
+--security-opt apparmor=unconfined \
+```
+
+> [!WARNING]
+> `apparmor=unconfined` removes the AppArmor protection of this container. Docker's default profile blocks D-Bus, which the application needs to reach Bluetooth. The container can then talk to every service that your user can reach on the system D-Bus.
+
+In the application arguments, replace `--usb-device vvvv:pppp` with the [wireless options](wireless-setup.md#run-the-application).
 
 To take the phone over USB as well, add `--usb-device vvvv:pppp` to that command, with the phone's ID as in [Run with a phone](#run-with-a-phone). USB setup must be done too, see [USB setup](usb-setup.md).
 
@@ -313,17 +379,9 @@ Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session can end during 
 
 The window is part of the `gstreamer` feature, which is on by default. It shows the phone's screen at **800 by 480 pixels**, or as `--video-size` and `--screen` say. It takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
 
-Run the application with your files and the ID of the phone:
+For the window, start the container with the [window options](#start-a-container).
 
-```bash
-cargo run -p aa-service \
-    -- run \
-        --cert <certificate file> \
-        --key <key file> \
-        --usb-device vvvv:pppp
-```
-
-The window opens with the first picture. Close the window or press Enter to stop. It needs a graphical session: without a display the application ends at once and says so.
+The window opens with the first picture. Close the window or press Enter to stop. It needs a desktop: without a display the application ends at once and says so.
 
 To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone).
 
@@ -367,38 +425,48 @@ Three options take a [GStreamer pipeline description](https://gstreamer.freedesk
 | `--gs-audio-out` | Speakers | `autoaudiosink` | Take raw audio and end in a sink |
 | `--gs-audio-in` | Microphone | `autoaudiosrc` | Start with a source and give raw audio |
 
-For example:
+For example, add these application arguments:
 
 ```bash
-cargo run -p aa-service \
-    -- run \
-        --cert <certificate file> \
-        --key <key file> \
-        --usb-device vvvv:pppp \
-        --gs-video "v4l2h264dec" \
-        --gs-audio-out "audioconvert ! pulsesink" \
-        --gs-audio-in "pulsesrc"
+--gs-audio-out "audioconvert ! pulsesink" \
+--gs-audio-in "pulsesrc"
 ```
 
-`v4l2h264dec` is the hardware decoder of a Raspberry Pi 4B. The parts need their GStreamer plugins. `pulsesink` and `pulsesrc` are in the good plugins.
+[Decode in hardware](#decode-in-hardware) shows the settings for a hardware decoder.
 
 - The window cuts off the margins of `--screen`, so a description needs no cropping.
 - The `--gs-audio-out` description is opened three times, once each for media, speech and system sounds. Choose a device that several streams can share.
   - An Advanced Linux Sound Architecture (ALSA) `hw:` device accepts one stream only, so there is no sound.
 - A hardware video decoder can hold each picture until the next one arrives. The screen then stays one picture behind when it stops changing.
 
+### Decode in hardware
+
+The image decodes in software by default. A hardware decoder needs its device in the container and the `--gs-video` argument. Both apply to the window only, because the UI service does not decode video.
+
+| Hardware | Docker options, besides the window options | Application argument | Extra driver |
+|---|---|---|---|
+| Raspberry Pi 4B | `--device /dev/video10`, `--device /dev/video11`, `--device /dev/video12` | `--gs-video v4l2h264dec` | None |
+| Intel graphics | None | `--gs-video vah264dec` | `intel-media-va-driver` |
+
+The window options already pass `/dev/dri` and add the groups that may open the devices.
+
+For Intel graphics, the image has no driver for VA-API (Video Acceleration API). Make an image that adds it, and start containers from `aa-service-intel`:
+
+```bash
+docker build -t aa-service-intel - <<'END'
+FROM aa-service
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends intel-media-va-driver
+END
+```
+
+Not verified: hardware decoding through the application in a container. See [issue #139](https://github.com/honghai25985/android-auto-sdk/issues/139).
+
 ## Fit the screen
 
 The video has one of a few fixed sizes. `--screen` names the size of your screen, so that the phone draws in the screen's shape. The phone leaves black margins in the video, and the window cuts them off. The window then has the shape of the screen, not its size.
 
-```bash
-cargo run -p aa-service \
-    -- run \
-        --cert <certificate file> \
-        --key <key file> \
-        --usb-device vvvv:pppp \
-        --screen 480x800
-```
+For example, add the application argument `--screen 480x800`.
 
 - The margins take pixels away from the phone. With too few left, its icons can overlap: name a larger `--video-size`.
   - For example, `--screen 1280x480` may need `--video-size 1280x720` instead of `800x480`.
@@ -453,11 +521,11 @@ The exit status is `0` after Enter or a signal to stop, `1` for a failure and `2
 | `cannot read <file>: ...` | A certificate or key file cannot be read. Nothing was connected. | Check the path and the access rights. |
 | A message about the certificate or private key | A file holds no usable PEM data. | Check the format of both files. |
 | `the phone rejects the protocol version (...)` | The phone does not accept version `6.1`. | Report the phone model and the version. |
-| `no window: ...` | SDL found no display it can use. Nothing was connected. | Run in a graphical session |
-| `the video output ended: ...` | The window could not open, or was closed | Check the graphical session |
+| `no window: ...` | SDL found no display it can use. Nothing was connected. | Start the container with the [window options](#start-a-container) |
+| `the video output ended: ...` | The window could not open, or was closed | Check the desktop |
 | `..., in 3 sessions in a row; ...` | The window could not keep up with, or could not decode, the video | Run on a faster machine, or check the video stream |
-| `the UI service needs sound; ...` | `--ws-port` was given to a build without the `gstreamer` feature | Build without `--no-default-features` |
-| `this build has no window or sound; ...` | `--gs-video`, `--gs-audio-out` or `--gs-audio-in` was given to a build without the `gstreamer` feature | Build without `--no-default-features` |
+| `the UI service needs sound; ...` | `--ws-port` was given to a build without the `gstreamer` feature | See [Cargo features](native-build.md#cargo-features) |
+| `this build has no window or sound; ...` | `--gs-video`, `--gs-audio-out` or `--gs-audio-in` was given to a build without the `gstreamer` feature | See [Cargo features](native-build.md#cargo-features) |
 | `TLS failed before the phone accepted: ...` | TLS failed **twice in a row** and no session had started. The phone may refuse the certificate. | Check that the certificate and key belong together and are accepted by phones. |
 
 The application gives up after `the phone rejects the protocol version` and `TLS failed before the phone accepted`, because connecting again would not help.
@@ -472,9 +540,36 @@ The application gives up after `the phone rejects the protocol version` and `TLS
 - **It repeats `Closed(Timeout)`.**
   - The phone stopped answering or did not start the session in time. Unlock the phone, then reconnect the cable.
 
+## Build and test the SDK
+
+The image, based on Debian 13, holds the tools. The source code stays on your computer and is mounted into the container.
+
+1. Build the development image, as in step 2 of [Run against the fake phone](#run-against-the-fake-phone).
+2. Run all quality gates (automated checks that must all pass):
+
+   ```bash
+   docker run \
+       --rm \
+       --user "$(id -u):$(id -g)" \
+       -v "$PWD":/work \
+       aa-sdk-dev
+   ```
+
+   The command ends with exit status `0`. It writes build output to `target/docker/`. Keep `--user`: Git in the container refuses a directory that another user owns. Each run needs network access, because it downloads the dependencies again.
+
+Build the image again after `rust-toolchain.toml` changes.
+
+To run another command, add it at the end, for example `aa-sdk-dev cargo test --workspace`. For a shell, add `-it` before the image name and end with `aa-sdk-dev bash`.
+
+Run the container from a clone, not from a Git worktree: the credential check needs the repository data, which a worktree keeps elsewhere.
+
+The image does not hold the tools of the [release checks](process.md#release-checks).
+
 ## Related documents
 
+- [Native build](native-build.md)
 - [USB setup](usb-setup.md)
 - [Wireless setup](wireless-setup.md)
+- [UI service](ui-service.md)
 - [Architecture](architecture.md)
 - [Verification](verification.md)

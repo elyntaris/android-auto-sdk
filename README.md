@@ -2,7 +2,7 @@
 
 A portable software development kit (SDK), written in Rust, for the head-unit side of Android Auto projection. A head unit is the in-car device that shows the phone's projected screen. It is for developers who want to add a projection session to their platform through adapters.
 
-The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is the reference board. [What a computer or board needs](docs/setup.md#what-a-computer-or-board-needs) lists the dependencies.
+The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is the reference board. [What a computer or board needs](docs/native-build.md#what-a-computer-or-board-needs) lists the dependencies.
 
 > [!IMPORTANT]
 > - This project is **unofficial and uncertified**. It is not affiliated with or endorsed by Google.
@@ -13,6 +13,7 @@ The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is t
 
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
+- [Quick start with Docker](#quick-start-with-docker)
 - [Architecture overview](#architecture-overview)
 - [Service application](#service-application)
 - [License](#license)
@@ -20,15 +21,34 @@ The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is t
 
 ## Prerequisites
 
-See the [setup guide](docs/setup.md#prerequisites).
+- [Docker](https://docs.docker.com/engine/install/) and Git.
+- Your own certificate and private key, for a real phone.
+
+[Prerequisites of the running guide](docs/running.md#prerequisites) lists what each way of running needs.
 
 ## Assumptions
 
-See the [setup guide](docs/setup.md#assumptions).
+- The computer runs Linux.
+
+## Quick start with Docker
+
+The quickest way to run the service application is its Docker image. Build it from a clone of this repository:
+
+```bash
+git clone https://github.com/honghai25985/android-auto-sdk.git
+cd android-auto-sdk
+docker build \
+    -f setup/Dockerfile \
+    --target service \
+    -t aa-service \
+    .
+```
+
+Then [start a container](docs/running.md#start-a-container) with your certificate and a phone, or [try it against the fake phone](docs/running.md#run-against-the-fake-phone). To build on the host instead, see [Native build](docs/native-build.md).
 
 ## Architecture overview
 
-The diagram shows the three layers. An arrow points from a layer to what it depends on.
+The diagram shows the three layers and the hardware that each adapter uses. A solid arrow points from a layer to what it depends on. A dotted arrow points from an adapter to what it uses.
 
 ```mermaid
 flowchart TD
@@ -43,6 +63,18 @@ flowchart TD
         Sdl[aa-adapter-sdl]
         Web[aa-adapter-websocket]
     end
+    subgraph devices["Hardware and other programs"]
+        UsbPort([USB port])
+        Network([Network and Wi-Fi])
+        Bluetooth([Bluetooth])
+        Decoder([Video decoder])
+        Speaker([Speaker])
+        Mic([Microphone])
+        Display([Display])
+        Touch([Touchscreen and mouse])
+        Keys([Keyboard])
+        OtherUi([Web page or other application])
+    end
     subgraph sdk["Portable SDK: platform independent"]
         Runtime[aa-runtime]
         Tls[aa-tls]
@@ -53,6 +85,17 @@ flowchart TD
     app --> adapters
     app --> sdk
     adapters --> sdk
+
+    Usb -.-> UsbPort
+    Tcp -.-> Network
+    Bluez -.-> Bluetooth
+    Gst -.-> Decoder
+    Gst -.-> Speaker
+    Gst -.-> Mic
+    Sdl -.-> Display
+    Sdl -.-> Touch
+    Sdl -.-> Keys
+    Web -.-> OtherUi
 ```
 
 - `aa-service` chooses the adapters and connects them to the SDK.
@@ -72,7 +115,7 @@ Its features:
 - video, touch, keyboard, audio and microphone, see [Running the service application](docs/running.md);
 - a [UI service](docs/ui-service.md) that gives the screen to another application.
 
-To start, follow the [setup guide](docs/setup.md), then [run the application](docs/running.md).
+To start, follow [Running the service application](docs/running.md).
 
 ## License
 
@@ -84,13 +127,13 @@ Protocol details are also taken from open-android-auto by its contributors (http
 
 ## Related documents
 
-- [Setup guide](docs/setup.md): development image, host installation, build and tests
+- [Running the service application](docs/running.md): the Docker image, its arguments, build and tests
+- [Native build](docs/native-build.md): build and run on the host
 - [Requirements](docs/requirements.md)
 - [Architecture](docs/architecture.md)
 - [Design](docs/design.md): modules, types, call sequences and the protocol.
 - [Process](docs/process.md): quality gates and traceability.
 - [Verification](docs/verification.md)
-- [Running the service application](docs/running.md): the `run` command and the fake phone
 - [UI service](docs/ui-service.md): show Android Auto in a web page or another application
 - [USB setup](docs/usb-setup.md): USB access rights and the accessory mode check on Linux
 - [Wireless setup](docs/wireless-setup.md): Wi-Fi access point, firewall and Bluetooth pairing for a wireless run
