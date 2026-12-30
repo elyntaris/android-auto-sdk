@@ -25,6 +25,9 @@ allow = [
   "NCSA",
   # Used by unicode-ident (xtask).
   "Unicode-3.0",
+  # Used by ffmpeg-next and ffmpeg-sys-next, the bindings to FFmpeg. Permissive
+  # and compatible with the GPL.
+  "WTFPL",
   # Used by sdl2-sys, the bindings to SDL2, which has this license itself.
   "Zlib",
 ]

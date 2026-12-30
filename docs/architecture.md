@@ -87,6 +87,7 @@ flowchart TD
         Tcp[aa-adapter-tcp]
         Bluez[aa-adapter-bluez]
         Gst[aa-adapter-gstreamer]
+        Ffmpeg[aa-adapter-ffmpeg]
         Sdl[aa-adapter-sdl]
         Web[aa-adapter-websocket]
     end
@@ -104,6 +105,8 @@ flowchart TD
     App --> Tcp
     App --> Bluez
     App --> Gst
+    App --> Ffmpeg
+    App --> Sdl
     App --> Web
     App --> Runtime
     App --> Tls
@@ -111,6 +114,7 @@ flowchart TD
     Tcp --> Platform
     Bluez --> Platform
     Gst --> Sdl
+    Ffmpeg --> Sdl
     Sdl --> Platform
     Web --> Platform
     Runtime --> Platform
@@ -288,7 +292,7 @@ Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 - a touch source, which gives touches in pixels of what the phone draws (the video without its margins);
 - a key source, which gives keys and knob turns.
 
-`aa-adapter-sdl` implements them. It shows the window, reads touches and keys, and takes decoded pictures from a decoder. `aa-adapter-gstreamer` is that decoder, and it also plays and records. The project has no user interface code beyond the window.
+`aa-adapter-sdl` implements them. It shows the window, reads touches and keys, and takes decoded pictures from a decoder. `aa-adapter-gstreamer` and `aa-adapter-ffmpeg` each give such a decoder, and each also plays and records. The project has no user interface code beyond the window.
 
 | Approach | Trade-off |
 |---|---|
@@ -296,13 +300,15 @@ Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 | The video sink of `GStreamer` as the window | Window, decoder and input in one place, but only for `GStreamer`, and what input a sink reports differs. |
 | `gst-launch-1.0` as a subprocess | No dependency, but input events do not come back. |
 
+With `aa-adapter-ffmpeg`, the window plays and records through SDL2. Without the window, the adapter uses a PulseAudio server.
+
 With the SDL2 window, pictures are copied from the decoder to the window.
 
 - An error of the video must never be ignored: it must end the session or the program.
 - The video decoder, the audio sink and the microphone source must be replaceable.
 - A replaceable part may run any element of the multimedia framework, so its description must come from whoever runs the program, never from the phone.
 
-[SDL adapter](design.md#sdl-adapter) and [GStreamer adapter](design.md#gstreamer-adapter) have the pipelines and limits. [Service application](design.md#service-application) has the error handling.
+[SDL adapter](design.md#sdl-adapter) and [GStreamer adapter](design.md#gstreamer-adapter) and [FFmpeg adapter](design.md#ffmpeg-adapter) have the details and limits. [Service application](design.md#service-application) has the error handling.
 
 ## DS-12 Wireless start-up
 

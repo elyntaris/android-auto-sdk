@@ -11,8 +11,8 @@
 # Dependencies: bash, git, cargo with clippy, rustfmt and the ARM64 target
 #               (rust-toolchain.toml), aarch64-linux-gnu-gcc, a C++ compiler (to lint
 #               fuzz/), cargo-deny,
-#               pkg-config, the GStreamer 1.22 and SDL2 development packages and, for
-#               the tests, its base, bad and libav plugins.
+#               pkg-config, libclang, the GStreamer 1.22, SDL2 and FFmpeg 7
+#               development packages and, for the tests, its base, bad and libav plugins.
 # Constraints:  `cargo fetch` and the first build may need the network.
 # Usage:        sh scripts/ci.sh
 # Returns:      0 when all gates pass.

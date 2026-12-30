@@ -85,6 +85,8 @@ The other additional services are not built.
 
 The F-12 status covers the microphone messages against hand-written bytes. It also covers the application against a stand-in microphone and the fake phone, and recording from a `GStreamer` test source. A real phone has answered voice requests ([TC-910](#tc-910)).
 
+The `aa-adapter-ffmpeg` and SDL sound tests use a test clip, SDL's dummy driver and a sound server that does not exist. Playing and recording through PulseAudio was checked by hand on a silent sink. `--media ffmpeg` is not checked with a phone ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
+
 The F-11 status covers these items:
 
 - the audio and focus messages against hand-written bytes

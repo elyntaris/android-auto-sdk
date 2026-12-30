@@ -3,7 +3,7 @@
 //! Responsibilities: passing audio to the output of its stream, lowering media
 //! while the phone speaks, and opening the outputs again.
 //!
-//! Does not own: how outputs are made (see `aa-adapter-gstreamer`) or the session.
+//! Does not own: how outputs are made (see `media`) or the session.
 //!
 //! Dependencies: `aa-core`, `aa-platform`.
 //!
@@ -47,7 +47,7 @@ impl Sound {
     ///
     /// The error of `open`.
     #[cfg_attr(
-        not(feature = "gstreamer"),
+        not(any(feature = "gstreamer", feature = "ffmpeg")),
         allow(dead_code, reason = "only a build with speakers makes it")
     )]
     pub(crate) fn new(
