@@ -23,9 +23,9 @@ This guide is for developers who build that application.
 
 ## Prerequisites
 
-- The setup of [Running the service application](running.md#prerequisites), with the certificate and key.
+- A [native build](native-build.md) for the `cargo run` command below, with the certificate and key. The [Docker guide](running.md#start-a-container) runs the service from the image instead.
 - GStreamer, because the service plays the sound and records the microphone.
-- SDL2, which the default build links. For GStreamer and SDL2, see the [Setup guide](setup.md).
+- SDL2, which the default build links. For GStreamer and SDL2, see the [Native build](native-build.md).
 - A phone, over USB or [Wi-Fi](wireless-setup.md).
 - On the showing side, a browser or web view that decodes H.264 with WebCodecs, or your own H.264 decoder.
 

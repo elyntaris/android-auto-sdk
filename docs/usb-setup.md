@@ -16,7 +16,7 @@ This guide explains how to give a user access to a phone over USB on Linux. It a
 ## Prerequisites
 
 - An Android phone with Android Auto, and a USB data cable. A charge-only cable does not work.
-- A checkout of this repository and the Rust toolchain on the host, from [Install on the host](setup.md#install-on-the-host). The check command below is built without GStreamer, so it needs none of its packages.
+- A checkout of this repository and the Rust toolchain on the host, from [Install on the host](native-build.md#install-on-the-host). The check command below is built without GStreamer, so it needs none of its packages.
 - The `lsusb` command, which many distributions ship in the package `usbutils`.
 - Administrator rights (`sudo`) to add a udev rule. udev is the Linux service that sets the access rights of devices.
 
