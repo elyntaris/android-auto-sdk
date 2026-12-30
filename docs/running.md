@@ -56,7 +56,7 @@ The application records from the default microphone only while the phone has it 
 
 ## Build the image
 
-The `service` target of [`setup/Dockerfile`](../setup/Dockerfile) holds `aa-service` with its `gstreamer` and `wireless` features. To build without Docker, see [Native build](native-build.md).
+The `service` target of [`setup/Dockerfile`](../setup/Dockerfile) holds `aa-service` with its `gstreamer`, `ffmpeg` and `wireless` features. To build without Docker, see [Native build](native-build.md).
 
 1. Clone the repository and enter it. Run every command in this guide from there.
 
@@ -172,6 +172,7 @@ The application refuses a command line that breaks one of these rules. It prints
 | `--bt-phone` | Only with `--wifi-listen` |
 | `--ws-port`, `--ws-token-file` | Both or neither |
 | `--ws-port` and `--gs-video` | Not together: the UI service replaces the window |
+| `--media ffmpeg` and a `--gs-` option | Not together: those options describe GStreamer |
 | Any option | At most once |
 
 The image has every argument. A [native build](native-build.md#cargo-features) without a feature refuses some of them.
@@ -189,6 +190,7 @@ The image has every argument. A [native build](native-build.md#cargo-features) w
 | `--ws-token-file <file>` | Where the service writes its token | |
 | `--video-size <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
 | `--screen <width>x<height>` | Size of your screen, whose shape the phone draws in, see [Fit the screen](#fit-the-screen) | The shape of the video |
+| `--media <name>` | Media framework: `gstreamer` or `ffmpeg`, see [Choose the media framework](#choose-the-media-framework) | `gstreamer` |
 | `--gs-video <pipeline>` | Video decoder | Software decoder |
 | `--gs-audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
 | `--gs-audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
@@ -377,7 +379,7 @@ Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session can end during 
 
 ## Show the video
 
-The window is part of the `gstreamer` feature, which is on by default. It shows the phone's screen at **800 by 480 pixels**, or as `--video-size` and `--screen` say. It takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
+The window is part of the `gstreamer` and `ffmpeg` features. `gstreamer` is on by default. The window shows the phone's screen at **800 by 480 pixels**, or as `--video-size` and `--screen` say. It takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
 
 For the window, start the container with the [window options](#start-a-container).
 
@@ -414,6 +416,19 @@ A held key is one long press. Release a key before you switch to another window.
 The window is made with SDL2 (Simple DirectMedia Layer), a library for windows and input, which picks X11 or Wayland from the desktop. `GStreamer` only decodes. The window scales with the video's shape kept when you resize it. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
 
 The pictures that the window cannot decode in time are not skipped. If more than **4 MiB** wait, or the stream cannot be decoded, the application ends the session, and the next session starts a new stream. After **three such sessions** in a row it stops: the window could not keep up with, or could not decode, the video. A minute of video without such a failure starts the count again.
+
+### Choose the media framework
+
+The application uses GStreamer unless you add `--media ffmpeg`. FFmpeg then replaces GStreamer for video, sound and microphone.
+
+| With `--media ffmpeg` | Video decoder | Speakers and microphone |
+|---|---|---|
+| Window | FFmpeg, in software | SDL2 |
+| UI service (`--ws-port`) | None | FFmpeg, through a PulseAudio server |
+
+- The container needs the same [options](#start-a-container) as with GStreamer. The UI service needs the PulseAudio socket, because it cannot use ALSA.
+- FFmpeg has no hardware decoding here, and the `--gs-` options do not apply.
+- It is not verified with a phone or on sound hardware. See [issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141).
 
 ### Replace the decoder, the speakers or the microphone
 
@@ -521,11 +536,13 @@ The exit status is `0` after Enter or a signal to stop, `1` for a failure and `2
 | `cannot read <file>: ...` | A certificate or key file cannot be read. Nothing was connected. | Check the path and the access rights. |
 | A message about the certificate or private key | A file holds no usable PEM data. | Check the format of both files. |
 | `the phone rejects the protocol version (...)` | The phone does not accept version `6.1`. | Report the phone model and the version. |
+| `this build has no ...; build with the ... feature` | `--media` names a framework that the build does not have | See [Cargo features](native-build.md#cargo-features) |
 | `no window: ...` | SDL found no display it can use. Nothing was connected. | Start the container with the [window options](#start-a-container) |
 | `the video output ended: ...` | The window could not open, or was closed | Check the desktop |
 | `..., in 3 sessions in a row; ...` | The window could not keep up with, or could not decode, the video | Run on a faster machine, or check the video stream |
-| `the UI service needs sound; ...` | `--ws-port` was given to a build without the `gstreamer` feature | See [Cargo features](native-build.md#cargo-features) |
-| `this build has no window or sound; ...` | `--gs-video`, `--gs-audio-out` or `--gs-audio-in` was given to a build without the `gstreamer` feature | See [Cargo features](native-build.md#cargo-features) |
+| `the UI service needs sound; ...` | `--ws-port` was given to a build without the `gstreamer` and `ffmpeg` features | See [Cargo features](native-build.md#cargo-features) |
+| `the --gs- options need GStreamer` | A `--gs-` option was given to a build without the `gstreamer` feature | See [Cargo features](native-build.md#cargo-features) |
+| `this build has no window or sound; ...` | A window option was given to a build without the `gstreamer` and `ffmpeg` features | See [Cargo features](native-build.md#cargo-features) |
 | `TLS failed before the phone accepted: ...` | TLS failed **twice in a row** and no session had started. The phone may refuse the certificate. | Check that the certificate and key belong together and are accepted by phones. |
 
 The application gives up after `the phone rejects the protocol version` and `TLS failed before the phone accepted`, because connecting again would not help.

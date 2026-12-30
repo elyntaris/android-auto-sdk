@@ -1,10 +1,11 @@
-//! `aa-adapter-sdl`: the window of a head unit, through SDL2.
+//! `aa-adapter-sdl`: the window and sound of a head unit, through SDL2.
 //!
 //! Responsibilities: showing the pictures of a [`Decoder`], and the video
-//! output, touch source and key source of [`aa_platform`] over that window.
+//! output, touch source and key source of [`aa_platform`] over that window, and
+//! its audio output and input.
 //!
-//! Does not own: decoding (another adapter does), sound, the protocol (see
-//! `aa-core`) or the session.
+//! Does not own: decoding (another adapter does), the protocol (see `aa-core`)
+//! or the session.
 //!
 //! Dependencies: `aa-core`, `aa-platform`, and SDL2 with the `sdl` feature.
 //!
@@ -19,6 +20,8 @@ mod decoder;
 mod display;
 mod keys;
 #[cfg(feature = "sdl")]
+mod sound;
+#[cfg(feature = "sdl")]
 mod thread;
 mod tracker;
 
@@ -27,4 +30,6 @@ pub use decoder::{Decoder, Picture, PictureSender, Pictures, pictures};
 #[cfg(feature = "sdl")]
 pub use display::{Sdl, SdlDisplay};
 pub use keys::{KeyTracker, WINDOW_KEYS};
+#[cfg(feature = "sdl")]
+pub use sound::{SdlAudioInput, SdlAudioOutput};
 pub use tracker::{PointerEvent, TouchTracker};

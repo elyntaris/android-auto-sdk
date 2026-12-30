@@ -1,0 +1,33 @@
+# Purpose:     Manifest of the FFmpeg adapter.
+# Responsibilities: package data, the optional FFmpeg dependencies and lint
+#              inheritance.
+# Does not own: the interfaces it implements (see aa-platform and aa-adapter-sdl).
+# Dependencies: aa-adapter-sdl, aa-core, aa-platform; FFmpeg 7 with the `ffmpeg`
+#              feature.
+# Consumer:    cargo.
+# Constraints: the `ffmpeg` feature needs the FFmpeg development packages and
+#              libclang, so it is off by default and ARM64 cross-builds need
+#              none. FFmpeg with added pixel formats, such as Raspberry Pi OS's,
+#              does not compile.
+# Schema:      https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[package]
+name = "aa-adapter-ffmpeg"
+version = "0.2.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[features]
+# Builds the decoder, speakers and microphone. Without it the crate is empty.
+ffmpeg = ["dep:aa-adapter-sdl", "dep:aa-core", "dep:aa-platform", "dep:ffmpeg-next"]
+
+[dependencies]
+aa-adapter-sdl = { path = "../aa-adapter-sdl", optional = true, features = ["sdl"] }
+aa-core = { path = "../aa-core", optional = true }
+aa-platform = { path = "../aa-platform", optional = true }
+# Bindings to FFmpeg. License: WTFPL.
+ffmpeg-next = { version = "9.1", optional = true, default-features = false, features = ["codec", "format", "device"] }
+
+[lints]
+workspace = true

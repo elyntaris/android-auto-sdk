@@ -12,7 +12,7 @@
 //!
 //! Dependencies: `aa-runtime`, `aa-core`, `aa-tls`, `aa-platform`,
 //! `aa-adapter-tcp`, `aa-adapter-usb`, `aa-adapter-websocket`, `signal-hook`, and
-//! `aa-adapter-gstreamer` and `aa-adapter-sdl` with the `gstreamer` feature. The `cable` and `pages`
+//! `aa-adapter-sdl` with the `gstreamer` or `ffmpeg` feature. The `cable`, `media` and `pages`
 //! modules and, with the `wireless` feature, the `wireless` module.
 //!
 //! Constraints: prints no key text, message bytes or phone identity. Without a
@@ -38,8 +38,6 @@ use aa_core::{
     AudioStream, CloseReason, Engine, Event, FrameRate, HeadUnit, Interruption, Limits, Resolution,
     Service, TlsError, VideoConfig,
 };
-#[cfg(feature = "gstreamer")]
-use aa_platform::{AudioError, AudioOutput};
 use aa_platform::{
     AudioInput, KeySample, KeySource, TouchSource, Transport, TransportError, VideoError,
     VideoOutput,
@@ -50,10 +48,9 @@ use signal_hook::consts::{SIGINT, SIGTERM};
 use signal_hook::flag;
 
 use crate::cable::Cable;
+use crate::media::{self, Media};
 use crate::news::News;
-use crate::pages::{self, VideoFocus};
-#[cfg(feature = "gstreamer")]
-use crate::sound::Outputs;
+use crate::pages::VideoFocus;
 use crate::sound::Sound;
 
 /// Longest wait for a TCP connection. Project default.
@@ -131,7 +128,7 @@ pub(crate) trait Screen: VideoOutput + TouchSource + KeySource {
     }
 }
 
-#[cfg(feature = "gstreamer")]
+#[cfg(any(feature = "gstreamer", feature = "ffmpeg"))]
 impl Screen for aa_adapter_sdl::SdlDisplay {}
 
 /// Where the phone is.
@@ -216,6 +213,8 @@ pub(crate) struct Settings {
 /// `None` for the default.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Pipelines {
+    /// Media adapters, instead of the built ones.
+    pub media: Option<Media>,
     /// Decoder of the video, instead of the default one.
     pub video: Option<String>,
     /// Where each audio stream is played.
@@ -237,7 +236,7 @@ pub(crate) struct Pipelines {
 /// Returns the video to ask the phone for.
 ///
 /// Satisfies: F-08
-fn video_config(pipelines: &Pipelines) -> VideoConfig {
+pub(crate) fn video_config(pipelines: &Pipelines) -> VideoConfig {
     let portrait = pipelines
         .screen
         .is_some_and(|(width, height)| width < height);
@@ -731,13 +730,11 @@ pub(crate) fn run_command(settings: &Settings) -> Result<(), String> {
     let certificate = read(&settings.certificate)?;
     let key = read(&settings.key)?;
     let tls = TlsClient::new(&certificate, &key).map_err(|error| error.to_string())?;
-    let screen = open_shown(&settings.pipelines)?;
-    let mut app = App::new(tls, settings.link, screen);
+    let opened = media::open(&settings.pipelines)?;
+    let mut app = App::new(tls, settings.link, opened.screen);
     app.video = video_config(&settings.pipelines);
-    if app.screen.is_some() {
-        app.sound = open_sound(settings.pipelines.audio_out.as_deref());
-        app.microphone = open_microphone(settings.pipelines.audio_in.as_deref());
-    }
+    app.sound = opened.sound;
+    app.microphone = opened.microphone;
     let stop = Arc::clone(&app.stop);
     stop_on_signals(&stop)?;
     if let Link::Wireless(address) = settings.link {
@@ -778,26 +775,6 @@ fn stop_on_signals(stop: &Arc<AtomicBool>) -> Result<(), String> {
     Ok(())
 }
 
-/// Returns the UI service if `pipelines` names one, or else the window. The
-/// service needs the `gstreamer` feature, for its sound and microphone.
-///
-/// # Errors
-///
-/// A message for the user if it cannot be opened.
-fn open_shown(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String> {
-    let (Some(port), Some(token_file)) = (pipelines.web, &pipelines.web_token_file) else {
-        return open_screen(pipelines);
-    };
-    // Without it the phone would be offered sound that nothing plays.
-    if !cfg!(feature = "gstreamer") {
-        return Err("the UI service needs sound; build with the gstreamer feature, which --no-default-features leaves out".to_owned());
-    }
-    let size = video_config(pipelines).content_size();
-    let screen = pages::open(port, token_file, size)?;
-    say!("serving the UI on 127.0.0.1:{port}; its token is in {token_file}");
-    Ok(Some(Box::new(screen)))
-}
-
 /// Returns the services of a head unit with a window that shows `video`.
 ///
 /// Satisfies: F-08, F-09
@@ -815,93 +792,6 @@ fn window_services(video: VideoConfig) -> Vec<Service> {
         Service::navigation(NAVIGATION_CHANNEL),
         Service::phone_status(PHONE_STATUS_CHANNEL),
     ]
-}
-
-/// Opens a window that shows what the decoder of `pipelines`, or else the
-/// default one, gives.
-///
-/// # Errors
-///
-/// A message for the user if there is no display or `GStreamer` cannot decode.
-#[cfg(feature = "gstreamer")]
-fn open_screen(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String> {
-    use aa_adapter_gstreamer::GstDecoder;
-    use aa_adapter_sdl::{Decoder, Sdl};
-
-    let video = video_config(pipelines);
-    let decoder = pipelines.video.clone();
-    let display = Sdl::start()
-        .map_err(|error| format!("no window: {error}"))?
-        .display(
-            video.resolution.size(),
-            (video.margin_width, video.margin_height),
-            move |pictures| {
-                let decoder = GstDecoder::new(decoder.as_deref(), pictures)?;
-                Ok(Box::new(decoder) as Box<dyn Decoder>)
-            },
-        )
-        .map_err(|error| error.to_string())?;
-    Ok(Some(Box::new(display)))
-}
-
-/// Returns no window: this build cannot open one.
-///
-/// # Errors
-///
-/// A message for the user if `pipelines` names any.
-#[cfg(not(feature = "gstreamer"))]
-fn open_screen(pipelines: &Pipelines) -> Result<Option<Box<dyn Screen>>, String> {
-    if *pipelines == Pipelines::default() {
-        return Ok(None);
-    }
-    Err("this build has no window or sound; build with the gstreamer feature, which --no-default-features leaves out".to_owned())
-}
-
-/// Opens the speakers that `pipeline` describes, `autoaudiosink` if none, or
-/// says why there is no sound and returns `None`.
-#[cfg(feature = "gstreamer")]
-fn open_sound(pipeline: Option<&str>) -> Option<Sound> {
-    let pipeline = pipeline.unwrap_or("autoaudiosink").to_owned();
-    let open = move |stream: AudioStream| {
-        aa_adapter_gstreamer::GstAudioOutput::new(
-            &pipeline,
-            stream.sample_rate_hz(),
-            stream.channels(),
-        )
-        .map(|output| Box::new(output) as Box<dyn AudioOutput>)
-    };
-    let outputs = move || -> Result<Outputs, AudioError> {
-        Ok([
-            open(AudioStream::Media)?,
-            open(AudioStream::Speech)?,
-            open(AudioStream::System)?,
-        ])
-    };
-    Sound::new(outputs)
-        .map_err(|error| complain!("no sound: {error}"))
-        .ok()
-}
-
-/// Returns the microphone that `pipeline` describes, `autoaudiosrc` if none,
-/// which is not opened yet, or says why there is none.
-#[cfg(feature = "gstreamer")]
-fn open_microphone(pipeline: Option<&str>) -> Option<Box<dyn AudioInput>> {
-    aa_adapter_gstreamer::GstAudioInput::new(pipeline.unwrap_or("autoaudiosrc"))
-        .map(|input| Box::new(input) as Box<dyn AudioInput>)
-        .map_err(|error| complain!("no microphone: {error}"))
-        .ok()
-}
-
-/// Returns no microphone: this build has no window either.
-#[cfg(not(feature = "gstreamer"))]
-fn open_microphone(_pipeline: Option<&str>) -> Option<Box<dyn AudioInput>> {
-    None
-}
-
-/// Returns no speakers: this build has no window either.
-#[cfg(not(feature = "gstreamer"))]
-fn open_sound(_pipeline: Option<&str>) -> Option<Sound> {
-    None
 }
 
 /// Switches the phone to accessory mode and opens it, resetting it first if
@@ -1752,27 +1642,5 @@ mod tests {
         pump(&mut app, &mut engine, &mut phone);
         // Mode 1: projected.
         assert_eq!(focus(&mut phone), [1]);
-    }
-
-    /// A build that can play nothing refuses the UI service, which would offer
-    /// the phone sound and a microphone.
-    ///
-    /// Test case: TC-408
-    /// Verifies: F-19, I-08
-    #[test]
-    fn the_ui_service_needs_sound() {
-        // A build with `GStreamer` has both.
-        if cfg!(feature = "gstreamer") {
-            return;
-        }
-        let token = std::env::temp_dir().join("aa-service-unused-token");
-        let pipelines = Pipelines {
-            web: Some(1),
-            web_token_file: Some(token.to_string_lossy().into_owned()),
-            ..Pipelines::default()
-        };
-        let error = open_shown(&pipelines).err().expect("refused");
-        assert!(error.contains("gstreamer"), "{error}");
-        assert!(!token.exists());
     }
 }
