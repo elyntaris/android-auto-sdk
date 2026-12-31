@@ -194,9 +194,6 @@ impl SdlDisplay {
     /// Shows the own screen when the phone asks for the head unit's, and the
     /// video when it asks to show that again. Other events change nothing.
     ///
-    /// Not verified with a phone: that its "Exit" icon sends this request (see
-    /// issue #146).
-    ///
     /// Satisfies: F-08, DS-11
     pub fn follow(&mut self, event: &aa_core::Event) {
         if let aa_core::Event::VideoFocusRequested { native, .. } = *event {
