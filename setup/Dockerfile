@@ -10,6 +10,8 @@
 # Consumer:     docker build, with the repository root as the context.
 # Constraints:  holds no credential. Run the development image with the user ID
 #               that owns the mounted checkout, or Git refuses to read it.
+#               Every build needs BuildKit, for the cache mounts of the service:
+#               the older builder runs that stage for the development image too.
 # Schema:       https://docs.docker.com/reference/dockerfile/
 
 FROM debian:13 AS dev
@@ -60,7 +62,17 @@ CMD ["sh", "scripts/ci.sh"]
 FROM dev AS build
 COPY . /src
 WORKDIR /src
-RUN CARGO_TARGET_DIR=/tmp/target cargo build --release --locked -p aa-service --features wireless,ffmpeg
+# The caches outlive the image, so a change to the source does not compile the
+# dependencies again. They are shared by every checkout, and cargo compares file
+# times: without touch, an older checkout would get the binary of a newer one.
+# The binary is copied out, as a later stage cannot read a cache. "locked" keeps
+# another build from replacing it before the copy. The id names the base image,
+# so that a new one does not reuse output built against old system libraries.
+RUN --mount=type=cache,target=/opt/cargo/registry \
+    --mount=type=cache,id=aa-target-debian13,target=/tmp/target,sharing=locked \
+    find crates -exec touch {} + \
+ && CARGO_TARGET_DIR=/tmp/target cargo build --release --locked -p aa-service --features wireless,ffmpeg \
+ && cp /tmp/target/release/aa-service /tmp/
 
 # The plugins decode the video and reach a PulseAudio or ALSA sound device. The
 # FFmpeg libraries do the same for --media ffmpeg.
@@ -71,7 +83,7 @@ RUN apt-get update \
       gstreamer1.0-libav gstreamer1.0-pulseaudio gstreamer1.0-alsa libsdl2-2.0-0 \
       libavcodec61 libavformat61 libavutil59 libavdevice61 \
  && rm -rf /var/lib/apt/lists/*
-COPY --from=build /tmp/target/release/aa-service /usr/local/bin/
+COPY --from=build /tmp/aa-service /usr/local/bin/
 # Any user ID may run it, and GStreamer writes its plugin list under HOME.
 ENV HOME=/tmp
 ENTRYPOINT ["aa-service"]
