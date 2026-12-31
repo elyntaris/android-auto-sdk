@@ -157,7 +157,7 @@ fn run(commands: &Receiver<Command>, wake: &Sender<Command>, ready: &Sender<Resu
         let video = sdl.video()?;
         let events = sdl.event_pump()?;
         // Without sound the window still works; opening a device says why.
-        let devices = Devices::new(sdl.audio());
+        let devices = Devices::new(sdl.clone());
         Ok((sdl, video, events, devices))
     });
     let (_sdl, video, mut events, devices) = match started {

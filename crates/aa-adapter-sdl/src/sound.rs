@@ -105,8 +105,10 @@ struct Speaker {
 
 /// The open devices, on the SDL thread.
 pub(crate) struct Devices {
-    /// SDL's audio, or why there is none.
-    audio: Result<sdl2::AudioSubsystem, String>,
+    /// SDL, to start its audio with.
+    sdl: sdl2::Sdl,
+    /// SDL's audio, or why there is none, once a device was asked for.
+    audio: Option<Result<sdl2::AudioSubsystem, String>>,
     /// Open speakers by number.
     speakers: HashMap<u64, Speaker>,
     /// Open microphones by number.
@@ -114,10 +116,12 @@ pub(crate) struct Devices {
 }
 
 impl Devices {
-    /// Returns no open devices over `audio`.
-    pub(crate) fn new(audio: Result<sdl2::AudioSubsystem, String>) -> Self {
+    /// Returns no open devices over `sdl`. SDL's audio is not started yet,
+    /// because starting it waits for the sound server.
+    pub(crate) fn new(sdl: sdl2::Sdl) -> Self {
         Self {
-            audio,
+            sdl,
+            audio: None,
             speakers: HashMap::new(),
             microphones: HashMap::new(),
         }
@@ -181,13 +185,24 @@ impl Devices {
         }
     }
 
+    /// Returns SDL's audio, which the first call starts.
+    ///
+    /// # Errors
+    ///
+    /// The reason SDL gave on that call.
+    fn audio(&mut self) -> Result<&sdl2::AudioSubsystem, String> {
+        let sdl = &self.sdl;
+        let audio = self.audio.get_or_insert_with(|| sdl.audio());
+        audio.as_ref().map_err(Clone::clone)
+    }
+
     /// Returns running speakers.
     ///
     /// # Errors
     ///
     /// The reason SDL gives.
-    fn speakers_for(&self, rate_hz: u32, channels: u8) -> Result<AudioQueue<i16>, String> {
-        let audio = self.audio.as_ref()?;
+    fn speakers_for(&mut self, rate_hz: u32, channels: u8) -> Result<AudioQueue<i16>, String> {
+        let audio = self.audio()?;
         let queue = audio.open_queue::<i16, _>(None, &spec(rate_hz, channels, None)?)?;
         queue.resume();
         Ok(queue)
@@ -199,11 +214,11 @@ impl Devices {
     ///
     /// The reason SDL gives.
     fn microphone(
-        &self,
+        &mut self,
         rate_hz: u32,
         recorded: SyncSender<Vec<u8>>,
     ) -> Result<AudioDevice<Recorder>, String> {
-        let audio = self.audio.as_ref()?;
+        let audio = self.audio()?;
         let wanted = spec(rate_hz, 1, Some(RECORDED_SAMPLES))?;
         let device = audio.open_capture(None, &wanted, |_| Recorder { recorded })?;
         device.resume();

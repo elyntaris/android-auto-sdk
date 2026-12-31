@@ -377,8 +377,9 @@ fn record(capture: &Capture, opened: &Sender<Result<(), String>>) {
     if opened.send(Ok(())).is_err() {
         return;
     }
-    let mut packet = Packet::empty();
     while !capture.stop.load(Ordering::Relaxed) {
+        // A new one each time: reading over a filled packet does not free it.
+        let mut packet = Packet::empty();
         match packet.read(&mut input) {
             Ok(()) => {
                 let piece = packet.data().unwrap_or_default().to_vec();
