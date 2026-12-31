@@ -66,8 +66,9 @@ impl Sdl {
 
     /// Returns a window for video of `coded` pixels, of which `margins` columns
     /// and rows, half on each side, are not shown. `decoder` is called on the
-    /// thread of the window. The window appears with the first picture. One
-    /// window can be open at a time.
+    /// thread of the window. The window appears with the first picture, or with
+    /// the own screen if that is asked for first. One window can be open at a
+    /// time.
     ///
     /// # Errors
     ///
@@ -172,6 +173,56 @@ impl SdlDisplay {
     pub fn inject(&mut self, event: Event) {
         // A thread that ended is reported by `check`.
         let _ = self.commands.send(Command::Inject(Box::new(event)));
+    }
+
+    /// Shows the head unit's own screen with a button that leads back (`own`),
+    /// or the video again. Use it when the phone asks for that screen, and
+    /// follow [`video_wanted`](Self::video_wanted). Never blocks.
+    ///
+    /// Satisfies: F-08, DS-11
+    pub fn set_own_screen(&mut self, own: bool) {
+        let was = self.shared.own.swap(own, Ordering::Relaxed);
+        if was == own {
+            return;
+        }
+        if !own {
+            self.shared.asked.fetch_add(1, Ordering::Relaxed);
+        }
+        // A thread that ended is reported by `check`.
+        let _ = self.commands.send(Command::OwnScreen);
+    }
+
+    /// Shows the own screen when the phone asks for the head unit's, and the
+    /// video when it asks to show that again. A session that closed leaves the
+    /// own screen too. Other events change nothing.
+    ///
+    /// Satisfies: F-08, DS-11
+    pub fn follow(&mut self, event: &aa_core::Event) {
+        match *event {
+            aa_core::Event::VideoFocusRequested { native, .. } => self.set_own_screen(native),
+            aa_core::Event::Closed(_) => self.drop_own_screen(),
+            _ => {}
+        }
+    }
+
+    /// Ends the own screen without counting it as asked: a new session needs
+    /// no pause before its video.
+    fn drop_own_screen(&mut self) {
+        if self.shared.own.swap(false, Ordering::Relaxed) {
+            // A thread that ended is reported by `check`.
+            let _ = self.commands.send(Command::OwnScreen);
+        }
+    }
+
+    /// Returns how often the video was asked for again after the own screen,
+    /// and whether it is wanted.
+    ///
+    /// Satisfies: F-08, DS-11
+    #[must_use]
+    pub fn video_wanted(&self) -> (u64, bool) {
+        // Pairs with the thread, which counts before it shows the video.
+        let wanted = !self.shared.own.load(Ordering::Acquire);
+        (self.shared.asked.load(Ordering::Relaxed), wanted)
     }
 
     /// Returns why the window is gone, if it is.
@@ -280,7 +331,8 @@ impl TouchSource for SdlDisplay {
         self.touches.pop_front()
     }
 
-    /// Drops the fingers, the events and the touches that wait.
+    /// Drops the fingers, the events and the touches that wait, and leaves the
+    /// own screen, so that a new session starts with the video.
     ///
     /// Satisfies: F-07, F-09, DS-11
     fn reset_touch(&mut self) {
@@ -288,6 +340,7 @@ impl TouchSource for SdlDisplay {
         self.shared.pointers_lost.store(false, Ordering::Relaxed);
         self.tracker.handle(PointerEvent::Cancel);
         self.touches.clear();
+        self.drop_own_screen();
     }
 }
 

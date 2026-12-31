@@ -118,7 +118,9 @@ The service serves a demo page on its own port. The page takes the token from th
 chromium "http://127.0.0.1:8765/#$(cat "$XDG_RUNTIME_DIR/android-auto.token")"
 ```
 
-The page shows the video, two buttons to show and hide it, the state and the news. The token is visible to other programs of your computer while it is on a command line.
+The page shows the video, two buttons to show and hide it, the state and the news. When the phone asks for your screen, the page shows its own, with one button that goes back. This is not verified with a phone: see [issue #146](https://github.com/honghai25985/android-auto-sdk/issues/146).
+
+The token is visible to other programs of your computer while it is on a command line.
 
 ## Use the web component
 
