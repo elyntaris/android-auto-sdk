@@ -1,8 +1,9 @@
 //! The one thread that calls SDL: the window, its events, the decoder and the
 //! sound devices.
 //!
-//! Responsibilities: making the window at the first picture, drawing, scaling,
-//! and turning SDL events into pointer and key events.
+//! Responsibilities: making the window at the first picture or for
+//! the own screen, drawing, scaling, and turning SDL events into pointer and key
+//! events.
 //!
 //! Does not own: what an event means (see `tracker` and `keys`) or decoding.
 //!
@@ -274,7 +275,8 @@ impl Window {
     }
 
     /// Serves the window until its handle closes it. The window on the screen
-    /// appears with the first picture.
+    /// appears with the first picture, or with the own screen if the phone asks
+    /// for that before it sends one.
     fn serve(
         &mut self,
         video: &sdl2::VideoSubsystem,
@@ -285,7 +287,9 @@ impl Window {
             if !self.step(commands, events) {
                 return;
             }
-            if let Some(picture) = self.picture() {
+            let picture = self.picture();
+            // Without a window there is no button to ask for the video with.
+            if picture.is_some() || self.shared.own.load(Ordering::Relaxed) {
                 break picture;
             }
         };
@@ -313,17 +317,19 @@ impl Window {
         }
     }
 
-    /// Draws `first` and every picture after it.
+    /// Draws `first`, if there is one, and every picture after it.
     fn draw_until_closed(
         &mut self,
         canvas: &mut WindowCanvas,
         creator: &TextureCreator<WindowContext>,
-        first: Picture,
+        first: Option<Picture>,
         commands: &Receiver<Command>,
         events: &mut EventPump,
     ) {
         let mut texture: Option<Texture<'_>> = None;
-        let mut next = Some(first);
+        let mut next = first;
+        // The own screen may be all there is to draw.
+        self.redraw = true;
         loop {
             if let Some(picture) = next.take() {
                 if let Err(reason) = update(&mut texture, creator, &picture) {
@@ -332,8 +338,7 @@ impl Window {
                 self.redraw = true;
             }
             if std::mem::take(&mut self.redraw)
-                && let Some(texture) = &texture
-                && let Err(reason) = self.present(canvas, texture)
+                && let Err(reason) = self.present(canvas, texture.as_ref())
             {
                 self.lose_window(reason);
             }
@@ -347,14 +352,17 @@ impl Window {
         }
     }
 
-    /// Draws the own screen, or else the video without its margins, as
-    /// large as the window holds it in
-    /// its shape.
+    /// Draws the own screen, or else the video without its margins, as large
+    /// as the window holds it in its shape. Black until there is a picture.
     ///
     /// # Errors
     ///
     /// The reason SDL gives.
-    fn present(&self, canvas: &mut WindowCanvas, texture: &Texture<'_>) -> Result<(), String> {
+    fn present(
+        &self,
+        canvas: &mut WindowCanvas,
+        texture: Option<&Texture<'_>>,
+    ) -> Result<(), String> {
         if self.shared.own.load(Ordering::Relaxed) {
             return own::draw(canvas, self.size);
         }
@@ -368,7 +376,9 @@ impl Window {
         let place = Place::of(self.size, self.content);
         canvas.set_draw_color(Color::BLACK);
         canvas.clear();
-        canvas.copy(texture, source, place.rect())?;
+        if let Some(texture) = texture {
+            canvas.copy(texture, source, place.rect())?;
+        }
         canvas.present();
         Ok(())
     }

@@ -66,8 +66,9 @@ impl Sdl {
 
     /// Returns a window for video of `coded` pixels, of which `margins` columns
     /// and rows, half on each side, are not shown. `decoder` is called on the
-    /// thread of the window. The window appears with the first picture. One
-    /// window can be open at a time.
+    /// thread of the window. The window appears with the first picture, or with
+    /// the own screen if that is asked for first. One window can be open at a
+    /// time.
     ///
     /// # Errors
     ///
@@ -192,12 +193,24 @@ impl SdlDisplay {
     }
 
     /// Shows the own screen when the phone asks for the head unit's, and the
-    /// video when it asks to show that again. Other events change nothing.
+    /// video when it asks to show that again. A session that closed leaves the
+    /// own screen too. Other events change nothing.
     ///
     /// Satisfies: F-08, DS-11
     pub fn follow(&mut self, event: &aa_core::Event) {
-        if let aa_core::Event::VideoFocusRequested { native, .. } = *event {
-            self.set_own_screen(native);
+        match *event {
+            aa_core::Event::VideoFocusRequested { native, .. } => self.set_own_screen(native),
+            aa_core::Event::Closed(_) => self.drop_own_screen(),
+            _ => {}
+        }
+    }
+
+    /// Ends the own screen without counting it as asked: a new session needs
+    /// no pause before its video.
+    fn drop_own_screen(&mut self) {
+        if self.shared.own.swap(false, Ordering::Relaxed) {
+            // A thread that ended is reported by `check`.
+            let _ = self.commands.send(Command::OwnScreen);
         }
     }
 
@@ -327,10 +340,7 @@ impl TouchSource for SdlDisplay {
         self.shared.pointers_lost.store(false, Ordering::Relaxed);
         self.tracker.handle(PointerEvent::Cancel);
         self.touches.clear();
-        if self.shared.own.swap(false, Ordering::Relaxed) {
-            // Not counted: a new session needs no pause before its video.
-            let _ = self.commands.send(Command::OwnScreen);
-        }
+        self.drop_own_screen();
     }
 }
 
