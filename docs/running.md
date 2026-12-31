@@ -40,6 +40,7 @@ The application records from the default microphone only while the phone has it 
 ## Prerequisites
 
 - [Docker](https://docs.docker.com/engine/install/), an account that may run `docker`, and Git.
+- [BuildKit](https://docs.docker.com/build/buildkit/), to build either image. Some distributions package it separately, as `docker-buildx`.
 - Network access, to build the images.
 - For a real phone: a head unit certificate and private key in PEM format that you are allowed to use. The project provides none and no tool to obtain one.
 - For a real phone over USB: access to the phone, as in [USB setup](usb-setup.md).
@@ -65,7 +66,9 @@ The `service` target of [`setup/Dockerfile`](../setup/Dockerfile) holds `aa-serv
    cd android-auto-sdk
    ```
 
-2. Build the image. The first build compiles the application and its tools, so it takes several minutes.
+2. Build the image. The first build compiles the application and its tools, so it takes several minutes. Later builds reuse the compiled dependencies.
+
+   Docker keeps them on disk. `docker builder prune` removes the unused build cache of every project, including this one.
 
    ```bash
    docker build \
