@@ -263,7 +263,7 @@ TC-904 record. The developer ran the same command as [TC-901](#tc-901), against 
 |---|---|
 | Observed | `VersionAgreed { major: 6, minor: 2 }`, `Authenticated`, `ServicesAdvertised`. The link later failed on its own (`transport timed out`); the application reconnected after **500 ms** and reached `Authenticated` and `ServicesAdvertised` again, without a restart. |
 | Phone screen | "Android Auto encountered an error (Communication error 2 - The phone and the car are running incompatible software)" |
-| Conclusion | Authentication (F-05) succeeds with a real phone, given a certificate it trusts; the refusal in [TC-902](#tc-902) and [TC-903](#tc-903) (F-18) was specific to that other certificate, not to the TLS or authentication code. Service discovery completes, but the SDK offered no service at the time of this run: no video, audio or touch. This is why the phone's own screen still reports an error after this point. See [Run with a phone](running.md#run-with-a-phone). |
+| Conclusion | Authentication (F-05) succeeds with a real phone, given a certificate it trusts; the refusal in [TC-902](#tc-902) and [TC-903](#tc-903) (F-18) was specific to that other certificate, not to the TLS or authentication code. Service discovery completes, but the SDK offered no service at the time of this run: no video, audio or touch. This is why the phone's own screen still reports an error after this point. See [Run with a phone](docker.md#run-with-a-phone). |
 
 TC-905 record. The developer ran `aa-example run`, built with the `gstreamer` feature, against a real phone over USB. This was after the audio and microphone services and the video margins were added:
 

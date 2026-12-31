@@ -1,4 +1,4 @@
-# Running the service application
+# Running the service application with Docker
 
 This guide explains how to do these tasks with the service application in its Docker image:
 
@@ -22,7 +22,6 @@ The application records from the default microphone only while the phone has it 
 - [Assumptions](#assumptions)
 - [Build the image](#build-the-image)
 - [Start a container](#start-a-container)
-- [Arguments of the application](#arguments-of-the-application)
 - [Run against the fake phone](#run-against-the-fake-phone)
 - [Run with a phone](#run-with-a-phone)
 - [Run with any phone](#run-with-any-phone)
@@ -57,7 +56,10 @@ The application records from the default microphone only while the phone has it 
 
 ## Build the image
 
-The `service` target of [`setup/Dockerfile`](../setup/Dockerfile) holds `aa-service` with its `gstreamer`, `ffmpeg` and `wireless` features. To build without Docker, see [Native build](native-build.md).
+The `service` target of [`setup/Dockerfile`](../setup/Dockerfile) holds `aa-service` with its `gstreamer`, `ffmpeg` and `wireless` features.
+
+> [!TIP]
+> To build without Docker, see [Native build](native-build.md).
 
 1. Clone the repository and enter it. Run every command in this guide from there.
 
@@ -82,7 +84,7 @@ The `service` target of [`setup/Dockerfile`](../setup/Dockerfile) holds `aa-serv
 
 Put the certificate as `cert.pem` and the key as `key.pem` in a directory of your own, outside the repository. The image holds neither. In the commands, replace `<directory>` with the full path of that directory. Replace `vvvv:pppp` with the [USB ID](usb-setup.md#find-the-usb-id-of-the-phone) of the phone.
 
-A command has three parts: the Docker options, the image name `aa-service`, and the [arguments of the application](#arguments-of-the-application).
+A command has three parts: the Docker options, the image name `aa-service`, and the [arguments of the application](arguments.md).
 
 This command runs the [UI service](ui-service.md), which gives the screen to another application, with a phone over USB:
 
@@ -130,75 +132,6 @@ To show a window instead, remove the two `--ws-` arguments. Then add these Docke
 Without the `/dev/dri` options, the video output falls behind and the application starts new sessions.
 
 Not verified: the USB, sound, microphone and wireless options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
-
-## Arguments of the application
-
-The arguments follow the image name `aa-service`. A file path is a path in the container, such as `/data/cert.pem`.
-
-`aa-service` has two commands:
-
-| Command | What it does |
-|---|---|
-| `probe --usb-device vvvv:pppp` | Switches the phone to accessory mode and opens it |
-| `run` | Holds projection sessions until you press Enter or stop it with a signal |
-
-`run` takes these arguments in this order:
-
-1. `--cert <file>`: the certificate chain of the head unit, PEM.
-2. `--key <file>`: its private key, PEM.
-3. At most one [link](#choose-the-link). It can be left out.
-4. [Options](#options), in any order.
-
-### Choose the link
-
-The link decides where the application finds the phone.
-
-| Link arguments | The application takes |
-|---|---|
-| None | [Whichever phone is on USB](#run-with-any-phone) |
-| `--usb-device vvvv:pppp` | The named phone on USB |
-| `--tcp-connect <ip>:<port>` | The phone or stand-in that listens on that address |
-| `--wifi-listen <ip>:<port>` | A phone over Wi-Fi, and none on USB |
-| `--wifi-listen <ip>:<port>` with the option `--usb-device vvvv:pppp` | A phone over Wi-Fi, or the named phone on USB |
-
-A wireless run takes a USB phone only if you name it.
-
-### Combine arguments
-
-The application refuses a command line that breaks one of these rules. It prints its usage and ends with exit status `2`.
-
-| Arguments | Rule |
-|---|---|
-| `--usb-device`, `--tcp-connect`, `--wifi-listen` as the link | Choose at most one |
-| `--usb-device` among the options | Only with `--wifi-listen` |
-| `--wifi-ssid`, `--wifi-password-file`, `--wifi-bssid` | All three with `--wifi-listen`, none without it |
-| `--bt-phone` | Only with `--wifi-listen` |
-| `--ws-port`, `--ws-token-file` | Both or neither |
-| `--ws-port` and `--gs-video` | Not together: the UI service replaces the window |
-| `--media ffmpeg` and a `--gs-` option | Not together: those options describe GStreamer |
-| Any option | At most once |
-
-The image has every argument. A [native build](native-build.md#cargo-features) without a feature refuses some of them.
-
-### Options
-
-| Option | Meaning | Without it |
-|---|---|---|
-| `--wifi-ssid <name>` | Name of the network | |
-| `--wifi-password-file <file>` | File with the password | |
-| `--wifi-bssid <address>` | Hardware address of the access point | |
-| `--bt-phone <address>` | Paired phone to call | The application waits for the phone |
-| `--usb-device vvvv:pppp` | Phone that a wireless run also takes over USB | No phone on USB |
-| `--ws-port <port>` | Show the head unit in another application, see [UI service](ui-service.md) | A window |
-| `--ws-token-file <file>` | Where the service writes its token | |
-| `--video-size <size>` | Size of the video: `800x480`, `1280x720`, `1920x1080`, or the portrait sizes `720x1280` and `1080x1920` | `800x480`; `720x1280` for a portrait `--screen` |
-| `--screen <width>x<height>` | Size of your screen, whose shape the phone draws in, see [Fit the screen](#fit-the-screen) | The shape of the video |
-| `--media <name>` | Media framework: `gstreamer` or `ffmpeg`, see [Choose the media framework](#choose-the-media-framework) | `gstreamer` |
-| `--gs-video <pipeline>` | Video decoder | Software decoder |
-| `--gs-audio-out <pipeline>` | Where sound is played | `autoaudiosink` |
-| `--gs-audio-in <pipeline>` | What records the microphone | `autoaudiosrc` |
-
-[Show the video](#show-the-video) says more about the video and sound options. [Wireless setup](wireless-setup.md) explains the Wi-Fi options.
 
 ## Run against the fake phone
 
@@ -303,7 +236,8 @@ To see how the application recovers, add `--script` to the fake phone command in
 2. Run the command of [Start a container](#start-a-container) with the ID.
 3. Keep the phone unlocked. A working session prints `ServicesAdvertised`, as in step 5 of [Run against the fake phone](#run-against-the-fake-phone).
 
-To connect to the developer head unit server of a phone instead, use `--tcp-connect` with the address that reaches it.
+> [!TIP]
+> To connect to the developer head unit server of a phone instead, use `--tcp-connect` with the address that reaches it.
 
 The application does not check the certificate of the phone. See [Architecture: Credentials](architecture.md#ds-07-credentials).
 
@@ -342,7 +276,12 @@ Put the Wi-Fi password file in `<directory>` and give it as `/data/<file>`. Add 
 
 In the application arguments, replace `--usb-device vvvv:pppp` with the [wireless options](wireless-setup.md#run-the-application).
 
-To take the phone over USB as well, add `--usb-device vvvv:pppp` to that command, with the phone's ID as in [Run with a phone](#run-with-a-phone). USB setup must be done too, see [USB setup](usb-setup.md).
+To take the phone over USB as well, change the wireless command in two places:
+
+- add `--usb-device vvvv:pppp` to its application arguments;
+- add `-v /dev/bus/usb:/dev/bus/usb` and `--device-cgroup-rule 'c 189:* rmw'` to its Docker options.
+
+Use the phone's ID as in [Run with a phone](#run-with-a-phone). USB setup must be done too, see [USB setup](usb-setup.md).
 
 - While the phone is on USB, the session runs over USB and wireless Android Auto is refused. Bluetooth stays connected for calls.
 - Plugging the phone in ends a wireless session, and a USB session follows.
@@ -390,7 +329,8 @@ The window opens with the first picture, or with its own screen if the phone ask
 
 The "Exit" icon among the phone's applications leaves the phone's picture. The window then shows one button with a car on a small screen. Click or touch it, or press `Enter` in the window, to go back. The session goes on, so music and calls continue.
 
-To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone).
+> [!TIP]
+> To try the window without a phone, follow [Run against the fake phone](#run-against-the-fake-phone).
 
 Each click or touch on the window prints a line in the terminal of the fake phone, such as:
 
@@ -586,7 +526,8 @@ The image, based on Debian 13, holds the tools. The source code stays on your co
 
 Build the image again after `rust-toolchain.toml` changes.
 
-To run another command, add it at the end, for example `aa-sdk-dev cargo test --workspace`. For a shell, add `-it` before the image name and end with `aa-sdk-dev bash`.
+> [!TIP]
+> To run another command, add it at the end, for example `aa-sdk-dev cargo test --workspace`. For a shell, add `-it` before the image name and end with `aa-sdk-dev bash`.
 
 Run the container from a clone, not from a Git worktree: the credential check needs the repository data, which a worktree keeps elsewhere.
 
@@ -594,6 +535,7 @@ The image does not hold the tools of the [release checks](process.md#release-che
 
 ## Related documents
 
+- [Arguments of the service application](arguments.md)
 - [Native build](native-build.md)
 - [USB setup](usb-setup.md)
 - [Wireless setup](wireless-setup.md)

@@ -27,7 +27,7 @@ const REQUIREMENTS: &str = "\
 ";
 
 /// Design of the fixture: one section that covers every requirement.
-const ARCHITECTURE: &str = "## DS-01 Core, no I/O\n\nCovers: F-01, F-02, F-03\n";
+const ARCHITECTURE: &str = "### DS-01 Core, no I/O\n\nCovers: F-01, F-02, F-03\n";
 
 /// Source of the fixture crate, with one tagged item of each common kind.
 const SOURCE: &str = "\
@@ -207,7 +207,7 @@ fn process_ids_are_listed_and_linked() {
         "docs/process.md",
         "## Process requirements\n\n| ID | Requirement | Milestone |\n|---|---|---|\n\
          | <a id=\"p-01\"></a>P-01 | Traced. | M1 |\n\n\
-         ## PS-01 Gates\n\nCovers: P-01\n\n\
+         ### PS-01 Gates\n\nCovers: P-01\n\n\
          ## Evidence\n\n| ID | Evidence | Result |\n|---|---|---|\n| P-01 | Review. | pass |\n",
     );
     tree.write("crates/demo/tests/t.rs", &test_source("PT-001", "P-01"));
@@ -244,12 +244,12 @@ fn ids_stay_in_their_document() {
         ("docs/process.md", table("F-09")),
         (
             "docs/process.md",
-            "## DS-09 Gates\n\nCovers: F-01\n".to_owned(),
+            "### DS-09 Gates\n\nCovers: F-01\n".to_owned(),
         ),
         ("docs/process.md", table("D-01")),
         (
             "docs/architecture.md",
-            "## PS-01 Gates\n\nCovers: F-01\n".to_owned(),
+            "### PS-01 Gates\n\nCovers: F-01\n".to_owned(),
         ),
         (
             "docs/requirements.md",
@@ -304,7 +304,7 @@ fn ids_stay_in_their_document() {
 
     // A bad `Covers:` line is reported against the process document.
     tree.write("docs/requirements.md", REQUIREMENTS);
-    tree.write("docs/process.md", "## PS-01 Gates\n\nCovers: F-99\n");
+    tree.write("docs/process.md", "### PS-01 Gates\n\nCovers: F-99\n");
     assert!(tree.error().starts_with("docs/process.md:3: "));
 }
 
@@ -348,7 +348,7 @@ fn unknown_id_fails() {
     }
     tree.write("crates/demo/src/lib.rs", SOURCE);
 
-    tree.write("docs/architecture.md", "## DS-01 Core\n\nCovers: F-99\n");
+    tree.write("docs/architecture.md", "### DS-01 Core\n\nCovers: F-99\n");
     assert!(tree.error().starts_with("docs/architecture.md:3: "));
     tree.write("docs/architecture.md", ARCHITECTURE);
 
@@ -404,7 +404,7 @@ fn finished_milestone_gap_fails() {
 
     tree.write(
         "docs/architecture.md",
-        "## DS-01 Core\n\nCovers: F-01, F-03\n",
+        "### DS-01 Core\n\nCovers: F-01, F-03\n",
     );
     let error = tree.error();
     assert!(
@@ -645,23 +645,27 @@ fn malformed_design_fails() {
         path,
         &[
             (
-                &format!("{ARCHITECTURE}\n## DS-2 Short\n\nCovers: F-01\n"),
+                &format!("{ARCHITECTURE}\n### DS-2 Short\n\nCovers: F-01\n"),
                 5,
             ),
             (
-                &format!("{ARCHITECTURE}\n## DS-002 Long\n\nCovers: F-01\n"),
+                &format!("{ARCHITECTURE}\n### DS-002 Long\n\nCovers: F-01\n"),
                 5,
             ),
             (
-                &format!("{ARCHITECTURE}\n### DS-02 Deep\n\nCovers: F-01\n"),
+                &format!("{ARCHITECTURE}\n#### DS-02 Deep\n\nCovers: F-01\n"),
                 5,
             ),
-            ("## DS-01 Core\n\nCovers: F-01,\n", 3),
+            (
+                &format!("{ARCHITECTURE}\n## DS-02 Shallow\n\nCovers: F-01\n"),
+                5,
+            ),
+            ("### DS-01 Core\n\nCovers: F-01,\n", 3),
         ],
     );
     tree.write(
         path,
-        &format!("{ARCHITECTURE}\n```text\n## DS-09 Example\n```\n"),
+        &format!("{ARCHITECTURE}\n```text\n### DS-09 Example\n```\n"),
     );
     tree.matrix();
 }
@@ -828,7 +832,7 @@ fn wrapped_lists_fail() {
     for list in ["F-01\nF-02, F-03", "F-01\n, F-02, F-03"] {
         tree.write(
             "docs/architecture.md",
-            &format!("## DS-01 Core\n\nCovers: {list}\n"),
+            &format!("### DS-01 Core\n\nCovers: {list}\n"),
         );
         missed.extend(tree.missed(list, "docs/architecture.md:4: "));
     }

@@ -24,7 +24,7 @@ The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is t
 - [Docker](https://docs.docker.com/engine/install/) with [BuildKit](https://docs.docker.com/build/buildkit/), and Git.
 - Your own certificate and private key, for a real phone.
 
-[Prerequisites of the running guide](docs/running.md#prerequisites) lists what each way of running needs.
+[Prerequisites of the Docker guide](docs/docker.md#prerequisites) lists what each way of running needs.
 
 ## Assumptions
 
@@ -44,7 +44,10 @@ docker build \
     .
 ```
 
-Then [start a container](docs/running.md#start-a-container) with your certificate and a phone, or [try it against the fake phone](docs/running.md#run-against-the-fake-phone). To build on the host instead, see [Native build](docs/native-build.md).
+Then [start a container](docs/docker.md#start-a-container) with your certificate and a phone, or [try it against the fake phone](docs/docker.md#run-against-the-fake-phone). [Arguments of the service application](docs/arguments.md) lists what both ways of running accept.
+
+> [!TIP]
+> To build on the host instead, see [Native build](docs/native-build.md).
 
 ## Architecture overview
 
@@ -106,7 +109,7 @@ flowchart TD
 
 - `aa-service` chooses the adapters and connects them to the SDK.
 - The adapters do the USB, network, Bluetooth, media and window work.
-- GStreamer is the default for media. [`--media ffmpeg`](docs/running.md#choose-the-media-framework) uses FFmpeg instead.
+- GStreamer is the default for media. [`--media ffmpeg`](docs/docker.md#choose-the-media-framework) uses FFmpeg instead.
 - `aa-core` holds the protocol and does no input or output. `aa-platform` defines the interfaces that the adapters implement.
 - To support another platform, you write adapters. The core does not change.
 
@@ -118,11 +121,11 @@ flowchart TD
 
 Its features:
 
-- projection over [USB](docs/running.md#run-with-any-phone), [Wi-Fi](docs/wireless-setup.md) or TCP;
-- video, touch, keyboard, audio and microphone, see [Running the service application](docs/running.md);
+- projection over [USB](docs/docker.md#run-with-any-phone), [Wi-Fi](docs/wireless-setup.md) or TCP;
+- video, touch, keyboard, audio and microphone, see [Running the service application with Docker](docs/docker.md);
 - a [UI service](docs/ui-service.md) that gives the screen to another application.
 
-To start, follow [Running the service application](docs/running.md).
+To start, follow [Running the service application with Docker](docs/docker.md). [Arguments of the service application](docs/arguments.md) lists its command line.
 
 ## License
 
@@ -134,7 +137,8 @@ Protocol details are also taken from [open-android-auto](https://github.com/mrme
 
 ## Related documents
 
-- [Running the service application](docs/running.md): the Docker image, its arguments, build and tests
+- [Running the service application with Docker](docs/docker.md): the Docker image, build and tests
+- [Arguments of the service application](docs/arguments.md): the command line for Docker and native runs
 - [Native build](docs/native-build.md): build and run on the host
 - [Requirements](docs/requirements.md)
 - [Architecture](docs/architecture.md)

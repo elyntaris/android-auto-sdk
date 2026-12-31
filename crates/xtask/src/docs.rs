@@ -174,7 +174,7 @@ impl Docs {
         Ok(())
     }
 
-    /// Reads the `## DS-nn Title` or `## PS-nn Title` headings and their `Covers:` lines.
+    /// Reads the `### DS-nn Title` or `### PS-nn Title` headings and their `Covers:` lines.
     ///
     /// Fails on a `DS-` or `PS-` heading of another level or form, a duplicate ID,
     /// an ID of the other document, or a missing or invalid `Covers:` line.
@@ -192,8 +192,9 @@ impl Docs {
                 continue;
             }
             let id = title.split_whitespace().next().unwrap_or(title);
-            if level != 2 || !is_design_id(id) {
-                let message = "a design heading has the form `## DS-nn Title` or `## PS-nn Title`";
+            if level != 3 || !is_design_id(id) {
+                let message =
+                    "a design heading has the form `### DS-nn Title` or `### PS-nn Title`";
                 return Err(TraceError::at(file, line, message));
             }
             check_home(id, name, line)?;

@@ -7,18 +7,19 @@ The design of the Android Auto receiver SDK, for developers and integrators. Eac
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
 - [Overview](#overview)
-- [DS-01 Crates and dependency rule](#ds-01-crates-and-dependency-rule)
-- [DS-02 No-I/O core](#ds-02-no-io-core)
-- [DS-03 Transport](#ds-03-transport)
-- [DS-04 AOA setup](#ds-04-aoa-setup)
-- [DS-07 Credentials](#ds-07-credentials)
-- [DS-08 Framing and reassembly](#ds-08-framing-and-reassembly)
-- [DS-09 Session](#ds-09-session)
-- [DS-10 Services](#ds-10-services)
-- [DS-11 Video window](#ds-11-video-window)
-- [DS-12 Wireless start-up](#ds-12-wireless-start-up)
-- [DS-13 Hands-free calls](#ds-13-hands-free-calls)
-- [DS-14 A UI in another process](#ds-14-a-ui-in-another-process)
+- [Design sections](#design-sections)
+  - [DS-01 Crates and dependency rule](#ds-01-crates-and-dependency-rule)
+  - [DS-02 No-I/O core](#ds-02-no-io-core)
+  - [DS-03 Transport](#ds-03-transport)
+  - [DS-04 AOA setup](#ds-04-aoa-setup)
+  - [DS-07 Credentials](#ds-07-credentials)
+  - [DS-08 Framing and reassembly](#ds-08-framing-and-reassembly)
+  - [DS-09 Session](#ds-09-session)
+  - [DS-10 Services](#ds-10-services)
+  - [DS-11 Video window](#ds-11-video-window)
+  - [DS-12 Wireless start-up](#ds-12-wireless-start-up)
+  - [DS-13 Hands-free calls](#ds-13-hands-free-calls)
+  - [DS-14 A UI in another process](#ds-14-a-ui-in-another-process)
 - [Related documents](#related-documents)
 
 ## Prerequisites
@@ -71,7 +72,11 @@ Work is split into milestones. [Verification](verification.md#milestone-status) 
 
 Credentials are the main risk, so M0 tests them first. If a phone later rejects them, only the transport and AOA parts stay usable with a real phone.
 
-## DS-01 Crates and dependency rule
+## Design sections
+
+Each section states one part of the design.
+
+### DS-01 Crates and dependency rule
 
 Covers: I-01, I-03, I-04, I-07, I-08, F-14, F-15, F-16, T-07
 
@@ -134,7 +139,7 @@ An integrator connects the SDK to a platform by implementing its interfaces. [De
 | `aa-tls` | Transport Layer Security (TLS) client |
 | `aa-adapter-*` | OS and board adapters |
 | `aa-fake-phone` | Phone side of a session, for tests |
-| `aa-service` | [Service application](running.md) |
+| `aa-service` | [Service application](docker.md) and its [arguments](arguments.md) |
 
 Rules:
 
@@ -146,7 +151,7 @@ Rules:
 - The reference machines are Ubuntu x86_64 and, for aarch64, a Raspberry Pi 4B. The board runs 64-bit Raspberry Pi OS with desktop (Wayland) and has an HDMI display and USB touch.
 - Another computer or board that runs Linux **must** need no change outside adapters, applications and configuration.
 
-## DS-02 No-I/O core
+### DS-02 No-I/O core
 
 Covers: F-03, F-04, F-05, F-06, F-07, F-08, F-09, F-10, F-11, F-12, I-02, Q-01, Q-02
 
@@ -167,7 +172,7 @@ Protocol sources are the public AOA documentation, then GPL-3.0 projects.
 
 Each protocol fact must record its source in the code that uses it. Those projects are a reference, not a base to fork: they run their own asynchronous I/O. Code and message definitions may be adapted from the project that the [README](../README.md) credits, with the copyright notices and attribution that its license requires.
 
-## DS-03 Transport
+### DS-03 Transport
 
 Covers: F-02, F-07, F-13, I-05
 
@@ -186,7 +191,7 @@ flowchart LR
 - Over TCP, the SDK must be the client, except in a wireless session, where it must be the server (see [DS-12](#ds-12-wireless-start-up)).
 - The fake phone and session replay must allow tests without a phone.
 
-## DS-04 AOA setup
+### DS-04 AOA setup
 
 Covers: F-01
 
@@ -199,7 +204,7 @@ The USB adapter must discover USB devices, switch the phone to accessory mode, a
 - The reason for the reset is that the phone can stay silent, and accessory protocol requests have no effect on it.
 - The wait for the phone to return must be limited.
 
-## DS-07 Credentials
+### DS-07 Credentials
 
 Covers: F-05, F-18
 
@@ -219,7 +224,7 @@ flowchart LR
 
 A phone may reject a certificate at any time, for example after an update. The project cannot prevent this.
 
-## DS-08 Framing and reassembly
+### DS-08 Framing and reassembly
 
 Covers: F-03, Q-01, Q-02
 
@@ -235,7 +240,7 @@ flowchart LR
 
 [Frame protocol](design.md#frame-protocol) has the layout and the rules.
 
-## DS-09 Session
+### DS-09 Session
 
 Covers: F-03, F-04, F-05, F-06, F-07, F-18, Q-02, Q-04
 
@@ -256,7 +261,7 @@ flowchart LR
 
 [Session protocol](design.md#session-protocol) has the messages, states and time limits.
 
-## DS-10 Services
+### DS-10 Services
 
 Covers: F-06, F-08, F-09, F-10, F-11, F-12, Q-01, Q-02, Q-04, F-14, F-15, F-17
 
@@ -282,7 +287,7 @@ flowchart LR
 
 [Service protocol](design.md#service-protocol) has the messages and rules of each service.
 
-## DS-11 Video window
+### DS-11 Video window
 
 Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 
@@ -312,7 +317,7 @@ With the SDL2 window, pictures are copied from the decoder to the window.
 
 [SDL adapter](design.md#sdl-adapter) and [GStreamer adapter](design.md#gstreamer-adapter) and [FFmpeg adapter](design.md#ffmpeg-adapter) have the details and limits. [Service application](design.md#service-application) has the error handling.
 
-## DS-12 Wireless start-up
+### DS-12 Wireless start-up
 
 Covers: F-13
 
@@ -330,7 +335,7 @@ For a wireless session, the phone learns over Bluetooth which Wi-Fi network to j
 
 [Wireless start-up](design.md#wireless-start-up) has the messages and limits.
 
-## DS-13 Hands-free calls
+### DS-13 Hands-free calls
 
 Covers: F-16
 
@@ -345,9 +350,9 @@ Call audio does not travel over the session. It goes between the phone and the h
 - The integrator must provide a Bluetooth hands-free service and pair the phone.
 - The SDK must not handle call audio.
 
-[Hands-free calls](running.md#hands-free-calls) has the setup.
+[Hands-free calls](docker.md#hands-free-calls) has the setup.
 
-## DS-14 A UI in another process
+### DS-14 A UI in another process
 
 Covers: F-19
 

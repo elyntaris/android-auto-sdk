@@ -23,9 +23,10 @@ This guide is for developers who build that application.
 
 ## Prerequisites
 
-- A [native build](native-build.md) for the `cargo run` command below, with the certificate and key. The [Docker guide](running.md#start-a-container) runs the service from the image instead.
-- GStreamer, or FFmpeg with `--media ffmpeg`, because the service plays the sound and records the microphone.
-- SDL2, which the default build links. For GStreamer and SDL2, see the [Native build](native-build.md).
+- Your certificate and private key.
+- The [Docker image](docker.md#build-the-image) or a [native build](native-build.md).
+- A sound device and a microphone, because the service plays and records. The Docker image needs a PulseAudio or PipeWire sound server.
+- For a native build, SDL2 and GStreamer, or SDL2 and FFmpeg for `--media ffmpeg`. The image holds them.
 - A phone, over USB or [Wi-Fi](wireless-setup.md).
 - On the showing side, a browser or web view that decodes H.264 with WebCodecs, or your own H.264 decoder.
 
@@ -51,6 +52,41 @@ flowchart LR
 
 ## Start the service
 
+Start the service from the Docker image or from a native build. [Arguments of the service application](arguments.md) explains every argument.
+
+In both commands, `vvvv:pppp` is the USB ID of the phone. Leave out `--usb-device` to take [whichever phone is on USB](docker.md#run-with-any-phone).
+
+> [!TIP]
+> For a wireless run, see [Wireless setup](wireless-setup.md#run-the-application).
+
+### With Docker
+
+Put `cert.pem` and `key.pem` in a directory of your own, outside the repository. Replace `<directory>` with its full path.
+
+```bash
+docker run \
+    --rm -it \
+    --user "$(id -u):$(id -g)" \
+    --network host \
+    -v <directory>:/data \
+    -v /dev/bus/usb:/dev/bus/usb \
+    --device-cgroup-rule 'c 189:* rmw' \
+    -v "$XDG_RUNTIME_DIR/pulse/native":/run/pulse \
+    -e PULSE_SERVER=unix:/run/pulse \
+    aa-service run \
+        --cert /data/cert.pem \
+        --key /data/key.pem \
+        --usb-device vvvv:pppp \
+        --ws-port 8765 \
+        --ws-token-file /data/token
+```
+
+The token is then in `<directory>/token`. [Start a container](docker.md#start-a-container) explains the Docker options. The host needs the [USB access rule](usb-setup.md#allow-access-to-the-phone).
+
+Not verified: the USB and sound options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
+
+### From a native build
+
 In the repository root:
 
 ```bash
@@ -63,20 +99,21 @@ cargo run -p aa-service \
         --ws-token-file "$XDG_RUNTIME_DIR/android-auto.token"
 ```
 
-`vvvv:pppp` is the USB ID of the phone. Leave out `--usb-device` to take [whichever phone is on USB](running.md#run-with-any-phone). See [Running the service application](running.md). For a [wireless run](wireless-setup.md), also add `--features wireless` before `--`.
+### Port and token
 
-| Option | Meaning |
-|---|---|
-| `--ws-port <port>` | Port on `127.0.0.1`. It takes the place of the window, so `--gs-video` cannot be used with it |
-| `--ws-token-file <file>` | Where the token is written, readable by your user only. Required with `--ws-port` |
+`--ws-port` is the port on `127.0.0.1`. It takes the place of the window. `--ws-token-file` is where the service writes the token, readable by your user only.
 
 The port stays as you chose it. The token is new at every start, so your application must read the file again after the service restarts.
 
 `--video-size` and `--screen` set the shape of the video, as for the window.
 
+### Check that it started
+
 The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token is in` followed by the file. It prints `ServicesAdvertised` once a phone session is up.
 
 ## Run it as a systemd service
+
+The unit below runs a native build.
 
 [`android-auto.service`](../setup/android-auto.service) is a template of a systemd user unit. Its header says what to replace.
 
@@ -117,6 +154,9 @@ The service serves a demo page on its own port. The page takes the token from th
 ```bash
 chromium "http://127.0.0.1:8765/#$(cat "$XDG_RUNTIME_DIR/android-auto.token")"
 ```
+
+> [!TIP]
+> With Docker, read `<directory>/token` instead.
 
 The page shows the video, two buttons to show and hide it, the state and the news. When the phone asks for your screen, the page shows its own, with one button that goes back.
 
@@ -244,6 +284,7 @@ The protocol code is [`protocol.rs`](../crates/aa-adapter-websocket/src/protocol
 
 ## Related documents
 
-- [Running the service application](running.md)
+- [Running the service application with Docker](docker.md)
+- [Arguments of the service application](arguments.md)
 - [Wireless setup](wireless-setup.md)
 - [Design](design.md)

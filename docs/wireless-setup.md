@@ -26,13 +26,13 @@ Wi-Fi Protected Access 2 (WPA2) protects the network. The network has a name (se
 - An Android phone with wireless Android Auto, Bluetooth and Wi-Fi.
 - A Wi-Fi adapter that can be an access point, on 5 GHz for the command in [Create the access point](#create-the-access-point), and a Bluetooth adapter.
 - A second network connection if the computer must stay online: the access point adapter cannot join another network at the same time.
-- For the `cargo run` command below, a [native build](native-build.md). With the [Docker image](running.md#run-over-wi-fi), use only its application options.
+- The [Docker image](docker.md#build-the-image) or a [native build](native-build.md).
 - The packages of [Software to run over Wi-Fi](native-build.md#software-to-run-over-wi-fi):
   - NetworkManager (`nmcli`);
   - BlueZ (the Linux Bluetooth service, `bluetoothctl`);
   - PipeWire, for the Bluetooth hands-free service.
 - Administrator rights (`sudo`) for the firewall rule.
-- The tools and certificate of [Running the service application](running.md#prerequisites).
+- The tools and certificate of [Running the service application with Docker](docker.md#prerequisites).
 
 ## Assumptions
 
@@ -156,15 +156,66 @@ sudo ufw allow in on <adapter>
 
 ## Run the application
 
-Build and run with the `gstreamer` and `wireless` features. Take the values from these places:
+Run the application from the Docker image or from a native build. [Arguments of the service application](arguments.md) explains every argument. Take the values from these places:
 
 | Value | Where it comes from |
 |---|---|
-| `<certificate file>`, `<key file>` | Your own files, see [Running the service application](running.md#prerequisites) |
+| `<certificate file>`, `<key file>` | Your own files, see [Running the service application with Docker](docker.md#prerequisites) |
 | `10.42.0.1:5288` | The address and port of [Create the access point](#create-the-access-point), steps 5 and 6 |
 | `aa-head-unit` | The network name given in step 3 there |
 | `<access point address>` | Step 4 there |
 | `<phone address>` | [Pair the phone](#pair-the-phone), step 6 |
+
+### With Docker
+
+This command shows a window on an X11 desktop. Replace `<directory>` with the full path of the directory that holds `cert.pem` and `key.pem`.
+
+> [!TIP]
+> To take the phone over USB as well, see [Run over Wi-Fi](docker.md#run-over-wi-fi).
+
+> [!WARNING]
+> `apparmor=unconfined` removes the AppArmor protection of this container. The container can then talk to every service that your user can reach on the system D-Bus.
+
+1. Copy the password file to `<directory>`:
+
+   ```bash
+   install -m 600 ~/.config/aa-wifi-password <directory>/aa-wifi-password
+   ```
+
+2. Start the container:
+
+   ```bash
+   docker run \
+       --rm -it \
+       --user "$(id -u):$(id -g)" \
+       --network host \
+       -v <directory>:/data \
+       -v "$XDG_RUNTIME_DIR/pulse/native":/run/pulse \
+       -e PULSE_SERVER=unix:/run/pulse \
+       -v /run/dbus/system_bus_socket:/run/dbus/system_bus_socket \
+       --security-opt apparmor=unconfined \
+       --device /dev/dri \
+       --group-add "$(stat -c %g /dev/dri/renderD128)" \
+       --group-add "$(getent group video | cut -d: -f3)" \
+       -e DISPLAY="$DISPLAY" \
+       -v /tmp/.X11-unix:/tmp/.X11-unix \
+       -v "$XAUTHORITY":/tmp/xauthority \
+       -e XAUTHORITY=/tmp/xauthority \
+       aa-service run \
+           --cert /data/cert.pem \
+           --key /data/key.pem \
+           --wifi-listen 10.42.0.1:5288 \
+           --wifi-ssid aa-head-unit \
+           --wifi-password-file /data/aa-wifi-password \
+           --wifi-bssid <access point address> \
+           --bt-phone <phone address>
+   ```
+
+Not verified: these options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
+
+### From a native build
+
+Build and run with the `gstreamer` and `wireless` features:
 
 ```bash
 cargo run -p aa-service \
@@ -179,15 +230,9 @@ cargo run -p aa-service \
         --bt-phone <phone address>
 ```
 
-Keep Bluetooth and Wi-Fi of the phone on. If Android Auto does not start, pair the phone again while the application runs.
+### After the application starts
 
-| Option | Meaning |
-|---|---|
-| `--wifi-listen` | Address and port to listen on; the phone is told both |
-| `--wifi-ssid` | Name of the network, at most 32 bytes |
-| `--wifi-password-file` | File with the password, 8 to 63 bytes |
-| `--wifi-bssid` | Hardware address of the access point |
-| `--bt-phone` | Optional. The paired phone to call, see below |
+Keep Bluetooth and Wi-Fi of the phone on. If Android Auto does not start, pair the phone again while the application runs.
 
 The application calls the `--bt-phone` phone while no Bluetooth link and no session exist. The call comes **15 s** after the last call returned or the last exchange ended.
 
@@ -215,6 +260,12 @@ If you end Android Auto on the phone, the application calls and answers no phone
    nmcli connection delete aa-head-unit
    sudo ufw delete allow in on <adapter>
    rm ~/.config/aa-wifi-password
+   ```
+
+   With Docker, also remove the copy:
+
+   ```bash
+   rm <directory>/aa-wifi-password
    ```
 
 2. Remove the pairing on the computer, and also on the phone:
@@ -251,6 +302,7 @@ The application ends with exit status `1` for these.
 
 ## Related documents
 
-- [Running the service application](running.md)
+- [Running the service application with Docker](docker.md)
+- [Arguments of the service application](arguments.md)
 - [Design](design.md#wireless-start-up)
 - [Verification](verification.md)

@@ -6,6 +6,7 @@ This guide explains how to give a user access to a phone over USB on Linux. It a
 
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
+- [Automatic phone detection](#automatic-phone-detection)
 - [Find the USB ID of the phone](#find-the-usb-id-of-the-phone)
 - [Allow access to the phone](#allow-access-to-the-phone)
 - [Switch the phone to accessory mode](#switch-the-phone-to-accessory-mode)
@@ -25,9 +26,18 @@ This guide explains how to give a user access to a phone over USB on Linux. It a
 - The computer runs Linux with udev and systemd-logind, and you are logged in at the computer itself. The `uaccess` tag in the udev rule gives access to that user only.
 - Only one phone is connected. In accessory mode, phones cannot be told apart by their USB ID.
 
-## Find the USB ID of the phone
+## Automatic phone detection
 
-The `run` command can also [find the phone itself](running.md#run-with-any-phone). You still need the vendor ID for the access rule below.
+The `run` command finds the phone itself when you give no link: no `--usb-device`, `--tcp-connect` or `--wifi-listen`. [Run with any phone](docker.md#run-with-any-phone) lists what it asks and skips. This applies to the Docker image and to a native build, see [Arguments of the service application](arguments.md#choose-the-link).
+
+> [!IMPORTANT]
+> You still need the steps below in these cases:
+>
+> - the [access rule](#allow-access-to-the-phone) needs the vendor ID of the phone;
+> - the `probe` command needs `--usb-device`;
+> - a wireless run takes a USB phone only if you name it.
+
+## Find the USB ID of the phone
 
 A USB ID has the form `vvvv:pppp`: the vendor ID and the product ID, each with four hexadecimal digits.
 
@@ -121,6 +131,7 @@ The command prints errors to standard error. The exit status is `1` for a USB er
 ## Related documents
 
 - [Architecture: AOA setup](architecture.md#ds-04-aoa-setup)
-- [Running the service application](running.md)
+- [Running the service application with Docker](docker.md)
+- [Arguments of the service application](arguments.md)
 - [Verification](verification.md)
 - [AOA protocol](https://source.android.com/docs/core/interaction/accessories/aoa)
