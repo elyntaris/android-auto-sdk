@@ -19,6 +19,7 @@ How the current code implements the [architecture](architecture.md): source file
 - [Service application](#service-application)
 - [SDL adapter](#sdl-adapter)
 - [GStreamer adapter](#gstreamer-adapter)
+- [FFmpeg adapter](#ffmpeg-adapter)
 - [USB adapter](#usb-adapter)
 - [TCP adapter and TLS](#tcp-adapter-and-tls)
 - [Test support](#test-support)
@@ -102,6 +103,8 @@ classDiagram
     }
     namespace aa_adapter_sdl {
         class SdlDisplay
+        class SdlAudioOutput
+        class SdlAudioInput
         class Decoder {
             <<trait>>
         }
@@ -110,6 +113,11 @@ classDiagram
         class GstDecoder
         class GstAudioOutput
         class GstAudioInput
+    }
+    namespace aa_adapter_ffmpeg {
+        class FfmpegDecoder
+        class PulseOutput
+        class PulseInput
     }
 
     run ..> Host : calls
@@ -132,6 +140,11 @@ classDiagram
     Decoder <|.. GstDecoder
     AudioOutput <|.. GstAudioOutput
     AudioInput <|.. GstAudioInput
+    Decoder <|.. FfmpegDecoder
+    AudioOutput <|.. PulseOutput
+    AudioOutput <|.. SdlAudioOutput
+    AudioInput <|.. PulseInput
+    AudioInput <|.. SdlAudioInput
     Transport *-- TransportReader
     Transport *-- TransportWriter
     TransportReader <|.. ChunkReader : USB
@@ -151,7 +164,7 @@ classDiagram
 | `App`, `Screen`, `Sound` | [Service application](#service-application) |
 | Traits of `aa_platform` | [Platform interfaces](#platform-interfaces) |
 | Window, touch and keys | [SDL adapter](#sdl-adapter) |
-| Video decoder, speakers and microphone | [GStreamer adapter](#gstreamer-adapter) |
+| Video decoder, speakers and microphone | [GStreamer adapter](#gstreamer-adapter), [FFmpeg adapter](#ffmpeg-adapter) |
 | USB link | [USB adapter](#usb-adapter) |
 | TCP link and TLS | [TCP adapter and TLS](#tcp-adapter-and-tls) |
 
@@ -203,10 +216,14 @@ Each crate consists of a few source files. The table says what each one does. It
 | | [`decoder.rs`](../crates/aa-adapter-sdl/src/decoder.rs) | The decoder interface and pictures |
 | | [`tracker.rs`](../crates/aa-adapter-sdl/src/tracker.rs) | Pointer events to touch samples |
 | | [`keys.rs`](../crates/aa-adapter-sdl/src/keys.rs) | Window keys to head unit keys |
+| | [`sound.rs`](../crates/aa-adapter-sdl/src/sound.rs) | Speaker and microphone |
 | `aa-adapter-gstreamer` | [`decoder.rs`](../crates/aa-adapter-gstreamer/src/decoder.rs) | Video decoder |
 | | [`audio.rs`](../crates/aa-adapter-gstreamer/src/audio.rs) | Speaker and microphone |
 | | [`part.rs`](../crates/aa-adapter-gstreamer/src/part.rs) | Builds the replaceable part of a pipeline |
+| `aa-adapter-ffmpeg` | [`decoder.rs`](../crates/aa-adapter-ffmpeg/src/decoder.rs) | Video decoder |
+| | [`audio.rs`](../crates/aa-adapter-ffmpeg/src/audio.rs) | Speaker and microphone on PulseAudio |
 | `aa-service` | [`main.rs`](../crates/aa-service/src/main.rs) | Command line |
+| | [`media.rs`](../crates/aa-service/src/media.rs) | Chooses and opens the media adapters |
 | | [`session.rs`](../crates/aa-service/src/session.rs) | The host of the runner |
 | | [`cable.rs`](../crates/aa-service/src/cable.rs) | When USB has the phone in a wireless run |
 | | [`news.rs`](../crates/aa-service/src/news.rs) | The lines about the player, the route and the calls |
@@ -228,8 +245,8 @@ An integrator connects the SDK to a platform by implementing these interfaces.
 | `VideoOutput` | For video | `SdlDisplay` (`aa-adapter-sdl`) |
 | `TouchSource` | For touch | `SdlDisplay` (`aa-adapter-sdl`) |
 | `KeySource` | For buttons and a knob | `SdlDisplay` (`aa-adapter-sdl`) |
-| `AudioOutput` | For sound | `GstAudioOutput` (`aa-adapter-gstreamer`) |
-| `AudioInput` | For the microphone | `GstAudioInput` (`aa-adapter-gstreamer`) |
+| `AudioOutput` | For sound | `GstAudioOutput` (`aa-adapter-gstreamer`), `SdlAudioOutput` (`aa-adapter-sdl`), `PulseOutput` (`aa-adapter-ffmpeg`) |
+| `AudioInput` | For the microphone | `GstAudioInput` (`aa-adapter-gstreamer`), `SdlAudioInput` (`aa-adapter-sdl`), `PulseInput` (`aa-adapter-ffmpeg`) |
 
 `Host` is a trait of `aa-runtime`, and `Tls` is a trait of `aa-core`. The platform traits are in `aa-platform`. In the diagram, hollow arrows mean "implements".
 
@@ -906,9 +923,8 @@ sequenceDiagram
     participant R as run
     M->>C: run_command(settings)
     C->>T: new(certificate, key)
-    C->>C: open_shown(pipelines)
+    C->>C: media::open(pipelines)
     C->>A: new(tls, link, screen)
-    C->>C: open_sound and open_microphone
     C->>C: stop_on_signals and read_input (a signal or an empty line stops, words move the audio focus)
     C->>R: run(app, options, stop)
 ```
@@ -999,7 +1015,7 @@ The thread answers each phone that opens the link. It also calls the phone named
 
 ## SDL adapter
 
-One thread makes every SDL call: it owns the window, reads its events and runs the decoder. The handle that the session holds only sends to it and receives from it.
+One thread makes every SDL call: it owns the window and the sound devices, reads events and runs the decoder. The handle that the session holds only sends to it and receives from it.
 
 ```mermaid
 classDiagram
@@ -1007,6 +1023,8 @@ classDiagram
     class Sdl {
         +start()
         +display(coded, margins, decoder)
+        +audio_output(rate, channels)
+        +audio_input(rate)
     }
     class SdlDisplay {
         +inject(event)
@@ -1028,6 +1046,8 @@ classDiagram
         +handle(name, down, now)
     }
     Sdl ..> SdlDisplay : makes
+    Sdl ..> SdlAudioOutput : makes
+    Sdl ..> SdlAudioInput : makes
     SdlDisplay *-- TouchTracker
     SdlDisplay *-- KeyTracker
     Decoder ..> PictureSender : gives pictures
@@ -1072,6 +1092,9 @@ Rules:
 - When a key event was dropped, or the window lost the focus, every held key must be released.
   - When the window loses the focus, every finger must be lifted too.
 - A new session must start with no key held.
+- Each speaker must take sound without blocking and hold about **one second** of it: half in the program and half in the device.
+- The microphone must be open only between start and stop, and keep at most about a quarter of a second.
+- A device that SDL stops, such as an unplugged one, must be reported.
 - The SDL bindings must be behind a cargo feature that is off by default, so that the crate cross-compiles without SDL libraries.
 
 ## GStreamer adapter
@@ -1132,6 +1155,29 @@ Rules:
 - The adapter keeps what the protocol needs: the stream parser, the audio formats, the volume and the bounds.
 - The `GStreamer` bindings must be behind a cargo feature that is off by default, so that the crate cross-compiles without `GStreamer` libraries.
 - A replaceable part is a `gst-launch-1.0` description. One that cannot be used must be refused.
+
+## FFmpeg adapter
+
+`aa-adapter-ffmpeg` uses FFmpeg 7 through the `ffmpeg-next` bindings. `FfmpegDecoder` is a decoder of the [SDL adapter](#sdl-adapter). `PulseOutput` and `PulseInput` play and record through the PulseAudio devices of `libavdevice`.
+
+```mermaid
+flowchart LR
+    H264["H.264 from the phone"] --> Decoder["FfmpegDecoder"] --> Window["SdlDisplay"]
+    Samples["Audio samples"] --> Output["PulseOutput"] --> Server["PulseAudio server"]
+    Server --> Input["PulseInput"] --> Recorded["Microphone samples"]
+```
+
+Rules:
+
+- The video must be decoded in software, on several threads within one picture, so that no picture is held back.
+- A picture of more than **1920 by 1088** pixels must be refused before memory is allocated for it.
+- A damaged stream must be an error, not a patched picture.
+- A new stream must start with a new decoder, which keeps nothing of the old one.
+- Each sound device has its own thread, because FFmpeg blocks while it plays and records.
+- The adapter must give up on a PulseAudio server that does not answer within **2 seconds**. It must not open a device again until the program restarts.
+  - Later sessions then do not wait, and at most one thread stays blocked.
+- More than **one second** of waiting audio must be dropped. Closing a speaker drops what waits.
+- The bindings must be behind a cargo feature that is off by default.
 
 ## USB adapter
 

@@ -21,6 +21,7 @@ How the project is checked and traced, for developers and reviewers. The softwar
 - For automated gates:
   - `bash`, `git`, a C++ compiler such as `g++`, and `pkg-config`;
   - the `GStreamer` 1.22 development packages with its base, bad and libav plugins;
+  - libclang and the FFmpeg 7 development packages;
   - the SDL2 development package (see [Native build](native-build.md#install-on-the-host));
   - the Rust toolchain from `rust-toolchain.toml`;
   - the ARM64 cross linker `aarch64-linux-gnu-gcc`;

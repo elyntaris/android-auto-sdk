@@ -16,7 +16,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [features]
-# Builds the window. Without it the crate holds only the touch and key tracking.
+# Builds the window, speakers and microphone. Without it the crate holds only the touch and key tracking.
 sdl = ["dep:sdl2"]
 
 [dependencies]

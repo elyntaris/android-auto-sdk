@@ -6,7 +6,7 @@
 //! Does not own: USB access (see `aa-adapter-usb`) or the session (see
 //! `aa-runtime`).
 //!
-//! Dependencies: `aa-adapter-usb`, the `session`, `cable` and `pages` modules
+//! Dependencies: `aa-adapter-usb`, the `session`, `cable`, `media` and `pages` modules
 //! and, with the `wireless` feature, the `wireless` module over
 //! `aa-adapter-bluez`.
 //!
@@ -36,6 +36,7 @@ macro_rules! complain {
 }
 
 mod cable;
+mod media;
 mod news;
 mod pages;
 mod session;
@@ -52,6 +53,7 @@ use aa_adapter_usb::{
     AccessoryIdentity, AoaError, Bus, NusbBus, UsbId, is_accessory, open_accessory,
 };
 
+use media::Media;
 use session::{Link, Pipelines, Settings, USB_TIMEOUT, Wireless, run_command};
 
 /// Shown when the command line is not understood.
@@ -59,6 +61,7 @@ const USAGE: &str = "usage: aa-service probe --usb-device vvvv:pppp
        aa-service run --cert <file> --key <file> [--usb-device vvvv:pppp | --tcp-connect ip:port |
                   --wifi-listen ip:port --wifi-ssid <name> --wifi-password-file <file>
                   --wifi-bssid <address> [--bt-phone <address>] [--usb-device vvvv:pppp]]
+                  [--media gstreamer|ffmpeg]
                   [--video-size 800x480|1280x720|1920x1080|720x1280|1080x1920]
                   [--screen <width>x<height>]
                   [--gs-video <decoder> |
@@ -227,6 +230,15 @@ impl Network {
     }
 }
 
+/// Returns the media adapters that `text` names.
+///
+/// Satisfies: F-08
+fn media(text: &str) -> Option<Media> {
+    [Media::Gstreamer, Media::Ffmpeg]
+        .into_iter()
+        .find(|media| media.name() == text)
+}
+
 /// Returns the video size that `text` names.
 ///
 /// Satisfies: F-08
@@ -256,9 +268,10 @@ fn screen(text: &str) -> Option<(u16, u16)> {
 }
 
 /// Returns what the options at the end of `run` name, or `None` if an option
-/// is unknown, repeated or has no value, names a size that is not supported, or
-/// if both `--gs-video` and `--ws-port` are given, or one of `--ws-port` and
-/// `--ws-token-file` without the other.
+/// is unknown, repeated or has no value, names a size or media that is not
+/// supported, or if both `--gs-video` and `--ws-port` are given, a `--gs-`
+/// option with `--media ffmpeg`, or one of `--ws-port` and `--ws-token-file`
+/// without the other.
 fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
     let mut pipelines = Pipelines::default();
     let mut network = Network::default();
@@ -269,6 +282,10 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
         let slot = match name.as_str() {
             "--video-size" if pipelines.resolution.is_none() => {
                 pipelines.resolution = Some(resolution(value)?);
+                continue;
+            }
+            "--media" if pipelines.media.is_none() => {
+                pipelines.media = Some(media(value)?);
                 continue;
             }
             "--screen" if pipelines.screen.is_none() => {
@@ -296,7 +313,10 @@ fn parse_options(options: &[String]) -> Option<(Pipelines, Network)> {
     }
     let two_windows = pipelines.video.is_some() && pipelines.web.is_some();
     let half_a_service = pipelines.web.is_some() != pipelines.web_token_file.is_some();
-    (!two_windows && !half_a_service).then_some((pipelines, network))
+    let gs =
+        pipelines.video.is_some() || pipelines.audio_out.is_some() || pipelines.audio_in.is_some();
+    let two_media = gs && pipelines.media == Some(Media::Ffmpeg);
+    (!two_windows && !half_a_service && !two_media).then_some((pipelines, network))
 }
 
 /// Opens `phone` as an accessory, closes it again and returns the ID it has in
@@ -421,6 +441,7 @@ mod tests {
             "e",
         ]);
         let expected = Pipelines {
+            media: None,
             video: Some("c ! d".to_owned()),
             resolution: None,
             screen: None,
@@ -442,6 +463,33 @@ mod tests {
             assert!(run(bad).unwrap_err().contains(USAGE), "{bad:?}");
         }
     }
+    /// `--media` names the adapters, once, and `--gs-` options belong to
+    /// `GStreamer`.
+    ///
+    /// Test case: TC-449
+    /// Verifies: F-08, F-11, F-12
+    #[test]
+    fn the_media_adapters_are_taken_from_the_command_line() {
+        let run = "run --cert c.pem --key k.pem --tcp-connect 127.0.0.1:1";
+        for (value, media) in [("gstreamer", Media::Gstreamer), ("ffmpeg", Media::Ffmpeg)] {
+            let parsed = parse(&format!("{run} --media {value}"));
+            assert!(
+                matches!(&parsed, Ok(Request::Run(s)) if s.pipelines.media == Some(media)),
+                "{parsed:?}"
+            );
+        }
+        for bad in [
+            "--media",
+            "--media vlc",
+            "--media ffmpeg --media ffmpeg",
+            "--media ffmpeg --gs-video x",
+            "--gs-audio-out x --media ffmpeg",
+            "--media ffmpeg --gs-audio-in x",
+        ] {
+            assert!(parse(&format!("{run} {bad}")).is_err(), "{bad:?}");
+        }
+    }
+
     /// A wireless run needs the network's name, password file and access
     /// point; they mean nothing without `--wifi-listen`.
     ///

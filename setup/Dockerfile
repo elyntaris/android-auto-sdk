@@ -1,8 +1,8 @@
 # Purpose:      Images that build and test the SDK, and run the service.
 # Responsibilities: two images. The default one is for development: Debian 13
 #               packages, the toolchain of rust-toolchain.toml and cargo-deny.
-#               The "service" target holds aa-service, with wireless, and what it
-#               runs with.
+#               The "service" target holds aa-service, with wireless and FFmpeg, and
+#               what it runs with.
 # Does not own: the source code of the development image, which is mounted at
 #               /work, the tools of the release checks, or the certificate and
 #               key that the service needs.
@@ -15,13 +15,15 @@
 FROM debian:13 AS dev
 
 # libc6-dev-arm64-cross is what the ARM64 compiler needs to build C code. The
-# GStreamer and SDL2 packages build the adapters and run their tests.
+# GStreamer, SDL2 and FFmpeg packages build the adapters and run their tests;
+# libclang-dev is for the FFmpeg bindings.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       build-essential ca-certificates gcc-aarch64-linux-gnu git \
       libc6-dev-arm64-cross rustup \
       pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
       gstreamer1.0-plugins-base gstreamer1.0-plugins-bad gstreamer1.0-libav libsdl2-dev \
+      libclang-dev libavcodec-dev libavformat-dev libavutil-dev libavdevice-dev \
  && rm -rf /var/lib/apt/lists/*
 
 # The container runs as any user ID. Such a user has no home directory and must
@@ -58,14 +60,16 @@ CMD ["sh", "scripts/ci.sh"]
 FROM dev AS build
 COPY . /src
 WORKDIR /src
-RUN CARGO_TARGET_DIR=/tmp/target cargo build --release --locked -p aa-service --features wireless
+RUN CARGO_TARGET_DIR=/tmp/target cargo build --release --locked -p aa-service --features wireless,ffmpeg
 
-# The plugins decode the video and reach a PulseAudio or ALSA sound device.
+# The plugins decode the video and reach a PulseAudio or ALSA sound device. The
+# FFmpeg libraries do the same for --media ffmpeg.
 FROM debian:13 AS service
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
       gstreamer1.0-libav gstreamer1.0-pulseaudio gstreamer1.0-alsa libsdl2-2.0-0 \
+      libavcodec61 libavformat61 libavutil59 libavdevice61 \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /tmp/target/release/aa-service /usr/local/bin/
 # Any user ID may run it, and GStreamer writes its plugin list under HOME.
