@@ -4,7 +4,8 @@
 # Does not own: USB, TCP or Bluetooth access, which the adapters implement, or the session,
 #              which aa-runtime runs.
 # Dependencies: the SDK crates; signal-hook; aa-fake-phone and rcgen for tests; GStreamer
-#              and SDL2 unless built without the default `gstreamer` feature; aa-adapter-bluez with `wireless`.
+#              and SDL2 unless built without the default `gstreamer` feature; FFmpeg and SDL2
+#              with `ffmpeg`; aa-adapter-bluez with `wireless`.
 # Consumer:    cargo.
 # Constraints: an application, not a library; nothing depends on it.
 # Schema:      https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -21,11 +22,15 @@ default = ["gstreamer"]
 # Shows the video in a window, takes touches on it and plays its sound. Needs
 # GStreamer and SDL2.
 gstreamer = ["aa-adapter-gstreamer/gstreamer", "aa-adapter-sdl/sdl"]
+# The same window with FFmpeg 7 in place of GStreamer, or beside it. Needs
+# FFmpeg, libclang and SDL2.
+ffmpeg = ["aa-adapter-ffmpeg/ffmpeg", "aa-adapter-sdl/sdl"]
 # Projection over Wi-Fi, started over Bluetooth; needs Linux with BlueZ.
 wireless = ["dep:aa-adapter-bluez"]
 
 [dependencies]
 aa-adapter-bluez = { path = "../aa-adapter-bluez", optional = true }
+aa-adapter-ffmpeg = { path = "../aa-adapter-ffmpeg" }
 aa-adapter-gstreamer = { path = "../aa-adapter-gstreamer" }
 aa-adapter-sdl = { path = "../aa-adapter-sdl" }
 aa-adapter-tcp = { path = "../aa-adapter-tcp" }

@@ -45,6 +45,11 @@ pub struct Sdl {
 }
 
 impl Sdl {
+    /// Returns where the commands of the thread go.
+    pub(crate) fn commands(&self) -> &Sender<Command> {
+        &self.commands
+    }
+
     /// Starts SDL on a thread of its own, on the display of the environment.
     /// SDL does not take over the signals of the process.
     ///

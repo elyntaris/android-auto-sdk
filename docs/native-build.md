@@ -39,6 +39,7 @@ This guide builds the SDK and its service application on the host, without Docke
    - the ARM64 cross compiler, which builds ARM64 programs on the x86_64 host;
    - GStreamer, the media framework that decodes video and plays sound;
    - SDL2, the library of the video window;
+   - FFmpeg and libclang, for the `ffmpeg` feature;
    - [rustup](https://rustup.rs), the Rust toolchain manager.
 
    On a board, or any host that is not x86_64, leave out `gcc-aarch64-linux-gnu` and `libc6-dev-arm64-cross`.
@@ -48,6 +49,7 @@ This guide builds the SDK and its service application on the host, without Docke
    sudo apt install git build-essential gcc-aarch64-linux-gnu libc6-dev-arm64-cross rustup
    sudo apt install pkg-config libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
      gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav gstreamer1.0-alsa libsdl2-dev
+   sudo apt install libclang-dev libavcodec-dev libavformat-dev libavutil-dev libavdevice-dev
    ```
 
    The first `apt install` line is for the source code and the Rust build:
@@ -73,6 +75,13 @@ This guide builds the SDK and its service application on the host, without Docke
    | `gstreamer1.0-libav` | Decodes the video in software (`avdec_h264`) |
    | `gstreamer1.0-alsa` | Sound devices through ALSA (Advanced Linux Sound Architecture) |
    | `libsdl2-dev` | SDL2 and its development files: the video window, touch and keys |
+
+   The third `apt install` line is for the `ffmpeg` feature, which the quality gates build. It needs FFmpeg **7**:
+
+   | Package | Used for |
+   |---|---|
+   | `libclang-dev` | Makes the Rust bindings of FFmpeg during the build |
+   | `libavcodec-dev`, `libavformat-dev`, `libavutil-dev`, `libavdevice-dev` | FFmpeg development files: decoding and sound devices |
 
 2. Clone the repository and enter it. Run the next commands in this directory.
 
@@ -148,8 +157,17 @@ For a wireless run, add `--features wireless` before `--`. [`android-auto.servic
 
 | Feature | Default | Without it, the application refuses |
 |---|---|---|
-| `gstreamer` | On | `--ws-port`, `--ws-token-file` and the `--gs-` options |
+| `gstreamer` | On | `--media gstreamer` and the `--gs-` options |
+| `ffmpeg` | Off | `--media ffmpeg` |
 | `wireless` | Off | `--wifi-listen` |
+
+Without both `gstreamer` and `ffmpeg`, the application also refuses `--ws-port` and `--ws-token-file`.
+
+The `ffmpeg` feature needs FFmpeg **7**, libclang and SDL2, see [Install on the host](#install-on-the-host). Add the feature to the build:
+
+```bash
+cargo build -p aa-service --features ffmpeg
+```
 
 Without the GStreamer and SDL2 development packages, add `--no-default-features` to every `cargo` command. The application then has no window or sound, and the phone is offered nothing to show or play. Leave out `--video` for the fake phone.
 
@@ -176,6 +194,7 @@ BlueZ is the Linux Bluetooth service. D-Bus is the message system that programs 
 | Session over TCP (Transmission Control Protocol) | None | Nothing more | Linux and its C library |
 | USB | None | Nothing more; no `libusb` | The right to open the phone's USB device, see [USB setup](usb-setup.md) |
 | Window, video, sound, microphone, touch and keys | `gstreamer` | `pkg-config`, and the development files of GStreamer **1.22** or later and of SDL2 | See the list below the table |
+| The same with `--media ffmpeg` | `ffmpeg` | `pkg-config`, libclang, and the development files of FFmpeg **7** and of SDL2 | FFmpeg **7** and SDL2; a PulseAudio server for the UI service |
 | Wi-Fi | `wireless` | Nothing more | BlueZ on the system D-Bus, a Bluetooth adapter and a Wi-Fi network for the phone |
 | Hands-free calls | None | Nothing | BlueZ, a Bluetooth adapter, a hands-free service, a paired phone, speakers and a microphone |
 
@@ -215,6 +234,7 @@ Then follow [Wireless setup](wireless-setup.md).
 
 ## Known issues
 
+- On Raspberry Pi OS, a build with the `ffmpeg` feature fails to compile, because of the FFmpeg of that system. Use the [Docker image](running.md) there. See [issue #140](https://github.com/honghai25985/android-auto-sdk/issues/140).
 - Not verified: running without X11, Wi-Fi and calls on an embedded board, and installing the [wireless software](#software-to-run-over-wi-fi) on a fresh system. See [issue #130](https://github.com/honghai25985/android-auto-sdk/issues/130).
 
 ## Related documents

@@ -60,6 +60,7 @@ flowchart TD
         Tcp[aa-adapter-tcp]
         Bluez[aa-adapter-bluez]
         Gst[aa-adapter-gstreamer]
+        Ffmpeg[aa-adapter-ffmpeg]
         Sdl[aa-adapter-sdl]
         Web[aa-adapter-websocket]
     end
@@ -92,14 +93,20 @@ flowchart TD
     Gst -.-> Decoder
     Gst -.-> Speaker
     Gst -.-> Mic
+    Ffmpeg -.-> Decoder
+    Ffmpeg -.-> Speaker
+    Ffmpeg -.-> Mic
     Sdl -.-> Display
     Sdl -.-> Touch
     Sdl -.-> Keys
+    Sdl -.-> Speaker
+    Sdl -.-> Mic
     Web -.-> OtherUi
 ```
 
 - `aa-service` chooses the adapters and connects them to the SDK.
 - The adapters do the USB, network, Bluetooth, media and window work.
+- GStreamer is the default for media. [`--media ffmpeg`](docs/running.md#choose-the-media-framework) uses FFmpeg instead.
 - `aa-core` holds the protocol and does no input or output. `aa-platform` defines the interfaces that the adapters implement.
 - To support another platform, you write adapters. The core does not change.
 

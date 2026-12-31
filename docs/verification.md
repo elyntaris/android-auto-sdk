@@ -85,6 +85,15 @@ The other additional services are not built.
 
 The F-12 status covers the microphone messages against hand-written bytes. It also covers the application against a stand-in microphone and the fake phone, and recording from a `GStreamer` test source. A real phone has answered voice requests ([TC-910](#tc-910)).
 
+The `aa-adapter-ffmpeg` and SDL sound tests use these:
+
+- a test clip
+- SDL's dummy driver
+- a sound server that does not exist
+- a sound server that never answers
+
+Playing and recording through PulseAudio was checked by hand on a silent sink. With a phone, `--media ffmpeg` is checked in a window on x86_64 ([TC-954](#tc-954)). The UI service and aarch64 are not ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
+
 The F-11 status covers these items:
 
 - the audio and focus messages against hand-written bytes
@@ -218,6 +227,7 @@ Only what the record of 2026-12-29 below names has been repeated with the SDL2 w
 | <a id="tc-951"></a>TC-951 | With a phone over USB, run the application with `--screen 480x800`, then with `--screen 1280x480 --video-size 1280x720`. The phone's picture has each shape without black bars of its own. A click near the right and bottom edges acts where it is made. | F-08, F-09 | pass |
 | <a id="tc-952"></a>TC-952 | With a phone over USB on x86_64, run the service and open its demo page. Video and touch work, music goes on after the page closes, and a reload shows the video again. `systemctl --user stop` ends the service. | F-19 | not run |
 | <a id="tc-953"></a>TC-953 | The same on a Raspberry Pi 4B, with a moving map and two fingers. | F-19 | pass |
+| <a id="tc-954"></a>TC-954 | With a phone over USB on x86_64, run the service image with `--media ffmpeg` and a window. Taps act where they are made, music plays cleanly, a voice request is answered, and music gets quieter during navigation prompts. | F-08, F-09, F-11, F-12 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -543,6 +553,12 @@ The service was then run from the unit [`android-auto.service`](../setup/android
 Firefox trial. The same phone and Raspberry Pi 4B, on 2026-12-29. `aa-example` was built from commit `c5e616c`, with the demo page in Firefox ESR 153.
 
 The developer reported that it works; the video showed in the page. No list of steps was checked.
+
+TC-954 record. A Samsung phone with USB ID `04e8:6860` over USB and an x86_64 Linux computer with PipeWire, on 2026-12-31. The service image was built from commit `ce38c8c`.
+
+The developer confirmed all steps of the test. The log showed music and speech streams, and the microphone opening and closing with each voice session.
+
+The same run lost the link several times. Once the phone did not answer for about **36 minutes** while the application retried, and then a session started again. The cause is not known ([issue #143](https://github.com/honghai25985/android-auto-sdk/issues/143)).
 
 ## Milestone status
 

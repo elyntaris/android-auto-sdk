@@ -1,15 +1,18 @@
-//! The one thread that calls SDL: the window, its events and the decoder.
+//! The one thread that calls SDL: the window, its events, the decoder and the
+//! sound devices.
 //!
 //! Responsibilities: making the window at the first picture, drawing, scaling,
 //! and turning SDL events into pointer and key events.
 //!
 //! Does not own: what an event means (see `tracker` and `keys`) or decoding.
 //!
-//! Dependencies: `sdl2`, the `decoder` and `tracker` modules.
+//! Dependencies: `sdl2`, the `decoder`, `sound` and `tracker` modules.
 //!
 //! Constraints: SDL may be called from one thread of a process only, and serves
 //! one window at a time.
 
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -27,6 +30,7 @@ use sdl2::video::WindowContext;
 
 use crate::PointerEvent;
 use crate::decoder::{Decoder, Picture, PictureSender, Slot};
+use crate::sound::{Devices, SoundCommand};
 
 /// Longest wait for a command before the events of the window are read again.
 /// Choice of this program: short enough that a touch is not felt to wait.
@@ -62,6 +66,8 @@ pub(crate) enum Command {
     Inject(Box<Event>),
     /// Close the window and say when it is gone.
     Close(Sender<()>),
+    /// Open, play or close a sound device.
+    Sound(SoundCommand),
 }
 
 impl std::fmt::Debug for Command {
@@ -78,6 +84,7 @@ impl std::fmt::Debug for Command {
             Self::Picture => "Picture",
             Self::Inject(_) => "Inject",
             Self::Close(_) => "Close",
+            Self::Sound(_) => "Sound",
         })
     }
 }
@@ -149,9 +156,11 @@ fn run(commands: &Receiver<Command>, wake: &Sender<Command>, ready: &Sender<Resu
     let started = sdl2::init().and_then(|sdl| {
         let video = sdl.video()?;
         let events = sdl.event_pump()?;
-        Ok((sdl, video, events))
+        // Without sound the window still works; opening a device says why.
+        let devices = Devices::new(sdl.clone());
+        Ok((sdl, video, events, devices))
     });
-    let (_sdl, video, mut events) = match started {
+    let (_sdl, video, mut events, devices) = match started {
         Ok(parts) => parts,
         Err(error) => {
             let _ = ready.send(Err(error));
@@ -159,15 +168,22 @@ fn run(commands: &Receiver<Command>, wake: &Sender<Command>, ready: &Sender<Resu
         }
     };
     let _ = ready.send(Ok(()));
+    // Shared with the window, which serves the commands while it is open.
+    let devices = Rc::new(RefCell::new(devices));
     // The sender `wake` keeps this channel open, so the loop ends with the
     // process.
     while let Ok(command) = commands.recv() {
-        let Command::Open(opening) = command else {
-            continue;
+        let opening = match command {
+            Command::Open(opening) => opening,
+            Command::Sound(command) => {
+                devices.borrow_mut().obey(command);
+                continue;
+            }
+            _ => continue,
         };
         // Events of an earlier window are not this one's.
         for _ in events.poll_iter() {}
-        if let Some(mut window) = Window::open(*opening, wake) {
+        if let Some(mut window) = Window::open(*opening, wake, Rc::clone(&devices)) {
             window.serve(&video, commands, &mut events);
             let asked = window.done.take();
             // The decoder is gone before the handle goes on.
@@ -203,11 +219,17 @@ struct Window {
     redraw: bool,
     /// Who waits for the window to be gone.
     done: Option<Sender<()>>,
+    /// The sound devices of the thread.
+    devices: Rc<RefCell<Devices>>,
 }
 
 impl Window {
     /// Makes the decoder and tells the handle whether that worked.
-    fn open(opening: Opening, wake: &Sender<Command>) -> Option<Self> {
+    fn open(
+        opening: Opening,
+        wake: &Sender<Command>,
+        devices: Rc<RefCell<Devices>>,
+    ) -> Option<Self> {
         let slot = Slot::default();
         let pictures = PictureSender {
             slot: Arc::clone(&slot),
@@ -236,6 +258,7 @@ impl Window {
             broken: false,
             redraw: false,
             done: None,
+            devices,
         })
     }
 
@@ -360,6 +383,7 @@ impl Window {
         {
             self.fail(reason);
         }
+        self.devices.borrow().check();
         self.note_held();
         true
     }
@@ -399,6 +423,7 @@ impl Window {
                     .send(Err("a window is already open".to_owned()));
             }
             Command::Picture => {}
+            Command::Sound(command) => self.devices.borrow_mut().obey(command),
         }
         true
     }
