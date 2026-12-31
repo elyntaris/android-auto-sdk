@@ -213,6 +213,7 @@ Each crate consists of a few source files. The table says what each one does. It
 | | [`demo.html`](../crates/aa-adapter-websocket/web/demo.html) | Demo page of the component |
 | `aa-adapter-sdl` | [`display.rs`](../crates/aa-adapter-sdl/src/display.rs) | Handle of the window: video, touch and keys |
 | | [`thread.rs`](../crates/aa-adapter-sdl/src/thread.rs) | The SDL thread: window and events |
+| | [`own.rs`](../crates/aa-adapter-sdl/src/own.rs) | The own screen with the button back |
 | | [`decoder.rs`](../crates/aa-adapter-sdl/src/decoder.rs) | The decoder interface and pictures |
 | | [`tracker.rs`](../crates/aa-adapter-sdl/src/tracker.rs) | Pointer events to touch samples |
 | | [`keys.rs`](../crates/aa-adapter-sdl/src/keys.rs) | Window keys to head unit keys |
@@ -962,7 +963,9 @@ sequenceDiagram
     end
 ```
 
-Only the UI service acts on `publish`, `video_wanted` and the screen's `poll_focus`. It takes the video from the phone while its client shows none. It also takes the video for a moment when a client asks for it, so that the phone starts the video anew. A lost link ends a session without an event, so `App` publishes `Closed` then.
+The window and the UI service act on `publish` and `video_wanted`. Only the UI service acts on the screen's `poll_focus`. The application takes the video from the phone while the window shows its own screen, or while the client of the UI service shows none. The UI service also takes the video for a moment when a client asks for it, so that the phone starts the video anew.
+
+A lost link ends a session without an event, so `App` publishes `Closed` then.
 
 If the video falls behind (`VideoError::Full` or `Stream`), `drive` shuts the session down. After **three such sessions** in a row, `App` ends the program.
 
@@ -1073,6 +1076,8 @@ sequenceDiagram
 
 Rules:
 
+- The window must show its own screen when the service says that the phone asked for it. Only its button, or `Enter`, leads back. A new session starts with the video.
+  - No tap on that screen reaches the phone.
 - SDL must not take over the signals of the process.
 - The window must open with the first picture, at the size of the video without its margins, and keep that shape when resized.
 - Only the newest picture waits to be drawn.
