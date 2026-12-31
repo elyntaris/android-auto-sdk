@@ -56,8 +56,7 @@
   };
   aa.on('state', state => {
     document.getElementById('state').textContent = state;
-    // The phone asks for this screen; that its "Exit" icon does so is not
-    // verified with a phone (issue #146). Whatever comes
+    // The phone asks for this screen, as with its "Exit" icon. Whatever comes
     // after it, also a lost connection, brings the video back.
     if (state === 'head-unit-screen') {
       aa.show(false);

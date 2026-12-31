@@ -92,7 +92,7 @@ The `aa-adapter-ffmpeg` and SDL sound tests use these:
 - a sound server that does not exist
 - a sound server that never answers
 
-Playing and recording through PulseAudio was checked by hand on a silent sink. With a phone, `--media ffmpeg` is checked in a window on x86_64 ([TC-954](#tc-954)). The UI service and aarch64 are not ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
+Playing and recording through PulseAudio was checked by hand on a silent sink. With a phone, `--media ffmpeg` is checked in a window on x86_64 ([TC-954](#tc-954)). On aarch64, the UI service played music with it ([TC-956](#tc-956)). Its window and microphone there are not checked ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
 
 The F-11 status covers these items:
 
@@ -229,6 +229,7 @@ Only what the record of 2026-12-29 below names has been repeated with the SDL2 w
 | <a id="tc-953"></a>TC-953 | The same on a Raspberry Pi 4B, with a moving map and two fingers. | F-19 | pass |
 | <a id="tc-954"></a>TC-954 | With a phone over USB on x86_64, run the service image with `--media ffmpeg` and a window. Taps act where they are made, music plays cleanly, a voice request is answered, and music gets quieter during navigation prompts. | F-08, F-09, F-11, F-12 | pass |
 | <a id="tc-955"></a>TC-955 | With a phone over USB and a window, tap the "Exit" icon among the phone's applications. The window shows its own screen and music goes on. The button shows the phone's picture again, and taps act. A second round does the same. | F-08, F-09 | pass |
+| <a id="tc-956"></a>TC-956 | With a phone over USB, run the service and open its demo page. Tap the "Exit" icon among the phone's applications. The page shows its own screen and music goes on. Its button shows the phone's picture again. A second round does the same. | F-08, F-19 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -563,7 +564,9 @@ The same run lost the link several times. Once the phone did not answer for abou
 
 TC-955 record. A Samsung phone with USB ID `04e8:6860` over USB and a Raspberry Pi 4B, on 2026-12-31. The service image was an uncommitted build of this change, with trial head unit names.
 
-The developer reported that all steps work. The demo page's screen was not checked ([issue #146](https://github.com/honghai25985/android-auto-sdk/issues/146)).
+The developer reported that all steps work.
+
+TC-956 record. The same phone and computer, on 2026-12-31. The same image ran with `--media ffmpeg` and `--ws-port`, and Chromium showed the demo page. The developer reported that it works.
 
 ## Milestone status
 
