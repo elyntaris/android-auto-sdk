@@ -435,7 +435,10 @@ The application uses GStreamer unless you add `--media ffmpeg`. FFmpeg then repl
 - FFmpeg has no hardware decoding here, and the `--gs-` options do not apply.
 - The application gives up if the PulseAudio server of the UI service does not answer within 2 seconds. It then says `audio is off until the program restarts` and goes on without sound and microphone.
   - Check the server, then start the application again.
-- On aarch64, the window and the microphone are not verified with a phone. See [issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141).
+- With a phone, these are not verified ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)):
+    - the window and the microphone on aarch64;
+    - the UI service on x86_64;
+    - the UI service's microphone, voice requests, navigation prompts and system sounds.
 
 ### Replace the decoder, the speakers or the microphone
 

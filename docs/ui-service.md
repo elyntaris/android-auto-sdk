@@ -104,7 +104,7 @@ The service is ready when it prints `serving the UI on 127.0.0.1:8765; its token
    systemctl --user enable --now android-auto
    ```
 
-5. Check it. `systemctl --user status android-auto` must show `active (running)`.
+5. Check it. `systemctl --user status android-auto` must show `active (running)`. After an error, such as a wrong path, it shows `activating (auto-restart)` and tries again every **5 s**.
 
 The token is then in `$XDG_RUNTIME_DIR/android-auto.token`. Read the log with `journalctl --user -u android-auto`. It names what the phone plays and who calls.
 

@@ -92,7 +92,7 @@ The `aa-adapter-ffmpeg` and SDL sound tests use these:
 - a sound server that does not exist
 - a sound server that never answers
 
-Playing and recording through PulseAudio was checked by hand on a silent sink. With a phone, `--media ffmpeg` is checked in a window on x86_64 ([TC-954](#tc-954)). On aarch64, the UI service played music with it ([TC-956](#tc-956)). Its window and microphone there are not checked ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
+Playing and recording through PulseAudio was checked by hand on a silent sink. With a phone, `--media ffmpeg` is checked in a window on x86_64 ([TC-954](#tc-954)). On aarch64, the UI service played music with it ([TC-956](#tc-956)). Not checked are its window and microphone there, and the UI service on x86_64 ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
 
 The F-11 status covers these items:
 
