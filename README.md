@@ -21,7 +21,7 @@ The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is t
 
 ## Prerequisites
 
-- [Docker](https://docs.docker.com/engine/install/) and Git.
+- [Docker](https://docs.docker.com/engine/install/) with [BuildKit](https://docs.docker.com/build/buildkit/), and Git.
 - Your own certificate and private key, for a real phone.
 
 [Prerequisites of the running guide](docs/running.md#prerequisites) lists what each way of running needs.
