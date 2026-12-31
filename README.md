@@ -128,9 +128,9 @@ To start, follow [Running the service application](docs/running.md).
 
 GPL-3.0-or-later. See [LICENSE](LICENSE).
 
-This project refers to LIVI by Lasse Heitgres (https://github.com/f-io/LIVI), GPL-3.0. Parts of the protocol code and message definitions are based on it.
+This project refers to [LIVI](https://github.com/f-io/LIVI) by Lasse Heitgres, GPL-3.0. Parts of the protocol code and message definitions are based on it.
 
-Protocol details are also taken from open-android-auto by its contributors (https://github.com/mrmees/open-android-auto), GPL-3.0.
+Protocol details are also taken from [open-android-auto](https://github.com/mrmees/open-android-auto) by its contributors, GPL-3.0.
 
 ## Related documents
 
