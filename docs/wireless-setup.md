@@ -26,7 +26,8 @@ Wi-Fi Protected Access 2 (WPA2) protects the network. The network has a name (se
 - An Android phone with wireless Android Auto, Bluetooth and Wi-Fi.
 - A Wi-Fi adapter that can be an access point, on 5 GHz for the command in [Create the access point](#create-the-access-point), and a Bluetooth adapter.
 - A second network connection if the computer must stay online: the access point adapter cannot join another network at the same time.
-- The packages of [Software to run over Wi-Fi](setup.md#software-to-run-over-wi-fi):
+- For the `cargo run` command below, a [native build](native-build.md). With the [Docker image](running.md#run-over-wi-fi), use only its application options.
+- The packages of [Software to run over Wi-Fi](native-build.md#software-to-run-over-wi-fi):
   - NetworkManager (`nmcli`);
   - BlueZ (the Linux Bluetooth service, `bluetoothctl`);
   - PipeWire, for the Bluetooth hands-free service.
