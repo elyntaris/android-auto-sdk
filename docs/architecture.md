@@ -134,7 +134,7 @@ An integrator connects the SDK to a platform by implementing its interfaces. [De
 | `aa-tls` | Transport Layer Security (TLS) client |
 | `aa-adapter-*` | OS and board adapters |
 | `aa-fake-phone` | Phone side of a session, for tests |
-| `aa-service` | [Service application](running.md) |
+| `aa-service` | [Service application](docker.md) and its [arguments](arguments.md) |
 
 Rules:
 
@@ -345,7 +345,7 @@ Call audio does not travel over the session. It goes between the phone and the h
 - The integrator must provide a Bluetooth hands-free service and pair the phone.
 - The SDK must not handle call audio.
 
-[Hands-free calls](running.md#hands-free-calls) has the setup.
+[Hands-free calls](docker.md#hands-free-calls) has the setup.
 
 ## DS-14 A UI in another process
 

@@ -1,6 +1,9 @@
 # Native build
 
-This guide builds the SDK and its service application on the host, without Docker. It is for developers who work on the code or prepare a board. To run the application from its Docker image, see [Running the service application](running.md).
+This guide builds the SDK and its service application on the host, without Docker. It is for developers who work on the code or prepare a board.
+
+> [!TIP]
+> To run the application from its Docker image, see [Running the service application with Docker](docker.md).
 
 ## Table of Contents
 
@@ -129,7 +132,7 @@ The last line names the duration, such as ``Finished `dev` profile [unoptimized 
 
 ## Run the application
 
-The application takes the same [arguments](running.md#arguments-of-the-application) as in the container. Start it with `cargo run -p aa-service --`, and give paths on the host:
+The application takes the same [arguments](arguments.md) as in the container. Start it with `cargo run -p aa-service --`, and give paths on the host:
 
 ```bash
 cargo run -p aa-service \
@@ -139,7 +142,7 @@ cargo run -p aa-service \
         --usb-device vvvv:pppp
 ```
 
-For a run without a phone, make the certificate as in [Run against the fake phone](running.md#run-against-the-fake-phone). Start the fake phone in one terminal:
+For a run without a phone, make the certificate as in [Run against the fake phone](docker.md#run-against-the-fake-phone). Start the fake phone in one terminal:
 
 ```bash
 cargo run -p aa-fake-phone \
@@ -179,7 +182,7 @@ On a Raspberry Pi 4B, add this argument to decode in hardware:
 --gs-video "v4l2h264dec"
 ```
 
-The decoder needs its GStreamer plugin. See [Replace the decoder, the speakers or the microphone](running.md#replace-the-decoder-the-speakers-or-the-microphone).
+The decoder needs its GStreamer plugin. See [Replace the decoder, the speakers or the microphone](docker.md#replace-the-decoder-the-speakers-or-the-microphone).
 
 ## What a computer or board needs
 
@@ -234,12 +237,13 @@ Then follow [Wireless setup](wireless-setup.md).
 
 ## Known issues
 
-- On Raspberry Pi OS, a build with the `ffmpeg` feature fails to compile, because of the FFmpeg of that system. Use the [Docker image](running.md) there. See [issue #140](https://github.com/honghai25985/android-auto-sdk/issues/140).
+- On Raspberry Pi OS, a build with the `ffmpeg` feature fails to compile, because of the FFmpeg of that system. Use the [Docker image](docker.md) there. See [issue #140](https://github.com/honghai25985/android-auto-sdk/issues/140).
 - Not verified: running without X11, Wi-Fi and calls on an embedded board, and installing the [wireless software](#software-to-run-over-wi-fi) on a fresh system. See [issue #130](https://github.com/honghai25985/android-auto-sdk/issues/130).
 
 ## Related documents
 
-- [Running the service application](running.md)
+- [Running the service application with Docker](docker.md)
+- [Arguments of the service application](arguments.md)
 - [USB setup](usb-setup.md)
 - [Wireless setup](wireless-setup.md)
 - [Verification](verification.md)

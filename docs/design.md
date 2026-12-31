@@ -1288,4 +1288,5 @@ Rules:
 
 - [Architecture](architecture.md): approaches and boundaries.
 - [Verification](verification.md): tests and evidence.
-- [Running the service application](running.md).
+- [Running the service application with Docker](docker.md).
+- [Arguments of the service application](arguments.md).
