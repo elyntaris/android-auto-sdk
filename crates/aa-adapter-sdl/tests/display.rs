@@ -19,7 +19,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use aa_adapter_sdl::{Decoder, Picture, PictureSender, Sdl, SdlDisplay};
-use aa_core::{Event as SessionEvent, Key, TouchAction, TouchPointer};
+use aa_core::{CloseReason, Event as SessionEvent, Key, TouchAction, TouchPointer};
 use aa_platform::{KeySample, KeySource, TouchSample, TouchSource, VideoError, VideoOutput};
 use sdl2::event::{Event, WindowEvent};
 use sdl2::keyboard::{Keycode, Mod};
@@ -588,4 +588,13 @@ fn the_phone_says_which_screen_is_shown() {
             .follow(&SessionEvent::VideoFocusRequested { channel: 2, native });
         assert_eq!(window.display.video_wanted(), wanted);
     }
+    // A lost phone leaves no screen to go back from.
+    let native = true;
+    window
+        .display
+        .follow(&SessionEvent::VideoFocusRequested { channel: 2, native });
+    window
+        .display
+        .follow(&SessionEvent::Closed(CloseReason::LocalShutdown));
+    assert_eq!(window.display.video_wanted(), (1, true));
 }

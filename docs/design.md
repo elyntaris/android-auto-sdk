@@ -1076,10 +1076,10 @@ sequenceDiagram
 
 Rules:
 
-- The window must show its own screen when the service says that the phone asked for it. Only its button, or `Enter`, leads back. A new session starts with the video.
+- The window must show its own screen when the service says that the phone asked for it. Only its button, or `Enter`, leads back. A new session starts with the video, and a closed one leaves that screen.
   - No tap on that screen reaches the phone.
 - SDL must not take over the signals of the process.
-- The window must open with the first picture, at the size of the video without its margins, and keep that shape when resized.
+- The window must open with the first picture or its own screen, at the size of the video without its margins, and keep that shape when resized.
 - Only the newest picture waits to be drawn.
 - More than **4 MiB** of video waiting counts as a backlog.
 - All video that waits must go to the decoder before the next drawing, so that a slow window does not slow the decoder.

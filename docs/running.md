@@ -383,7 +383,7 @@ The window is part of the `gstreamer` and `ffmpeg` features. `gstreamer` is on b
 
 For the window, start the container with the [window options](#start-a-container).
 
-The window opens with the first picture. Close the window, or press Enter in the terminal, to stop. It needs a desktop: without a display the application ends at once and says so.
+The window opens with the first picture, or with its own screen if the phone asks for that first. Close the window, or press Enter in the terminal, to stop. It needs a desktop: without a display the application ends at once and says so.
 
 The "Exit" icon among the phone's applications leaves the phone's picture. The window then shows one button with a car on a small screen. Click or touch it, or press `Enter` in the window, to go back. The session goes on, so music and calls continue.
 
