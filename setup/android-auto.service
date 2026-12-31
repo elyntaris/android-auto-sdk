@@ -13,7 +13,9 @@
 
 [Unit]
 Description=Android Auto for another application to show
-# Sound is opened once, at start. A server that is not installed is ignored.
+# Sound is opened once, at start. systemd already orders user services after
+# their sockets; this line shows the need. It does not wait for the server to
+# answer.
 After=pipewire-pulse.socket pulseaudio.socket
 
 [Service]
@@ -24,7 +26,7 @@ ExecStart=%h/.local/bin/aa-service run \
     --ws-port 8765 \
     --ws-token-file %t/android-auto.token
 Restart=on-failure
-# Without a pause, a failure that repeats soon makes systemd give up.
+# With this pause systemd never gives up, also on a failure that stays.
 RestartSec=5
 
 [Install]
