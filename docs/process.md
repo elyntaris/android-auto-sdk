@@ -7,11 +7,12 @@ How the project is checked and traced, for developers and reviewers. The softwar
 - [Prerequisites](#prerequisites)
 - [Assumptions](#assumptions)
 - [Process requirements](#process-requirements)
-- [PS-01 Quality gates and documentation](#ps-01-quality-gates-and-documentation)
-- [Automated gates](#automated-gates)
-- [Release checks](#release-checks)
-- [PS-02 Traceability](#ps-02-traceability)
-- [Traceability tool](#traceability-tool)
+- [Design sections](#design-sections)
+  - [PS-01 Quality gates and documentation](#ps-01-quality-gates-and-documentation)
+    - [Automated gates](#automated-gates)
+    - [Release checks](#release-checks)
+  - [PS-02 Traceability](#ps-02-traceability)
+    - [Traceability tool](#traceability-tool)
 - [Verification methods](#verification-methods)
 - [Evidence](#evidence)
 - [Related documents](#related-documents)
@@ -52,7 +53,11 @@ These requirements are about how the project is documented, checked and traced. 
 | <a id="p-11"></a>P-11 | Every dependency must be listed with its license. | M1 |
 | <a id="p-12"></a>P-12 | The SDK must build offline from the committed `Cargo.lock` with Rust **1.94**. | M1 |
 
-## PS-01 Quality gates and documentation
+## Design sections
+
+These sections are the design that meets the process requirements. `PS-01` covers the checks, and `PS-02` covers traceability.
+
+### PS-01 Quality gates and documentation
 
 Covers: P-01, P-02, P-03, P-04, P-05, I-01, I-02, I-03, P-12, Q-01, P-10, P-11
 
@@ -66,7 +71,7 @@ flowchart LR
 
 [Automated gates](#automated-gates) and [Release checks](#release-checks) list what each script runs. Strong rustdoc documentation is a primary goal. Fuzzing (testing with generated input) uses `cargo-fuzz`.
 
-## Automated gates
+#### Automated gates
 
 In this document, "CI" means the scripts of the automated gates.
 
@@ -95,7 +100,7 @@ Exit status `0` means that all gates pass. The script stops at the first failure
 10. `Cargo.lock` and `fuzz/Cargo.lock` match their manifests, and the workspace builds with every feature and Rust **1.94** without network access after the dependencies are downloaded (P-12). The lock files are checked before any other cargo command.
 11. Every dependency of the workspace and of `fuzz/` has a license that `deny.toml` allows, and comes from crates.io (P-11).
 
-## Release checks
+#### Release checks
 
 These checks are slower. Run them on Linux x86_64, from the repository root, before a milestone is finished or a release is made.
 
@@ -118,7 +123,7 @@ Exit status `0` means that all checks pass. The script stops at the first failur
    - A crate that the tag does not hold is left out of the comparison and named.
    - A crate that the tag holds and the tree does not fails the check.
 
-## PS-02 Traceability
+### PS-02 Traceability
 
 Covers: P-06, P-07, P-08, P-09
 
@@ -146,7 +151,13 @@ Rules for the sources:
   - Process requirements, design sections (`PS-nn`) and evidence are defined in this document.
   - Process test cases (`PT-nnn`) are defined by the tags of the tests, or in this document if they are manual.
 - A test case verifies only IDs of its own group. The matrix lists the two groups apart.
-- The matrix must be built from `requirements.md`, the `DS-nn` headings and `Covers:` lines of `architecture.md`, `verification.md`, this document and the tags in code and tests.
+- The matrix must be built from these sources:
+  - `requirements.md`;
+  - the `### DS-nn` headings of `architecture.md` and their `Covers:` lines;
+  - the `### PS-nn` headings of this document and their `Covers:` lines;
+  - the rest of this document;
+  - `verification.md`;
+  - the tags in code and tests.
 - The sources have this layout:
   - A tag starts a doc line.
   - A list is on one line and has no empty entry.
@@ -160,7 +171,7 @@ Rules for the sources:
 
 The matrix has the columns Requirement, Design, Code, Test case or evidence, and Status. Code and test links point to the file and line of the Rust item. The link text is the item path, such as `aa_core::Engine::receive`. It starts with the package name from the manifest.
 
-## Traceability tool
+#### Traceability tool
 
 `cargo xtask trace` reads the documents and the tags in the code, and writes the matrix. It is the developer crate `xtask`, which no crate of the SDK depends on.
 
