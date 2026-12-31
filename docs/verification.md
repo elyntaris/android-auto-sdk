@@ -556,7 +556,7 @@ Firefox trial. The same phone and Raspberry Pi 4B, on 2026-12-29. `aa-example` w
 
 The developer reported that it works; the video showed in the page. No list of steps was checked.
 
-TC-954 record. A Samsung phone with USB ID `04e8:6860` over USB and an x86_64 Linux computer with PipeWire, on 2026-12-31. The service image was built from commit `ce38c8c`.
+TC-954 record. A Samsung phone with USB ID `04e8:6860` over USB and an x86_64 Linux computer with PipeWire, on 2026-12-31. The service image was built from commit `bee4d13`.
 
 The developer confirmed all steps of the test. The log showed music and speech streams, and the microphone opening and closing with each voice session.
 
