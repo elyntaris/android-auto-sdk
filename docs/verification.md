@@ -228,6 +228,7 @@ Only what the record of 2026-12-29 below names has been repeated with the SDL2 w
 | <a id="tc-952"></a>TC-952 | With a phone over USB on x86_64, run the service and open its demo page. Video and touch work, music goes on after the page closes, and a reload shows the video again. `systemctl --user stop` ends the service. | F-19 | not run |
 | <a id="tc-953"></a>TC-953 | The same on a Raspberry Pi 4B, with a moving map and two fingers. | F-19 | pass |
 | <a id="tc-954"></a>TC-954 | With a phone over USB on x86_64, run the service image with `--media ffmpeg` and a window. Taps act where they are made, music plays cleanly, a voice request is answered, and music gets quieter during navigation prompts. | F-08, F-09, F-11, F-12 | pass |
+| <a id="tc-955"></a>TC-955 | With a phone over USB and a window, tap the "Exit" icon among the phone's applications. The window shows its own screen and music goes on. The button shows the phone's picture again, and taps act. A second round does the same. | F-08, F-09 | pass |
 
 TC-900 record. The developer ran the check on 2026-12-25 with the procedure in [USB setup](usb-setup.md):
 
@@ -559,6 +560,10 @@ TC-954 record. A Samsung phone with USB ID `04e8:6860` over USB and an x86_64 Li
 The developer confirmed all steps of the test. The log showed music and speech streams, and the microphone opening and closing with each voice session.
 
 The same run lost the link several times. Once the phone did not answer for about **36 minutes** while the application retried, and then a session started again. The cause is not known ([issue #143](https://github.com/honghai25985/android-auto-sdk/issues/143)).
+
+TC-955 record. A Samsung phone with USB ID `04e8:6860` over USB and a Raspberry Pi 4B, on 2026-12-31. The service image was an uncommitted build of this change, with trial head unit names.
+
+The developer reported that all steps work. The demo page's screen was not checked ([issue #146](https://github.com/honghai25985/android-auto-sdk/issues/146)).
 
 ## Milestone status
 

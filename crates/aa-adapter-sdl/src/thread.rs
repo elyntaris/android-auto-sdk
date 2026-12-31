@@ -1,12 +1,13 @@
 //! The one thread that calls SDL: the window, its events, the decoder and the
 //! sound devices.
 //!
-//! Responsibilities: making the window at the first picture, drawing, scaling,
-//! and turning SDL events into pointer and key events.
+//! Responsibilities: making the window at the first picture or for
+//! the own screen, drawing, scaling, and turning SDL events into pointer and key
+//! events.
 //!
 //! Does not own: what an event means (see `tracker` and `keys`) or decoding.
 //!
-//! Dependencies: `sdl2`, the `decoder`, `sound` and `tracker` modules.
+//! Dependencies: `sdl2`, the `decoder`, `own`, `sound` and `tracker` modules.
 //!
 //! Constraints: SDL may be called from one thread of a process only, and serves
 //! one window at a time.
@@ -30,6 +31,7 @@ use sdl2::video::WindowContext;
 
 use crate::PointerEvent;
 use crate::decoder::{Decoder, Picture, PictureSender, Slot};
+use crate::own;
 use crate::sound::{Devices, SoundCommand};
 
 /// Longest wait for a command before the events of the window are read again.
@@ -62,6 +64,8 @@ pub(crate) enum Command {
     Reset(Sender<Result<(), String>>),
     /// A picture waits.
     Picture,
+    /// Show the own screen or the video again, as [`Shared::own`] says.
+    OwnScreen,
     /// Handle an event as if the window had it.
     Inject(Box<Event>),
     /// Close the window and say when it is gone.
@@ -82,6 +86,7 @@ impl std::fmt::Debug for Command {
             Self::Data(..) => "Data",
             Self::Reset(_) => "Reset",
             Self::Picture => "Picture",
+            Self::OwnScreen => "OwnScreen",
             Self::Inject(_) => "Inject",
             Self::Close(_) => "Close",
             Self::Sound(_) => "Sound",
@@ -106,6 +111,10 @@ pub(crate) struct Shared {
     pub pointers_lost: AtomicBool,
     /// Set when a press or release of a key was dropped or may never come.
     pub keys_lost: AtomicBool,
+    /// Set while the window shows the head unit's own screen.
+    pub own: AtomicBool,
+    /// How often the video was asked for again after that screen.
+    pub asked: AtomicU64,
 }
 
 /// What it takes to open a window.
@@ -221,6 +230,8 @@ struct Window {
     done: Option<Sender<()>>,
     /// The sound devices of the thread.
     devices: Rc<RefCell<Devices>>,
+    /// Whether the button of the own screen is held.
+    pressed: bool,
 }
 
 impl Window {
@@ -259,11 +270,13 @@ impl Window {
             redraw: false,
             done: None,
             devices,
+            pressed: false,
         })
     }
 
     /// Serves the window until its handle closes it. The window on the screen
-    /// appears with the first picture.
+    /// appears with the first picture, or with the own screen if the phone asks
+    /// for that before it sends one.
     fn serve(
         &mut self,
         video: &sdl2::VideoSubsystem,
@@ -274,7 +287,9 @@ impl Window {
             if !self.step(commands, events) {
                 return;
             }
-            if let Some(picture) = self.picture() {
+            let picture = self.picture();
+            // Without a window there is no button to ask for the video with.
+            if picture.is_some() || self.shared.own.load(Ordering::Relaxed) {
                 break picture;
             }
         };
@@ -302,17 +317,19 @@ impl Window {
         }
     }
 
-    /// Draws `first` and every picture after it.
+    /// Draws `first`, if there is one, and every picture after it.
     fn draw_until_closed(
         &mut self,
         canvas: &mut WindowCanvas,
         creator: &TextureCreator<WindowContext>,
-        first: Picture,
+        first: Option<Picture>,
         commands: &Receiver<Command>,
         events: &mut EventPump,
     ) {
         let mut texture: Option<Texture<'_>> = None;
-        let mut next = Some(first);
+        let mut next = first;
+        // The own screen may be all there is to draw.
+        self.redraw = true;
         loop {
             if let Some(picture) = next.take() {
                 if let Err(reason) = update(&mut texture, creator, &picture) {
@@ -321,8 +338,7 @@ impl Window {
                 self.redraw = true;
             }
             if std::mem::take(&mut self.redraw)
-                && let Some(texture) = &texture
-                && let Err(reason) = self.present(canvas, texture)
+                && let Err(reason) = self.present(canvas, texture.as_ref())
             {
                 self.lose_window(reason);
             }
@@ -336,13 +352,20 @@ impl Window {
         }
     }
 
-    /// Draws the video without its margins, as large as the window holds it in
-    /// its shape.
+    /// Draws the own screen, or else the video without its margins, as large
+    /// as the window holds it in its shape. Black until there is a picture.
     ///
     /// # Errors
     ///
     /// The reason SDL gives.
-    fn present(&self, canvas: &mut WindowCanvas, texture: &Texture<'_>) -> Result<(), String> {
+    fn present(
+        &self,
+        canvas: &mut WindowCanvas,
+        texture: Option<&Texture<'_>>,
+    ) -> Result<(), String> {
+        if self.shared.own.load(Ordering::Relaxed) {
+            return own::draw(canvas, self.size);
+        }
         let (columns, rows) = self.margins;
         let source = Rect::new(
             i32::from(columns / 2),
@@ -353,7 +376,9 @@ impl Window {
         let place = Place::of(self.size, self.content);
         canvas.set_draw_color(Color::BLACK);
         canvas.clear();
-        canvas.copy(texture, source, place.rect())?;
+        if let Some(texture) = texture {
+            canvas.copy(texture, source, place.rect())?;
+        }
         canvas.present();
         Ok(())
     }
@@ -423,6 +448,14 @@ impl Window {
                     .send(Err("a window is already open".to_owned()));
             }
             Command::Picture => {}
+            Command::OwnScreen => {
+                // What was down on the video is not down on the new screen.
+                if self.shared.own.load(Ordering::Relaxed) {
+                    self.cancel_pointers();
+                }
+                self.pressed = false;
+                self.redraw = true;
+            }
             Command::Sound(command) => self.devices.borrow_mut().obey(command),
         }
         true
@@ -484,6 +517,12 @@ impl Window {
                 ..
             } => self.lose_window("the window was closed".to_owned()),
             Event::Window { win_event, .. } => self.on_window(win_event),
+            // Before the keys of the head unit: the phone is not on this screen.
+            Event::KeyDown {
+                keycode: Some(Keycode::Return),
+                repeat: false,
+                ..
+            } if self.shared.own.load(Ordering::Relaxed) => self.leave_own_screen(),
             Event::KeyDown {
                 keycode: Some(keycode),
                 repeat: false,
@@ -493,6 +532,7 @@ impl Window {
                 keycode: Some(keycode),
                 ..
             } => self.key(keycode, false),
+            _ if self.shared.own.load(Ordering::Relaxed) => self.press_button(event),
             _ => {
                 if let Some(pointer) = self.pointer(event)
                     && self.pointers.try_send(pointer).is_err()
@@ -517,12 +557,67 @@ impl Window {
             // takes a touch away sends none.
             WindowEvent::FocusLost => {
                 self.shared.keys_lost.store(true, Ordering::Relaxed);
-                if self.pointers.try_send(PointerEvent::Cancel).is_err() {
-                    self.shared.pointers_lost.store(true, Ordering::Relaxed);
-                }
+                self.cancel_pointers();
             }
             _ => {}
         }
+    }
+
+    /// Lifts every finger.
+    fn cancel_pointers(&mut self) {
+        if self.pointers.try_send(PointerEvent::Cancel).is_err() {
+            self.shared.pointers_lost.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// Goes back to the video if `event` lets go of the button of the own
+    /// screen after pressing it; on the release, so that nothing of the tap
+    /// reaches the phone.
+    fn press_button(&mut self, event: &Event) {
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_precision_loss,
+            reason = "a finger is at a fraction of a window of a few thousand pixels"
+        )]
+        let finger = |x: f32, y: f32| {
+            (
+                (x * self.size.0 as f32) as i32,
+                (y * self.size.1 as f32) as i32,
+            )
+        };
+        let (down, (x, y)) = match *event {
+            Event::MouseButtonDown {
+                which,
+                mouse_btn: MouseButton::Left,
+                x,
+                y,
+                ..
+            } if which != TOUCH_MOUSE_ID => (true, (x, y)),
+            Event::MouseButtonUp {
+                which,
+                mouse_btn: MouseButton::Left,
+                x,
+                y,
+                ..
+            } if which != TOUCH_MOUSE_ID => (false, (x, y)),
+            Event::FingerDown { x, y, .. } => (true, finger(x, y)),
+            Event::FingerUp { x, y, .. } => (false, finger(x, y)),
+            _ => return,
+        };
+        let on = own::on_button(self.size, x, y);
+        if down {
+            self.pressed = on;
+        } else if std::mem::take(&mut self.pressed) && on {
+            self.leave_own_screen();
+        }
+    }
+
+    /// Asks for the video again in place of the own screen.
+    fn leave_own_screen(&mut self) {
+        self.shared.asked.fetch_add(1, Ordering::Relaxed);
+        // After the count, so that whoever sees the video wanted sees it too.
+        self.shared.own.store(false, Ordering::Release);
+        self.redraw = true;
     }
 
     /// Queues the press (`down`) or release of `keycode`, if it is a key of the

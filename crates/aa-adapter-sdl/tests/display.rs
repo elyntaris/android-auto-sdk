@@ -19,7 +19,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use aa_adapter_sdl::{Decoder, Picture, PictureSender, Sdl, SdlDisplay};
-use aa_core::{Key, TouchAction, TouchPointer};
+use aa_core::{CloseReason, Event as SessionEvent, Key, TouchAction, TouchPointer};
 use aa_platform::{KeySample, KeySource, TouchSample, TouchSource, VideoError, VideoOutput};
 use sdl2::event::{Event, WindowEvent};
 use sdl2::keyboard::{Keycode, Mod};
@@ -497,4 +497,104 @@ fn a_finger_is_lifted_when_the_window_loses_the_focus() {
     });
     assert_eq!(samples.len(), 2);
     assert_ne!(samples[0], samples[1]);
+}
+
+/// Presses and releases the first mouse button at `x`, `y` of the window, and
+/// returns once the window has taken both.
+fn click(window: &mut Window, x: i32, y: i32) {
+    window.display.inject(mouse(true, x, y));
+    window.display.inject(mouse(false, x, y));
+    // A restart is answered after what was sent before it.
+    window.display.restart().expect("restart");
+}
+
+/// On the head unit's own screen the video is not wanted and no tap reaches the
+/// phone. Only a tap on the button in the middle goes back.
+///
+/// Test case: TC-457
+/// Verifies: F-08, F-09
+#[test]
+fn only_the_button_leads_back_from_the_own_screen() {
+    let mut window = window((0, 0));
+    window.display.push(b"a", None).expect("push");
+    assert_eq!(window.display.video_wanted(), (0, true));
+    window.display.inject(mouse(true, 100, 100));
+    let down = touches(&mut window.display, 1);
+    window.display.set_own_screen(true);
+    assert_eq!(window.display.video_wanted(), (0, false));
+    // A finger that was down is lifted.
+    let lifted = touches(&mut window.display, 1);
+    assert_ne!(down, lifted);
+    click(&mut window, 10, 10);
+    assert_eq!(window.display.video_wanted(), (0, false));
+    assert_eq!(window.display.poll_touch(), None);
+    // A release of what was pressed elsewhere does not press the button.
+    window.display.inject(mouse(false, 400, 240));
+    window.display.restart().expect("restart");
+    assert_eq!(window.display.video_wanted(), (0, false));
+    click(&mut window, 400, 240);
+    assert_eq!(window.display.video_wanted(), (1, true));
+    assert_eq!(window.display.poll_touch(), None);
+    // Taps are the phone's again.
+    window.display.inject(mouse(true, 400, 240));
+    assert_eq!(touches(&mut window.display, 1).len(), 1);
+}
+
+/// A phone that takes the screen back by itself asks for the video anew.
+///
+/// Test case: TC-458
+/// Verifies: F-08
+#[test]
+fn the_phone_can_take_the_screen_back() {
+    let mut window = window((0, 0));
+    window.display.set_own_screen(false);
+    assert_eq!(window.display.video_wanted(), (0, true));
+    window.display.set_own_screen(true);
+    window.display.set_own_screen(false);
+    assert_eq!(window.display.video_wanted(), (1, true));
+}
+
+/// Enter presses the button too, and a new session starts with the video.
+///
+/// Test case: TC-459
+/// Verifies: F-07, F-08, F-14
+#[test]
+fn the_own_screen_ends_with_enter_or_a_new_session() {
+    let mut window = window((0, 0));
+    window.display.push(b"a", None).expect("push");
+    window.display.set_own_screen(true);
+    window.display.inject(key(true, Keycode::Return));
+    window.display.inject(key(false, Keycode::Return));
+    window.display.restart().expect("restart");
+    assert_eq!(window.display.video_wanted(), (1, true));
+    assert_eq!(window.display.poll_key(), None);
+    window.display.set_own_screen(true);
+    // What a session does before it starts.
+    window.display.reset_touch();
+    assert_eq!(window.display.video_wanted(), (1, true));
+}
+
+/// The phone's request for the head unit's screen, and for its own again, is
+/// followed.
+///
+/// Test case: TC-460
+/// Verifies: F-08
+#[test]
+fn the_phone_says_which_screen_is_shown() {
+    let mut window = window((0, 0));
+    for (native, wanted) in [(true, (0, false)), (false, (1, true))] {
+        window
+            .display
+            .follow(&SessionEvent::VideoFocusRequested { channel: 2, native });
+        assert_eq!(window.display.video_wanted(), wanted);
+    }
+    // A lost phone leaves no screen to go back from.
+    let native = true;
+    window
+        .display
+        .follow(&SessionEvent::VideoFocusRequested { channel: 2, native });
+    window
+        .display
+        .follow(&SessionEvent::Closed(CloseReason::LocalShutdown));
+    assert_eq!(window.display.video_wanted(), (1, true));
 }
