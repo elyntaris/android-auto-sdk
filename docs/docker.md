@@ -131,7 +131,13 @@ To show a window instead, remove the two `--ws-` arguments. Then add these Docke
 
 Without the `/dev/dri` options, the video output falls behind and the application starts new sessions.
 
-Not verified: the USB, sound, microphone and wireless options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
+Not verified in a container with a phone ([issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121)):
+
+- a session over Wi-Fi;
+- GStreamer on x86_64, and its microphone on any computer;
+- the UI service with GStreamer, or on x86_64.
+
+[Choose the media framework](#choose-the-media-framework) lists what is not verified with FFmpeg.
 
 ## Run against the fake phone
 
