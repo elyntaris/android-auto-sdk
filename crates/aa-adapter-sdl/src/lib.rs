@@ -20,6 +20,8 @@ mod decoder;
 mod display;
 mod keys;
 #[cfg(feature = "sdl")]
+mod own;
+#[cfg(feature = "sdl")]
 mod sound;
 #[cfg(feature = "sdl")]
 mod thread;

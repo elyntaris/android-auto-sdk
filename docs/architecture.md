@@ -292,6 +292,8 @@ Covers: F-08, F-09, F-11, F-12, Q-01, Q-02, F-14
 - a touch source, which gives touches in pixels of what the phone draws (the video without its margins);
 - a key source, which gives keys and knob turns.
 
+When the phone asks for the head unit's own screen, the window must show one with a way back, and the session must go on.
+
 `aa-adapter-sdl` implements them. It shows the window, reads touches and keys, and takes decoded pictures from a decoder. `aa-adapter-gstreamer` and `aa-adapter-ffmpeg` each give such a decoder, and each also plays and records. The project has no user interface code beyond the window.
 
 | Approach | Trade-off |

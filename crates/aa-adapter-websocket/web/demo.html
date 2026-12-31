@@ -13,6 +13,9 @@
 <style>
   body { font: 16px sans-serif; margin: 16px; }
   #screen { width: 100%; height: 75vh; background: #000; }
+  #own { height: 75vh; background: #101216; display: grid; place-items: center; }
+  #own[hidden] { display: none; }
+  #own button { width: 25vh; height: 25vh; border: 0; border-radius: 16%; background: #266edc; }
 </style>
 <p>
   <button id="show">Show video</button>
@@ -20,6 +23,16 @@
   <span id="state"></span>
 </p>
 <div id="screen"></div>
+<!-- The demo's own screen. Its picture, a car on a small screen, is this
+     project's own. -->
+<div id="own" hidden>
+  <button id="back" aria-label="Back to Android Auto">
+    <svg viewBox="0 0 100 100" fill="#fff" aria-hidden="true">
+      <path d="M12 16h76v58H12zm6 6v46h64V22zM36 80h28v6H36z" fill-rule="evenodd"/>
+      <path d="M36 30h28v14H36zM28 42h44v16H28zM30 56h10v7H30zM60 56h10v7H60z"/>
+    </svg>
+  </button>
+</div>
 <pre id="news"></pre>
 <script type="module">
   import { connectAndroidAuto } from './android-auto.js';
@@ -32,13 +45,34 @@
     token,
   });
   const latest = {};
-  aa.on('state', state => { document.getElementById('state').textContent = state; });
+  // Shows the demo's own screen (`own`) or the video.
+  const ownScreen = own => {
+    document.getElementById('screen').hidden = own;
+    document.getElementById('own').hidden = !own;
+  };
+  const show = () => {
+    ownScreen(false);
+    aa.show(true);
+  };
+  aa.on('state', state => {
+    document.getElementById('state').textContent = state;
+    // The phone asks for this screen; that its "Exit" icon does so is not
+    // verified with a phone (issue #146). Whatever comes
+    // after it, also a lost connection, brings the video back.
+    if (state === 'head-unit-screen') {
+      aa.show(false);
+      ownScreen(true);
+    } else if (!document.getElementById('own').hidden) {
+      show();
+    }
+  });
   for (const kind of ['playback', 'track', 'navigation', 'turn', 'guidance', 'calls']) {
     aa.on(kind, news => {
       latest[kind] = news;
       document.getElementById('news').textContent = JSON.stringify(latest, null, 1);
     });
   }
-  document.getElementById('show').onclick = () => aa.show(true);
+  document.getElementById('show').onclick = show;
+  document.getElementById('back').onclick = show;
   document.getElementById('hide').onclick = () => aa.show(false);
 </script>

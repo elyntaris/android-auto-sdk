@@ -174,6 +174,47 @@ impl SdlDisplay {
         let _ = self.commands.send(Command::Inject(Box::new(event)));
     }
 
+    /// Shows the head unit's own screen with a button that leads back (`own`),
+    /// or the video again. Use it when the phone asks for that screen, and
+    /// follow [`video_wanted`](Self::video_wanted). Never blocks.
+    ///
+    /// Satisfies: F-08, DS-11
+    pub fn set_own_screen(&mut self, own: bool) {
+        let was = self.shared.own.swap(own, Ordering::Relaxed);
+        if was == own {
+            return;
+        }
+        if !own {
+            self.shared.asked.fetch_add(1, Ordering::Relaxed);
+        }
+        // A thread that ended is reported by `check`.
+        let _ = self.commands.send(Command::OwnScreen);
+    }
+
+    /// Shows the own screen when the phone asks for the head unit's, and the
+    /// video when it asks to show that again. Other events change nothing.
+    ///
+    /// Not verified with a phone: that its "Exit" icon sends this request (see
+    /// issue #146).
+    ///
+    /// Satisfies: F-08, DS-11
+    pub fn follow(&mut self, event: &aa_core::Event) {
+        if let aa_core::Event::VideoFocusRequested { native, .. } = *event {
+            self.set_own_screen(native);
+        }
+    }
+
+    /// Returns how often the video was asked for again after the own screen,
+    /// and whether it is wanted.
+    ///
+    /// Satisfies: F-08, DS-11
+    #[must_use]
+    pub fn video_wanted(&self) -> (u64, bool) {
+        // Pairs with the thread, which counts before it shows the video.
+        let wanted = !self.shared.own.load(Ordering::Acquire);
+        (self.shared.asked.load(Ordering::Relaxed), wanted)
+    }
+
     /// Returns why the window is gone, if it is.
     ///
     /// # Errors
@@ -280,7 +321,8 @@ impl TouchSource for SdlDisplay {
         self.touches.pop_front()
     }
 
-    /// Drops the fingers, the events and the touches that wait.
+    /// Drops the fingers, the events and the touches that wait, and leaves the
+    /// own screen, so that a new session starts with the video.
     ///
     /// Satisfies: F-07, F-09, DS-11
     fn reset_touch(&mut self) {
@@ -288,6 +330,10 @@ impl TouchSource for SdlDisplay {
         self.shared.pointers_lost.store(false, Ordering::Relaxed);
         self.tracker.handle(PointerEvent::Cancel);
         self.touches.clear();
+        if self.shared.own.swap(false, Ordering::Relaxed) {
+            // Not counted: a new session needs no pause before its video.
+            let _ = self.commands.send(Command::OwnScreen);
+        }
     }
 }
 

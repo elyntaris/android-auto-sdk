@@ -105,7 +105,9 @@ const KEPT_UP: Duration = Duration::from_secs(60);
 const MAX_RECORDED_A_TURN: u32 = 100;
 
 /// A window or a UI service: where the video goes and touches and keys come
-/// from. The methods of its own are for a screen that another process shows.
+/// from. The methods of its own are for a screen that not always shows the
+/// video: the window with its own screen, and a screen that another process
+/// shows.
 pub(crate) trait Screen: VideoOutput + TouchSource + KeySource {
     /// Takes note of what happened.
     fn publish(&mut self, event: &Event) {
@@ -129,7 +131,21 @@ pub(crate) trait Screen: VideoOutput + TouchSource + KeySource {
 }
 
 #[cfg(any(feature = "gstreamer", feature = "ffmpeg"))]
-impl Screen for aa_adapter_sdl::SdlDisplay {}
+impl Screen for aa_adapter_sdl::SdlDisplay {
+    /// Follows which screen the phone asks for.
+    ///
+    /// Satisfies: F-08, DS-11
+    fn publish(&mut self, event: &Event) {
+        self.follow(event);
+    }
+
+    /// Returns whether the window shows the video.
+    ///
+    /// Satisfies: F-08, DS-11
+    fn video_wanted(&mut self) -> Option<(u64, bool)> {
+        Some(Self::video_wanted(self))
+    }
+}
 
 /// Where the phone is.
 #[derive(Clone, Copy, Debug, PartialEq)]
