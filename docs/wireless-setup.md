@@ -211,7 +211,7 @@ This command shows a window on an X11 desktop. Replace `<directory>` with the fu
            --bt-phone <phone address>
    ```
 
-Not verified: these options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
+Not verified: a wireless session in a container with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
 
 ### From a native build
 

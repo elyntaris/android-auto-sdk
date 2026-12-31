@@ -83,7 +83,10 @@ docker run \
 
 The token is then in `<directory>/token`. [Start a container](docker.md#start-a-container) explains the Docker options. The host needs the [USB access rule](usb-setup.md#allow-access-to-the-phone).
 
-Not verified: the USB and sound options with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
+Not verified with a phone:
+
+- in a container, the UI service with GStreamer, or on x86_64 ([issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121));
+- the UI service's microphone, voice requests, navigation prompts and system sounds ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
 
 ### From a native build
 
