@@ -102,7 +102,7 @@ To undo this, delete the file and repeat steps 2 and 3.
 
 5. Run `lsusb` immediately after the command ends. The list should contain the printed ID.
 
-Disconnect the phone when you finish. See [issue #126](https://github.com/honghai25985/android-auto-sdk/issues/126).
+Disconnect the phone when you finish. See [issue #126](https://github.com/elyntaris/android-auto-sdk/issues/126).
 
 ## Errors
 
@@ -126,7 +126,7 @@ The command prints errors to standard error. The exit status is `1` for a USB er
 - **The command succeeds, but it is not clear that the phone switched.**
   - Disconnect the phone, connect it again and check with `lsusb` that it shows its own ID. Then repeat the command.
 - **`lsusb` does not show the accessory ID after a success.**
-  - Run `lsusb` immediately after the command. See [issue #126](https://github.com/honghai25985/android-auto-sdk/issues/126).
+  - Run `lsusb` immediately after the command. See [issue #126](https://github.com/elyntaris/android-auto-sdk/issues/126).
 
 ## Related documents
 

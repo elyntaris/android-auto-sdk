@@ -461,7 +461,7 @@ The link carries frames. A channel is a numbered stream of messages that shares 
 - A continuation without a first frame, and a first frame while the channel has an unfinished message, must be rejected.
 - Frames of different channels may interleave. Frames of one message must keep the same control and encrypted flags.
 
-Not verified across phone releases: see [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123).
+Not verified across phone releases: see [issue #123](https://github.com/elyntaris/android-auto-sdk/issues/123).
 
 ## Session protocol
 
@@ -524,7 +524,7 @@ Message rules:
 - A channel must open only for a registered service, on its own number, once until it is closed. Another open request, or a message on a channel that is not open, must end the session.
 - A channel close notification (`9`) is a control message on the channel that closes.
   - It must end the channel’s stream, microphone or sensor subscriptions, so that the phone can open the channel again.
-  - This message is not verified: see [issue #83](https://github.com/honghai25985/android-auto-sdk/issues/83).
+  - This message is not verified: see [issue #83](https://github.com/elyntaris/android-auto-sdk/issues/83).
 - Messages of a service that the caller runs must reach the caller with their body. The core runs the others ([Service protocol](#service-protocol)).
 
 Time rules:
@@ -538,7 +538,7 @@ Time rules:
 - A shutdown by the caller must say goodbye and end on the answer or after **1 s**. Before authentication, it must end at once.
   - After its own goodbye, the head unit ignores other messages.
 
-Not verified across phone releases: see [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123).
+Not verified across phone releases: see [issue #123](https://github.com/elyntaris/android-auto-sdk/issues/123).
 
 ## Service protocol
 
@@ -548,7 +548,7 @@ The head unit must offer the audio outputs and the microphone: without them, a p
 
 ### Video
 
-The video is H.264 baseline, in one size and frame rate that the caller chooses. The sizes `720x1280` and `1080x1920` are numbers `6` and `7`. Phones are not verified with these two sizes: see [issue #108](https://github.com/honghai25985/android-auto-sdk/issues/108).
+The video is H.264 baseline, in one size and frame rate that the caller chooses. The sizes `720x1280` and `1080x1920` are numbers `6` and `7`. Phones are not verified with these two sizes: see [issue #108](https://github.com/elyntaris/android-auto-sdk/issues/108).
 
 Both margins are 0 unless the caller fits the video to a screen with `VideoConfig::fit_screen`. The message definition requires both fields.
 
@@ -600,7 +600,7 @@ sequenceDiagram
   - A vehicle sensor with no value yet gets only the response. Its value follows when the caller sets it.
 - Every value must be sent again when the caller changes it.
 - When the caller withdraws a value, a phone that subscribed gets a sensor error (`0x8004`) with the sensor type and the status `2`.
-  - Status `2` is an error that may pass. See [issue #102](https://github.com/honghai25985/android-auto-sdk/issues/102).
+  - Status `2` is an error that may pass. See [issue #102](https://github.com/elyntaris/android-auto-sdk/issues/102).
 - A request for a sensor that is not offered must not be answered.
 - F-10 asks for these sensors if the protocol needs them. Existing head unit implementations offer them, so this project treats them as required.
 
@@ -650,7 +650,7 @@ The caller may take the audio focus for its own sound. The engine then sends the
 - `3` to stop;
 - `1` to give the focus back.
 
-Nothing is sent unless the session runs. After `3`, a phone may not go on by itself. See [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123).
+Nothing is sent unless the session runs. After `3`, a phone may not go on by itself. See [issue #123](https://github.com/elyntaris/android-auto-sdk/issues/123).
 
 A request of the phone meanwhile is granted as usual. A gain for good leaves nothing to give back. A gain for a while, as for a spoken prompt, and a release do not, so the caller can still give the focus back.
 
@@ -674,7 +674,7 @@ sequenceDiagram
 - Recorded sound must be refused while it is closed.
 - Nothing may be recorded unless the phone has the microphone open. A session that ends must stop the recording.
 
-Not verified across phone releases: see [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123) and [issue #67](https://github.com/honghai25985/android-auto-sdk/issues/67).
+Not verified across phone releases: see [issue #123](https://github.com/elyntaris/android-auto-sdk/issues/123) and [issue #67](https://github.com/elyntaris/android-auto-sdk/issues/67).
 
 ### Media status and navigation
 
@@ -705,7 +705,7 @@ The manoeuvre of a turn is a number:
 | `36` | Straight |
 | `39` to `42` | Destination |
 
-Left is the odd number of each pair from `3` to `12`. These numbers are not verified: see [issue #123](https://github.com/honghai25985/android-auto-sdk/issues/123).
+Left is the odd number of each pair from `3` to `12`. These numbers are not verified: see [issue #123](https://github.com/elyntaris/android-auto-sdk/issues/123).
 
 ### Phone status
 
@@ -713,11 +713,11 @@ With this service the phone tells the head unit about its calls, so that an appl
 
 The engine reports each message `0x8001` as `CallsChanged`. The message lists every call with state, seconds, number and name. A list without a call means that none is left. A contact photo must not be passed on, and the `Debug` output must show no name or number.
 
-A call is answered or rejected on the phone, or with the buttons that the phone draws in the window. A phone may ignore button messages of the head unit on this channel. See [issue #105](https://github.com/honghai25985/android-auto-sdk/issues/105).
+A call is answered or rejected on the phone, or with the buttons that the phone draws in the window. A phone may ignore button messages of the head unit on this channel. See [issue #105](https://github.com/elyntaris/android-auto-sdk/issues/105).
 
 ## Wireless start-up
 
-The source is recorded in the code. The connection status message, a negative status, the wait for a missing version response and the pings are unverified: see [issue #125](https://github.com/honghai25985/android-auto-sdk/issues/125).
+The source is recorded in the code. The connection status message, a negative status, the wait for a missing version response and the pings are unverified: see [issue #125](https://github.com/elyntaris/android-auto-sdk/issues/125).
 
 `Bootstrap` in [`wireless.rs`](../crates/aa-core/src/wireless.rs) runs one exchange with one phone over a Bluetooth link. It does no I/O; `aa-adapter-bluez` gives it the link. A frame is the body length and the message ID, both 16-bit big-endian, and a protobuf body.
 
@@ -740,7 +740,7 @@ sequenceDiagram
 The adapter has these calls:
 
 - `Profile::accept` returns each phone with its link.
-- `connect_phone` asks BlueZ to connect the hands-free gateway profile of a paired phone. See [issue #125](https://github.com/honghai25985/android-auto-sdk/issues/125).
+- `connect_phone` asks BlueZ to connect the hands-free gateway profile of a paired phone. See [issue #125](https://github.com/elyntaris/android-auto-sdk/issues/125).
 - `disconnect_phone` drops every connection with the phone.
 - `is_connected` tells whether the phone is there.
 
@@ -885,7 +885,7 @@ A wireless run with `--usb-device` also has a `Cable`, which decides at each con
 - After **3** attempts with no session started, or **60 s** after the first of them, USB loses the phone until it is unplugged.
   - An attempt while the phone is off the bus does not count.
 - TCP connections that waited while USB had the phone are closed.
-- As a workaround ([#92](https://github.com/honghai25985/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--bt-phone` phone once, then calls it.
+- As a workaround ([#92](https://github.com/elyntaris/android-auto-sdk/issues/92)), leaving USB disconnects the Bluetooth of the `--bt-phone` phone once, then calls it.
   - The reason is that calling a phone that was still connected may not start Android Auto.
 
 ```mermaid

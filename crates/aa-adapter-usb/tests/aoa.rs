@@ -108,7 +108,7 @@ fn sends_requests_in_order() {
         "Android Auto",
         "Android Auto receiver SDK",
         env!("CARGO_PKG_VERSION"),
-        "https://github.com/honghai25985/android-auto-sdk",
+        "https://github.com/elyntaris/android-auto-sdk",
         "0001",
     ];
     let mut expected = vec![Call::In(51, 0)];
