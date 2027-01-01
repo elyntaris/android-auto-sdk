@@ -85,8 +85,8 @@ The token is then in `<directory>/token`. [Start a container](docker.md#start-a-
 
 Not verified with a phone:
 
-- in a container, the UI service with GStreamer, or on x86_64 ([issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121));
-- the UI service's microphone, voice requests, navigation prompts and system sounds ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
+- in a container, the UI service with GStreamer, or on x86_64 ([issue #121](https://github.com/elyntaris/android-auto-sdk/issues/121));
+- the UI service's microphone, voice requests, navigation prompts and system sounds ([issue #141](https://github.com/elyntaris/android-auto-sdk/issues/141)).
 
 ### From a native build
 
@@ -222,7 +222,7 @@ An application in another language can show the demo page, or a page of its own 
 | GTK | WebKitGTK | `webkit_web_view_load_uri` |
 | Flutter | A third-party web view plugin on Linux, or an ordinary element on the web | See the plugin |
 
-The view must support WebCodecs with H.264, and the page must come from `127.0.0.1`, `localhost` or HTTPS, or the browser offers no WebCodecs. Not verified: that any of these web views plays the video. See [issue #110](https://github.com/honghai25985/android-auto-sdk/issues/110). Without support the component reports `unsupported`.
+The view must support WebCodecs with H.264, and the page must come from `127.0.0.1`, `localhost` or HTTPS, or the browser offers no WebCodecs. Not verified: that any of these web views plays the video. See [issue #110](https://github.com/elyntaris/android-auto-sdk/issues/110). Without support the component reports `unsupported`.
 
 ## Write a client of your own
 

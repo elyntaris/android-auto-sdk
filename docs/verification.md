@@ -92,7 +92,7 @@ The `aa-adapter-ffmpeg` and SDL sound tests use these:
 - a sound server that does not exist
 - a sound server that never answers
 
-Playing and recording through PulseAudio was checked by hand on a silent sink. With a phone, `--media ffmpeg` is checked in a window on x86_64 ([TC-954](#tc-954)). On aarch64, the UI service played music with it ([TC-956](#tc-956)). Not checked are its window and microphone there, and the UI service on x86_64 ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)).
+Playing and recording through PulseAudio was checked by hand on a silent sink. With a phone, `--media ffmpeg` is checked in a window on x86_64 ([TC-954](#tc-954)). On aarch64, the UI service played music with it ([TC-956](#tc-956)). Not checked are its window and microphone there, and the UI service on x86_64 ([issue #141](https://github.com/elyntaris/android-auto-sdk/issues/141)).
 
 The F-11 status covers these items:
 
@@ -169,7 +169,7 @@ Record here the evidence for requirements checked by review, CI job, developer b
 
 The window is made with SDL2. The results below for the window, touch and keys were recorded with the window that `GStreamer` made before, and name its video sinks.
 
-Only what the record of 2026-12-29 below names has been repeated with the SDL2 window. [TC-911](#tc-911) names the description of that window; with this one it is `--gs-video v4l2h264dec`. See [issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118).
+Only what the record of 2026-12-29 below names has been repeated with the SDL2 window. [TC-911](#tc-911) names the description of that window; with this one it is `--gs-video v4l2h264dec`. See [issue #118](https://github.com/elyntaris/android-auto-sdk/issues/118).
 
 | ID | Test case | Verifies | Result |
 |---|---|---|---|
@@ -255,7 +255,7 @@ TC-902 and TC-903 record. The developer ran `aa-example run --cert <file> --key 
 |---|---|
 | Observed | The phone entered accessory mode and stayed there. The application sent the version request over the USB bulk transport and the phone answered `VersionAgreed { major: 6, minor: 2 }`. No TLS handshake bytes came back from the phone. The session ended with `Closed(Timeout)`. The application reconnected three times on its own, with the pause between attempts growing (**0.5 s**, **1 s**, **2 s**, **4 s**). It stopped cleanly on `Closed(LocalShutdown)` when told to. |
 | Phone screen | "Android Auto encountered an error (Communication error -7)" |
-| Conclusion | Accessory mode, the USB bulk transport, version negotiation and the runner's reconnection (F-01, F-02, F-07) work with this phone. Authentication correctly does not complete, and the session still ends cleanly, when the phone's Android Auto app does not trust the certificate used (F-18). No certificate the phone trusts was available to also check F-05 in this run; see [issue #122](https://github.com/honghai25985/android-auto-sdk/issues/122). |
+| Conclusion | Accessory mode, the USB bulk transport, version negotiation and the runner's reconnection (F-01, F-02, F-07) work with this phone. Authentication correctly does not complete, and the session still ends cleanly, when the phone's Android Auto app does not trust the certificate used (F-18). No certificate the phone trusts was available to also check F-05 in this run; see [issue #122](https://github.com/elyntaris/android-auto-sdk/issues/122). |
 
 TC-904 record. The developer ran the same command as [TC-901](#tc-901), against the same phone, with no disconnection:
 
@@ -278,8 +278,8 @@ TC-907 record. The developer built and ran the application on a Raspberry Pi 4B 
 
 | Item | Value |
 |---|---|
-| Observed | The application showed the phone's screen, and the touchscreen worked. Pinching zoomed the map, but not around the point between the two fingers ([#43](https://github.com/honghai25985/android-auto-sdk/issues/43)) |
-| Touch positions | The positions that `xvimagesink` received looked correct to the developer, but not smooth. In GStreamer 1.26.2, the event loop of `sys/xvimage/xvimagesink.c` reads input every **50 ms** ([#44](https://github.com/honghai25985/android-auto-sdk/issues/44)) |
+| Observed | The application showed the phone's screen, and the touchscreen worked. Pinching zoomed the map, but not around the point between the two fingers ([#43](https://github.com/elyntaris/android-auto-sdk/issues/43)) |
+| Touch positions | The positions that `xvimagesink` received looked correct to the developer, but not smooth. In GStreamer 1.26.2, the event loop of `sys/xvimage/xvimagesink.c` reads input every **50 ms** ([#44](https://github.com/elyntaris/android-auto-sdk/issues/44)) |
 | Video | Looked fairly smooth; not measured. It is decoded in software |
 | Phone model, Android and Android Auto versions | Not recorded |
 
@@ -560,7 +560,7 @@ TC-954 record. A Samsung phone with USB ID `04e8:6860` over USB and an x86_64 Li
 
 The developer confirmed all steps of the test. The log showed music and speech streams, and the microphone opening and closing with each voice session.
 
-The same run lost the link several times. Once the phone did not answer for about **36 minutes** while the application retried, and then a session started again. The cause is not known ([issue #143](https://github.com/honghai25985/android-auto-sdk/issues/143)).
+The same run lost the link several times. Once the phone did not answer for about **36 minutes** while the application retried, and then a session started again. The cause is not known ([issue #143](https://github.com/elyntaris/android-auto-sdk/issues/143)).
 
 TC-955 record. A Samsung phone with USB ID `04e8:6860` over USB and a Raspberry Pi 4B, on 2026-12-31. The service image was an uncommitted build of this change, with trial head unit names.
 

@@ -124,7 +124,7 @@ impl Default for AccessoryIdentity<'_> {
             model: "Android Auto",
             description: "Android Auto receiver SDK",
             version: env!("CARGO_PKG_VERSION"),
-            uri: "https://github.com/honghai25985/android-auto-sdk",
+            uri: "https://github.com/elyntaris/android-auto-sdk",
             serial: "0001",
         }
     }

@@ -89,7 +89,7 @@ This guide builds the SDK and its service application on the host, without Docke
 2. Clone the repository and enter it. Run the next commands in this directory.
 
    ```bash
-   git clone https://github.com/honghai25985/android-auto-sdk.git
+   git clone https://github.com/elyntaris/android-auto-sdk.git
    cd android-auto-sdk
    ```
 
@@ -237,8 +237,8 @@ Then follow [Wireless setup](wireless-setup.md).
 
 ## Known issues
 
-- On Raspberry Pi OS, a build with the `ffmpeg` feature fails to compile, because of the FFmpeg of that system. Use the [Docker image](docker.md) there. See [issue #140](https://github.com/honghai25985/android-auto-sdk/issues/140).
-- Not verified: running without X11, Wi-Fi and calls on an embedded board, and installing the [wireless software](#software-to-run-over-wi-fi) on a fresh system. See [issue #130](https://github.com/honghai25985/android-auto-sdk/issues/130).
+- On Raspberry Pi OS, a build with the `ffmpeg` feature fails to compile, because of the FFmpeg of that system. Use the [Docker image](docker.md) there. See [issue #140](https://github.com/elyntaris/android-auto-sdk/issues/140).
+- Not verified: running without X11, Wi-Fi and calls on an embedded board, and installing the [wireless software](#software-to-run-over-wi-fi) on a fresh system. See [issue #130](https://github.com/elyntaris/android-auto-sdk/issues/130).
 
 ## Related documents
 

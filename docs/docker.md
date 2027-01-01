@@ -64,7 +64,7 @@ The `service` target of [`setup/Dockerfile`](../setup/Dockerfile) holds `aa-serv
 1. Clone the repository and enter it. Run every command in this guide from there.
 
    ```bash
-   git clone https://github.com/honghai25985/android-auto-sdk.git
+   git clone https://github.com/elyntaris/android-auto-sdk.git
    cd android-auto-sdk
    ```
 
@@ -131,7 +131,7 @@ To show a window instead, remove the two `--ws-` arguments. Then add these Docke
 
 Without the `/dev/dri` options, the video output falls behind and the application starts new sessions.
 
-Not verified in a container with a phone ([issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121)):
+Not verified in a container with a phone ([issue #121](https://github.com/elyntaris/android-auto-sdk/issues/121)):
 
 - a session over Wi-Fi;
 - GStreamer on x86_64, and its microphone on any computer;
@@ -262,7 +262,7 @@ Run the command of [Start a container](#start-a-container) without the line `--u
 - A new phone is found within about 5 seconds.
 - A phone that offers one of the skipped interfaces is skipped too. Change its USB mode to charging or file transfer.
 
-Not verified: detection with real phones. See [issue #135](https://github.com/honghai25985/android-auto-sdk/issues/135).
+Not verified: detection with real phones. See [issue #135](https://github.com/elyntaris/android-auto-sdk/issues/135).
 
 Your user needs access to the phone. The [udev rule](usb-setup.md#allow-access-to-the-phone) covers one vendor, so add a line for each phone brand. `cannot connect: no phone found; ... could not be opened` counts the devices that the application asked and your user cannot open. They need not be phones.
 
@@ -323,11 +323,11 @@ You need:
 
 The caller is heard on the computer's default speakers, and the computer's default microphone is sent to the caller. If the caller is quiet, raise the volume of the computer. An incoming call brings up the call screen. After a call dialled on the phone, you may have to open the call screen with its icon in the window.
 
-Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session can end during a call. See [issue #128](https://github.com/honghai25985/android-auto-sdk/issues/128).
+Over Wi-Fi, use an access point on 5 GHz: on 2.4 GHz the session can end during a call. See [issue #128](https://github.com/elyntaris/android-auto-sdk/issues/128).
 
 ## Show the video
 
-The window is part of the `gstreamer` and `ffmpeg` features. `gstreamer` is on by default. The window shows the phone's screen at **800 by 480 pixels**, or as `--video-size` and `--screen` say. It takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
+The window is part of the `gstreamer` and `ffmpeg` features. `gstreamer` is on by default. The window shows the phone's screen at **800 by 480 pixels**, or as `--video-size` and `--screen` say. It takes the mouse or a touchscreen as touch, and the keyboard as the buttons of a head unit. [Issue #118](https://github.com/elyntaris/android-auto-sdk/issues/118) lists what is not verified.
 
 For the window, start the container with the [window options](#start-a-container).
 
@@ -364,7 +364,7 @@ The window must have the focus, or `Enter` goes to the terminal and stops the ap
 
 A held key is one long press. Release a key before you switch to another window. The window does not see a release that happens elsewhere, and the key stays held until it is pressed and released again.
 
-The window is made with SDL2 (Simple DirectMedia Layer), a library for windows and input, which picks X11 or Wayland from the desktop. `GStreamer` only decodes. The window scales with the video's shape kept when you resize it. [Issue #118](https://github.com/honghai25985/android-auto-sdk/issues/118) lists what is not verified.
+The window is made with SDL2 (Simple DirectMedia Layer), a library for windows and input, which picks X11 or Wayland from the desktop. `GStreamer` only decodes. The window scales with the video's shape kept when you resize it. [Issue #118](https://github.com/elyntaris/android-auto-sdk/issues/118) lists what is not verified.
 
 The pictures that the window cannot decode in time are not skipped. If more than **4 MiB** wait, or the stream cannot be decoded, the application ends the session, and the next session starts a new stream. After **three such sessions** in a row it stops: the window could not keep up with, or could not decode, the video. A minute of video without such a failure starts the count again.
 
@@ -381,7 +381,7 @@ The application uses GStreamer unless you add `--media ffmpeg`. FFmpeg then repl
 - FFmpeg has no hardware decoding here, and the `--gs-` options do not apply.
 - The application gives up if the PulseAudio server of the UI service does not answer within 2 seconds. It then says `audio is off until the program restarts` and goes on without sound and microphone.
   - Check the server, then start the application again.
-- With a phone, these are not verified ([issue #141](https://github.com/honghai25985/android-auto-sdk/issues/141)):
+- With a phone, these are not verified ([issue #141](https://github.com/elyntaris/android-auto-sdk/issues/141)):
     - the window and the microphone on aarch64;
     - the UI service on x86_64;
     - the UI service's microphone, voice requests, navigation prompts and system sounds.
@@ -431,7 +431,7 @@ RUN apt-get update \
 END
 ```
 
-Not verified: hardware decoding through the application in a container. See [issue #139](https://github.com/honghai25985/android-auto-sdk/issues/139).
+Not verified: hardware decoding through the application in a container. See [issue #139](https://github.com/elyntaris/android-auto-sdk/issues/139).
 
 ## Fit the screen
 
@@ -443,7 +443,7 @@ For example, add the application argument `--screen 480x800`.
   - For example, `--screen 1280x480` may need `--video-size 1280x720` instead of `800x480`.
 - A window larger than the monitor is shrunk, and shows black bars that do not react to touch.
 
-A screen higher than wide gets `720x1280` unless `--video-size` names a size. See [issue #108](https://github.com/honghai25985/android-auto-sdk/issues/108).
+A screen higher than wide gets `720x1280` unless `--video-size` names a size. See [issue #108](https://github.com/elyntaris/android-auto-sdk/issues/108).
 
 ## What the application prints
 

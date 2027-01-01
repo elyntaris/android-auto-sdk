@@ -38,7 +38,7 @@ Wi-Fi Protected Access 2 (WPA2) protects the network. The network has a name (se
 
 - The computer runs Linux with NetworkManager, BlueZ and PipeWire. The commands are written for NetworkManager 1.46 and BlueZ 5.72.
 - The commands use the address `10.42.0.1` for the access point. [Create the access point](#create-the-access-point) shows how to read yours.
-- Not verified: your distribution, adapters and phone. See [issue #125](https://github.com/honghai25985/android-auto-sdk/issues/125).
+- Not verified: your distribution, adapters and phone. See [issue #125](https://github.com/elyntaris/android-auto-sdk/issues/125).
 
 ## Security
 
@@ -211,7 +211,7 @@ This command shows a window on an X11 desktop. Replace `<directory>` with the fu
            --bt-phone <phone address>
    ```
 
-Not verified: a wireless session in a container with a phone. See [issue #121](https://github.com/honghai25985/android-auto-sdk/issues/121).
+Not verified: a wireless session in a container with a phone. See [issue #121](https://github.com/elyntaris/android-auto-sdk/issues/121).
 
 ### From a native build
 
@@ -290,7 +290,7 @@ The application ends with exit status `1` for these.
 - **The phone says that the Wi-Fi network has no internet.**
   - Android Auto can still run over this network. The phone can use its mobile data for the internet.
 - **The phone says it is connecting, but nothing happens.**
-  - Check that the application is running. See [issue #125](https://github.com/honghai25985/android-auto-sdk/issues/125).
+  - Check that the application is running. See [issue #125](https://github.com/elyntaris/android-auto-sdk/issues/125).
 - **The application prints nothing about a phone.**
   - Remove the pairing on both sides and pair again while the application runs.
 - **`network sent to the phone`, then only `cannot connect`.**
@@ -298,7 +298,7 @@ The application ends with exit status `1` for these.
 - **The sound breaks up.**
   - Use 5 GHz if the phone has it.
   - The sound can break up on 2.4 GHz. Bluetooth on the same adapter can also make the Wi-Fi delay long.
-  - See [issue #89](https://github.com/honghai25985/android-auto-sdk/issues/89).
+  - See [issue #89](https://github.com/elyntaris/android-auto-sdk/issues/89).
 
 ## Related documents
 

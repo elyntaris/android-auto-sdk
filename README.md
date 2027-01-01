@@ -35,7 +35,7 @@ The SDK targets PCs and embedded boards that run Linux. The Raspberry Pi 4B is t
 The quickest way to run the service application is its Docker image. Build it from a clone of this repository:
 
 ```bash
-git clone https://github.com/honghai25985/android-auto-sdk.git
+git clone https://github.com/elyntaris/android-auto-sdk.git
 cd android-auto-sdk
 docker build \
     -f setup/Dockerfile \
